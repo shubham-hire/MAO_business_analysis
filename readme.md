@@ -3,7 +3,7 @@
 
 Evidence-first market research for founders, product managers and analysts.
 
-The repository contains a responsive public landing page and the authenticated application foundation. The landing page is based on the supplied `stitch_tracer_market_validation_landing_page.zip` reference and is implemented as a React view. Its primary CTA opens the fixture-backed research workspace, which includes the runs dashboard, new-run intake and market-definition confirmation flow.
+The repository contains a responsive public landing page and the authenticated application foundation. The landing page is implemented as a React view. Its primary CTA opens the research workspace, which includes the runs dashboard, new-run intake and market-definition confirmation flow.
 
 ## Requirements
 
@@ -92,6 +92,10 @@ make build
 ```
 
 The test command runs both frontend and backend suites offline. Frontend tests cover dashboard state rendering, readable run statuses, partial warnings, empty state, retry behavior, loading behavior and competitor observations. Backend tests cover intake validation, run creation, ownership isolation, market confirmation, state transitions, event replay, adaptive market and competitor agents, concurrent failure isolation, the honest no-provider pipeline and mocked Tavily/NVIDIA provider behavior. No normal test calls the network.
+
+## Requirement analysis
+
+The review-ready requirement analysis is documented in [`REQUIREMENT_ANALYSIS.md`](./REQUIREMENT_ANALYSIS.md). It covers functional requirements, non-functional requirements, user/API/provider interfaces, implementation status and current scope limitations.
 
 ## Docker
 
