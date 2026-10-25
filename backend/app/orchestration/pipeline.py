@@ -8,6 +8,7 @@ from app.agents.claim_extraction import ClaimExtractionAgent
 from app.agents.competitor_research import CompetitorResearchAgent
 from app.agents.context import make_context
 from app.agents.contracts import AgentBudget, AgentResult
+from app.agents.customer_voice import CustomerVoiceAgent
 from app.agents.market_research import MarketResearchAgent
 from app.domain.run_snapshot import RunSnapshot
 from app.orchestration.assessment import assess_feasibility
@@ -15,7 +16,7 @@ from app.orchestration.report import generate_report
 from app.orchestration.stages import StageOutput, verify_claims
 from app.providers.offline import UnavailableSourceProvider
 from app.providers.protocols import LLMProvider, SourceProvider
-from app.schemas import AssessmentArtifact, Claim, CompetitorObservation, EvidenceRecord, ReportArtifact, RunWarning, SourceSnapshot
+from app.schemas import AssessmentArtifact, Claim, CompetitorObservation, CustomerVoiceTheme, EvidenceRecord, ReportArtifact, RunWarning, SourceSnapshot
 
 PipelineOutcome = Literal["completed", "partial", "failed"]
 
@@ -28,6 +29,7 @@ class PipelineResult:
     claims: list[Claim] = field(default_factory=list)
     evidence: list[EvidenceRecord] = field(default_factory=list)
     observations: list[CompetitorObservation] = field(default_factory=list)
+    voice_themes: list[CustomerVoiceTheme] = field(default_factory=list)
     assessment: AssessmentArtifact | None = None
     report: ReportArtifact | None = None
     warnings: list[str] = field(default_factory=list)
@@ -51,11 +53,13 @@ class DeterministicPipeline:
         llm_provider: LLMProvider | None = None,
         market_budget: AgentBudget | None = None,
         competitor_budget: AgentBudget | None = None,
+        customer_budget: AgentBudget | None = None,
     ) -> None:
         self.source_provider = source_provider or UnavailableSourceProvider()
         self.llm_provider = llm_provider
         self.market_budget = market_budget or AgentBudget()
         self.competitor_budget = competitor_budget or AgentBudget()
+        self.customer_budget = customer_budget or AgentBudget()
 
     async def run(self, run: RunSnapshot) -> PipelineResult:
         result = PipelineResult(outcome="partial")
@@ -67,34 +71,38 @@ class DeterministicPipeline:
         competitor_task = CompetitorResearchAgent().run(
             make_context(run, self.source_provider, self.llm_provider), self.competitor_budget
         )
-        market_result, competitor_result = await asyncio.gather(
+        customer_task = CustomerVoiceAgent().run(
+            make_context(run, self.source_provider, self.llm_provider), self.customer_budget
+        )
+        market_result, competitor_result, customer_result = await asyncio.gather(
             market_task,
             competitor_task,
+            customer_task,
             return_exceptions=True,
         )
         if isinstance(market_result, Exception):
             market_result = self._failed_agent_result("market_statistics", market_result)
         if isinstance(competitor_result, Exception):
             competitor_result = self._failed_agent_result("competitor_research", competitor_result)
+        if isinstance(customer_result, Exception):
+            customer_result = self._failed_agent_result("customer_voice", customer_result)
 
         market_stage = self._agent_stage_output(market_result, "market_statistics", self._provider_name())
         competitor_stage = self._agent_stage_output(competitor_result, "competitor_research", self._provider_name())
+        customer_stage = self._agent_stage_output(customer_result, "customer_voice", self._provider_name())
         result.stage_results.append(market_stage)
         self._add_agent_warnings(result, market_result)
         result.stage_results.append(competitor_stage)
         self._add_agent_warnings(result, competitor_result)
-        for agent in (market_result, competitor_result):
+        result.stage_results.append(customer_stage)
+        self._add_agent_warnings(result, customer_result)
+        for agent in (market_result, competitor_result, customer_result):
             for source in agent.sources:
                 if source.id not in source_ids:
                     result.sources.append(source)
                     source_ids.add(source.id)
         result.observations.extend(competitor_result.observations)
-
-        result.stage_results.append(StageOutput(
-            name="customer_voice",
-            state="skipped",
-            warning="Optional customer voice stage is disabled in the offline slice.",
-        ))
+        result.voice_themes.extend(customer_result.themes)
 
         if result.sources:
             claim_result = await ClaimExtractionAgent().run(
@@ -132,6 +140,7 @@ class DeterministicPipeline:
                 result.observations,
                 result.warnings,
                 result.stage_results,
+                result.voice_themes,
             )
             result.stage_results.append(report_stage)
             result.report = report_stage.report
@@ -175,6 +184,7 @@ class DeterministicPipeline:
             coverage=agent.coverage,
             budget_exhausted=agent.budget_exhausted,
             observations=agent.observations,
+            themes=agent.themes,
         )
 
     @staticmethod

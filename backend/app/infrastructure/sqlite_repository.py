@@ -12,6 +12,7 @@ from app.schemas import (
     AssessmentArtifact,
     Claim,
     CompetitorObservation,
+    CustomerVoiceTheme,
     EvidenceRecord,
     MarketDefinitionProposal,
     ProductIntake,
@@ -66,6 +67,7 @@ def dump_run(run: RunSnapshot) -> str:
         "claims": [claim.model_dump(mode="json") for claim in run.claims],
         "evidence": [record.model_dump(mode="json") for record in run.evidence],
         "competitor_observations": [observation.model_dump(mode="json") for observation in run.competitor_observations],
+        "voice_themes": [theme.model_dump(mode="json") for theme in run.voice_themes],
         "assessment": _dump_model(run.assessment),
         "report": _dump_model(run.report),
     })
@@ -92,6 +94,7 @@ def load_run(payload: str) -> RunSnapshot:
         claims=[Claim.model_validate(item) for item in data["claims"]],
         evidence=[EvidenceRecord.model_validate(item) for item in data["evidence"]],
         competitor_observations=[CompetitorObservation.model_validate(item) for item in data["competitor_observations"]],
+        voice_themes=[CustomerVoiceTheme.model_validate(item) for item in data["voice_themes"]],
         assessment=AssessmentArtifact.model_validate(data["assessment"]) if data["assessment"] else None,
         report=ReportArtifact.model_validate(data["report"]) if data["report"] else None,
     )

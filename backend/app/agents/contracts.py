@@ -7,7 +7,7 @@ from typing import Literal, Protocol
 
 from app.domain.run_snapshot import RunSnapshot
 from app.providers.protocols import LLMProvider, SourceProvider
-from app.schemas import Claim, CompetitorObservation, CoverageSnapshot, RunWarning, SourceSnapshot
+from app.schemas import Claim, CompetitorObservation, CoverageSnapshot, CustomerVoiceTheme, RunWarning, SourceSnapshot
 
 
 AgentStatus = Literal["completed", "partial", "failed"]
@@ -79,6 +79,7 @@ class AgentResult:
     sources: list[SourceSnapshot] = field(default_factory=list)
     claims: list[Claim] = field(default_factory=list)
     observations: list[CompetitorObservation] = field(default_factory=list)
+    themes: list[CustomerVoiceTheme] = field(default_factory=list)
     warnings: list[RunWarning] = field(default_factory=list)
     usage: dict[str, int | float] = field(default_factory=dict)
     error_code: str | None = None

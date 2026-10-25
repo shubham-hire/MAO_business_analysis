@@ -269,8 +269,8 @@ async def test_hosted_agent_path_uses_llm_for_planning_and_claim_extraction() ->
     await runner.run(run.id, "demo-user")
     detail = await service.get_run(run.id, "demo-user")
 
-    assert llm.calls.count("SearchPlan") == 2
-    assert llm.calls.count("CoverageDecision") == 2
+    assert llm.calls.count("SearchPlan") == 3  # market + competitor + customer voice
+    assert llm.calls.count("CoverageDecision") == 3
     assert llm.calls.count("ClaimBatch") == 1
     assert detail.verified_claim_count == 1
     assert detail.stages[0].provider == "source"
@@ -351,9 +351,9 @@ async def test_market_and_competitor_agents_run_concurrently_and_merge_artifacts
     await runner.run(run.id, "demo-user")
     detail = await service.get_run(run.id, "demo-user")
 
-    assert provider.max_active == 2
-    assert set(provider.calls) == {"market_statistics", "competitor_research"}
-    assert len(detail.sources) == 2
+    assert provider.max_active == 3  # three agents collect at the same time
+    assert set(provider.calls) == {"market_statistics", "competitor_research", "customer_voice"}
+    assert len(detail.sources) == 3
     assert detail.competitor_observations[0].competitor_name == "Discovered Co"
     competitor_stage = next(stage for stage in detail.stages if stage.name == "competitor_research")
     assert competitor_stage.observations[0].competitor_name == "Discovered Co"
@@ -484,3 +484,48 @@ async def test_fixture_pipeline_persists_assessment_and_ready_event() -> None:
     assert detail.stages[-2].name == "assessment" and detail.stages[-2].state == "completed"
     assert events is not None
     assert any(event.type == "assessment.ready" for event in events)
+
+
+class VoiceFailureProvider(ParallelSourceProvider):
+    async def collect_queries(self, run, stage, queries, **kwargs):
+        if stage == "customer_voice":
+            raise RuntimeError("voice provider unavailable")
+        return await super().collect_queries(run, stage, queries, **kwargs)
+
+
+@pytest.mark.asyncio
+async def test_customer_voice_failure_preserves_other_agents() -> None:
+    provider = VoiceFailureProvider()
+    llm = ParallelAgentLLM()
+    repository = MemoryRunRepository()
+    service = RunService(repository)
+    run = await queued_run(service)
+
+    await RunRunner(service, DeterministicPipeline(provider, llm)).run(run.id, "demo-user")
+    detail = await service.get_run(run.id, "demo-user")
+
+    assert detail.status == "partial"
+    assert len(detail.sources) >= 2  # market + competitor artifacts survive
+    customer_stage = next(stage for stage in detail.stages if stage.name == "customer_voice")
+    assert customer_stage.state == "failed"
+    market_stage = next(stage for stage in detail.stages if stage.name == "market_statistics")
+    assert market_stage.state in {"completed", "partial"}
+
+
+@pytest.mark.asyncio
+async def test_voice_themes_reach_snapshot_and_report() -> None:
+    provider = ParallelSourceProvider()
+    llm = ParallelAgentLLM()
+    repository = MemoryRunRepository()
+    service = RunService(repository)
+    run = await queued_run(service)
+
+    await RunRunner(service, DeterministicPipeline(provider, llm)).run(run.id, "demo-user")
+    detail = await service.get_run(run.id, "demo-user")
+
+    assert detail.report is not None
+    # ParallelAgentLLM emits no voice sources with mentionable themes; the
+    # report must carry the empty list rather than fabricated themes.
+    assert detail.report.voice_themes == []
+    customer_stage = next(stage for stage in detail.stages if stage.name == "customer_voice")
+    assert customer_stage.state in {"completed", "partial"}

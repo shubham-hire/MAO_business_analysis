@@ -2,12 +2,12 @@ from __future__ import annotations
 
 import asyncio
 from datetime import datetime, timezone
-from typing import Any, Literal
+from typing import Literal
 
 from pydantic import BaseModel, Field
 
+from app.agents.agent_support import ResearchAgentBase
 from app.agents.contracts import AgentBudget, AgentBudgetLedger, AgentContext, AgentResult
-from app.orchestration.stages import collect_sources
 from app.providers.protocols import ProviderResponse
 from app.providers.tavily import build_search_queries
 from app.schemas import CoverageSnapshot, RunWarning, SourceSnapshot
@@ -28,7 +28,7 @@ class CoverageDecision(BaseModel):
     summary: str = Field(default="", max_length=500)
 
 
-class MarketResearchAgent:
+class MarketResearchAgent(ResearchAgentBase):
     name = "market_statistics"
 
     async def run(self, context: AgentContext, budget: AgentBudget) -> AgentResult:
@@ -256,64 +256,6 @@ class MarketResearchAgent:
             )
         return response.value, response.usage or {}, None
 
-    async def _call_llm(
-        self,
-        context: AgentContext,
-        system_prompt: str,
-        user_content: str,
-        output_model: type[BaseModel],
-        ledger: AgentBudgetLedger,
-    ) -> ProviderResponse[Any]:
-        if context.llm_provider is None or ledger.remaining_model_calls <= 0:
-            raise RuntimeError("model call budget exhausted")
-        response = await self._with_deadline(
-            context.llm_provider.generate_structured(
-                system_prompt,
-                user_content,
-                output_model,
-                max_attempts=ledger.remaining_model_calls,
-            ),
-            ledger,
-        )
-        ledger.record_model_calls(response.attempts)
-        return response
-
-    async def _collect(
-        self,
-        context: AgentContext,
-        queries: list[str],
-        ledger: AgentBudgetLedger,
-    ) -> ProviderResponse[list[SourceSnapshot]]:
-        provider: Any = context.source_provider
-        collect_queries = getattr(provider, "collect_queries", None)
-        if collect_queries is not None:
-            return await self._with_deadline(
-                collect_queries(
-                    context.run,
-                    self.name,
-                    queries,
-                    max_queries=ledger.remaining_queries,
-                    max_sources=ledger.remaining_sources,
-                    deadline=ledger.deadline,
-                ),
-                ledger,
-            )
-        stage = await self._with_deadline(collect_sources(context.run, self.name, provider), ledger)
-        return ProviderResponse(
-            status="available" if stage.state == "completed" else "partial",
-            provider=stage.provider or "source",
-            value=stage.sources,
-            warning=stage.warning,
-            error_code=stage.error_code,
-        )
-
-    @staticmethod
-    async def _with_deadline(awaitable: Any, ledger: AgentBudgetLedger) -> Any:
-        remaining = ledger.remaining_seconds
-        if remaining <= 0:
-            raise asyncio.TimeoutError
-        return await asyncio.wait_for(awaitable, timeout=remaining)
-
     @staticmethod
     def _deterministic_coverage(sources: list[SourceSnapshot]) -> CoverageSnapshot:
         text = " ".join(
@@ -373,18 +315,3 @@ class MarketResearchAgent:
             budget_exhausted=budget_exhausted,
         )
 
-    @staticmethod
-    def _merge_usage(target: dict[str, int | float], values: dict[str, int | float]) -> None:
-        for key, value in values.items():
-            target[key] = target.get(key, 0) + value
-
-    @staticmethod
-    def _unique_warnings(warnings: list[RunWarning]) -> list[RunWarning]:
-        unique: list[RunWarning] = []
-        seen: set[tuple[str | None, str | None, str]] = set()
-        for warning in warnings:
-            key = (warning.stage, warning.source, warning.message)
-            if key not in seen:
-                seen.add(key)
-                unique.append(warning)
-        return unique

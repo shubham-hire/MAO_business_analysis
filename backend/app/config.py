@@ -49,6 +49,11 @@ class Settings:
     market_agent_max_model_calls: int = 4
     market_agent_max_sources: int = 10
     market_agent_timeout_seconds: float = 120.0
+    customer_agent_max_iterations: int = 2
+    customer_agent_max_queries: int = 4
+    customer_agent_max_model_calls: int = 4
+    customer_agent_max_sources: int = 10
+    customer_agent_timeout_seconds: float = 120.0
     nvidia_api_key: str | None = None
     nvidia_model: str = "nvidia/nemotron-3-super-120b-a12b"
     nvidia_base_url: str = "https://integrate.api.nvidia.com/v1"
@@ -80,6 +85,11 @@ class Settings:
             market_agent_max_model_calls=_positive_int(env.get("MARKET_AGENT_MAX_MODEL_CALLS"), 4, 10),
             market_agent_max_sources=_positive_int(env.get("MARKET_AGENT_MAX_SOURCES"), 10, 50),
             market_agent_timeout_seconds=_positive_float(env.get("MARKET_AGENT_TIMEOUT_SECONDS"), 120.0, 300.0),
+            customer_agent_max_iterations=_positive_int(env.get("CUSTOMER_AGENT_MAX_ITERATIONS"), 2, 5),
+            customer_agent_max_queries=_positive_int(env.get("CUSTOMER_AGENT_MAX_QUERIES"), 4, 20),
+            customer_agent_max_model_calls=_positive_int(env.get("CUSTOMER_AGENT_MAX_MODEL_CALLS"), 4, 10),
+            customer_agent_max_sources=_positive_int(env.get("CUSTOMER_AGENT_MAX_SOURCES"), 10, 50),
+            customer_agent_timeout_seconds=_positive_float(env.get("CUSTOMER_AGENT_TIMEOUT_SECONDS"), 120.0, 300.0),
             nvidia_api_key=env.get("NVIDIA_API_KEY") or None,
             nvidia_model=env.get("NVIDIA_MODEL", "nvidia/nemotron-3-super-120b-a12b").strip(),
             nvidia_base_url=env.get("NVIDIA_BASE_URL", "https://integrate.api.nvidia.com/v1").rstrip("/"),

@@ -5,6 +5,7 @@ from datetime import datetime
 
 from app.schemas import (
     AssessmentArtifact,
+    CustomerVoiceTheme,
     MarketDefinitionProposal,
     ProductIntake,
     ReportArtifact,
@@ -50,5 +51,6 @@ class RunSnapshot:
     claims: list[Claim] = field(default_factory=list)
     evidence: list[EvidenceRecord] = field(default_factory=list)
     competitor_observations: list[CompetitorObservation] = field(default_factory=list)
+    voice_themes: list[CustomerVoiceTheme] = field(default_factory=list)
     assessment: AssessmentArtifact | None = None
     report: ReportArtifact | None = None

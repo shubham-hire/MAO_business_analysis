@@ -249,6 +249,7 @@ class ReportArtifact(ApiModel):
     recommendation: str
     market_summary: str
     sections: list[ReportSection] = Field(min_length=1)
+    voice_themes: list[CustomerVoiceTheme] = Field(default_factory=list)
     warnings: list[str] = Field(default_factory=list)
     data_gaps: list[str] = Field(default_factory=list)
     is_partial: bool
@@ -257,6 +258,29 @@ class ReportArtifact(ApiModel):
         "and every rating links to verifiable source evidence."
     )
     generated_at: datetime
+
+
+class VoiceExcerpt(ApiModel):
+    source_id: str
+    excerpt: str = Field(min_length=1, max_length=2000)
+
+
+class CustomerVoiceTheme(ApiModel):
+    """A customer-voice theme with honest sample accounting.
+
+    `sample_size` is the number of voice sources reviewed; `mention_count` is
+    the number of distinct sources whose stored text verifiably contains one of
+    the theme's excerpts. The mention count is computed deterministically, never
+    taken from a model.
+    """
+
+    theme: str = Field(min_length=1, max_length=300)
+    summary: str = Field(default="", max_length=1000)
+    mention_count: int = Field(default=0, ge=0)
+    sample_size: int = Field(default=0, ge=0)
+    excerpts: list[VoiceExcerpt] = Field(default_factory=list, max_length=20)
+    source_ids: list[str] = Field(default_factory=list, max_length=20)
+    sentiment: Literal["positive", "negative", "mixed", "unknown"] = "unknown"
 
 
 class CompetitorObservation(ApiModel):
@@ -367,6 +391,7 @@ class RunDetail(RunSummary):
     claims: list[Claim] = Field(default_factory=list)
     evidence: list[EvidenceRecord] = Field(default_factory=list)
     competitor_observations: list[CompetitorObservation] = Field(default_factory=list)
+    voice_themes: list[CustomerVoiceTheme] = Field(default_factory=list)
     assessment: AssessmentArtifact | None = None
     report: ReportArtifact | None = None
 

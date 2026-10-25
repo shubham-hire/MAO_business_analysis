@@ -43,6 +43,11 @@ def build_search_queries(run: RunSnapshot, stage: str, limit: int = 2) -> list[s
             _bounded_query([product, category, "competitors features pricing", region]),
             _bounded_query([competitors or product, "features pricing alternatives", region, customer]),
         ]
+    elif stage == "customer_voice":
+        queries = [
+            _bounded_query([product, category, "customer reviews experiences", region]),
+            _bounded_query([product, category, "complaints feedback forum", customer]),
+        ]
     else:
         queries = [
             _bounded_query([product, category, "market size statistics", region]),

@@ -70,9 +70,16 @@ def create_app(
         max_sources=app.state.settings.market_agent_max_sources,
         timeout_seconds=app.state.settings.market_agent_timeout_seconds,
     )
+    customer_budget = AgentBudget(
+        max_iterations=app.state.settings.customer_agent_max_iterations,
+        max_queries=app.state.settings.customer_agent_max_queries,
+        max_model_calls=app.state.settings.customer_agent_max_model_calls,
+        max_sources=app.state.settings.customer_agent_max_sources,
+        timeout_seconds=app.state.settings.customer_agent_timeout_seconds,
+    )
     app.state.runner = runner or RunRunner(
         app.state.service,
-        DeterministicPipeline(configured_provider, configured_llm, market_budget, market_budget),
+        DeterministicPipeline(configured_provider, configured_llm, market_budget, market_budget, customer_budget),
     )
 
     @app.exception_handler(MissingRun)

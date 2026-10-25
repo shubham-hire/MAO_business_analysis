@@ -159,6 +159,7 @@ class RunService:
         run.claims = result.claims
         run.evidence = result.evidence
         run.competitor_observations = result.observations
+        run.voice_themes = result.voice_themes
         run.evidence_count = len(run.evidence)
         run.report_available = result.report_available
         run.assessment = result.assessment
@@ -354,6 +355,7 @@ class RunService:
             claims=run.claims,
             evidence=run.evidence,
             competitor_observations=run.competitor_observations,
+            voice_themes=run.voice_themes,
             assessment=run.assessment,
             report=run.report,
         )

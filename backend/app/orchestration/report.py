@@ -15,6 +15,7 @@ from app.schemas import (
     AssessmentArtifact,
     Claim,
     CompetitorObservation,
+    CustomerVoiceTheme,
     EvidenceGrade,
     EvidenceRecord,
     FeasibilityDimension,
@@ -35,6 +36,7 @@ def generate_report(
     observations: list[CompetitorObservation],
     warnings: list[str],
     prior_stages: list[StageOutput],
+    voice_themes: list[CustomerVoiceTheme] | None = None,
 ) -> StageOutput:
     started_at = utc_now()
     claim_by_id = {claim.id: claim for claim in claims}
@@ -59,9 +61,16 @@ def generate_report(
         stage.state in {"partial", "failed"} for stage in prior_stages
     )
     verified_count = sum(1 for claim in claims if claim.verification_status.value == "verified")
+    voice_note = ""
+    if voice_themes:
+        top = ", ".join(f"{theme.theme} ({theme.mention_count}/{theme.sample_size})" for theme in voice_themes[:3])
+        voice_note = f" Customer voice themes: {top}."
+    elif voice_themes is not None:
+        voice_note = " No customer-voice themes met the minimum sample size."
     executive_summary = (
         f"{assessment.summary} The run retained {len(sources)} source(s), {len(claims)} claim(s) "
-        f"({verified_count} verified), and {len(observations)} competitor observation(s). "
+        f"({verified_count} verified), and {len(observations)} competitor observation(s)."
+        f"{voice_note} "
         + ("Some stages finished with warnings, so this report is partial." if is_partial else "")
     ).strip()
     artifact = ReportArtifact(
@@ -71,6 +80,7 @@ def generate_report(
         recommendation=assessment.recommendation,
         market_summary=market_definition,
         sections=sections,
+        voice_themes=list(voice_themes or []),
         warnings=list(warnings),
         data_gaps=[gap for section in sections for gap in section.data_gaps],
         is_partial=is_partial,
