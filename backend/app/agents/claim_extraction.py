@@ -61,15 +61,19 @@ class ClaimExtractionAgent:
             "- Return JSON matching the schema with source_id for every claim. "
             "Do not infer facts that are not explicitly present."
         )
-        chunks = [
+        all_chunks = [
             context.sources[index : index + self.sources_per_call]
             for index in range(0, len(context.sources), self.sources_per_call)
-        ][: max(1, budget.max_model_calls)]
+        ]
+        chunks = all_chunks[: max(1, budget.max_model_calls)]
+        # Sources beyond the model-call budget never reach the LLM; they must
+        # still produce deterministic claims rather than vanishing.
+        skipped_sources = [source for chunk in all_chunks[len(chunks) :] for source in chunk]
 
         claims: list[Claim] = []
         warnings: list[RunWarning] = []
         usage: dict[str, int | float] = {}
-        failed_chunks: list[SourceSnapshot] = []
+        failed_chunks: list[SourceSnapshot] = list(skipped_sources)
         for chunk in chunks:
             source_text = "\n\n".join(
                 f"SOURCE {source.id}\nTITLE: {source.title}\nTEXT: {(source.stored_text or source.permitted_excerpt or '')[: self.source_text_limit]}"

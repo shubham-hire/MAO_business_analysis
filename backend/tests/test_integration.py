@@ -158,3 +158,58 @@ def test_invalid_token_is_rejected_and_validation_errors_are_422() -> None:
     bad = {**INTAKE, "priceRange": {"minimum": 900, "maximum": 100, "currency": "INR"}}
     assert client.post("/runs", json=bad, headers=headers).status_code == 422
     client.close()
+
+
+@pytest.mark.asyncio
+async def test_export_pdf_and_retry_over_http(tmp_path) -> None:
+    """Export and retry end to end: HTTP + auth + SQLite + the real pipeline."""
+    database_url = f"sqlite:///{tmp_path}/runs.db"
+    client = make_client(database_url)
+    headers = register(client, "exporter@example.com")
+
+    created = client.post("/runs", json=INTAKE, headers=headers).json()
+    run_id = created["id"]
+    client.post(
+        f"/runs/{run_id}/market-definition",
+        json={
+            "category": "Local delivery market",
+            "includedBoundaries": "Independent retailers in India",
+            "excludedBoundaries": "Enterprise-only offerings",
+            "competitors": ["Store A"],
+        },
+        headers=headers,
+    )
+
+    # Export the PDF for the finished run.
+    exported = client.get(f"/runs/{run_id}/export", headers=headers)
+    assert exported.status_code == 200
+    assert exported.headers["content-type"] == "application/pdf"
+    assert exported.content[:5] == b"%PDF-"
+    assert ".pdf" in exported.headers["content-disposition"]
+
+    # Retry the (partial) run and let the background pipeline finish again.
+    first_detail = client.get(f"/runs/{run_id}", headers=headers).json()
+    assert first_detail["status"] == "partial"
+    retried = client.post(f"/runs/{run_id}/retry", headers=headers)
+    assert retried.status_code == 202
+    assert retried.json()["status"] == "queued"
+
+    after = client.get(f"/runs/{run_id}", headers=headers).json()
+    assert after["status"] in {"partial", "completed"}
+    assert after["reportAvailable"] is True  # fresh artifacts overwrote the old ones
+    assert [stage["state"] for stage in after["stages"]].count("pending") == 0
+
+    events = client.get(f"/runs/{run_id}/events", headers=headers).json()["events"]
+    assert sum(1 for event in events if "re-queued" in event["message"]) == 1
+
+    # Export and retry stay owner-scoped.
+    stranger = register(client, "stranger@example.com")
+    assert client.get(f"/runs/{run_id}/export", headers=stranger).status_code == 404
+    assert client.post(f"/runs/{run_id}/retry", headers=stranger).status_code == 404
+
+    # A completed-or-partial re-run cannot be retried past the gate:
+    # awaiting-confirmation runs are rejected outright.
+    fresh = client.post("/runs", json=INTAKE, headers=headers).json()
+    refused = client.post(f"/runs/{fresh['id']}/retry", headers=headers)
+    assert refused.status_code == 409
+    client.close()

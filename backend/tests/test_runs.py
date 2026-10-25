@@ -272,3 +272,50 @@ def test_retry_rejects_completed_and_running_runs() -> None:
     refused = client.post(f"/runs/{created['id']}/retry", headers=headers)
     assert refused.status_code == 409
     assert refused.json()["error"]["code"] == "invalid_state_transition"
+
+
+@pytest.mark.asyncio
+async def test_retry_resets_stages_but_preserves_inputs_and_gate() -> None:
+    repository = MemoryRunRepository()
+    service = RunService(repository)
+    run = await service.create_run(ProductIntake.model_validate(INTAKE), "demo-user")
+    await service.confirm_market_definition(run.id, "demo-user", MarketDefinitionProposal(
+        category="Local delivery market",
+        included_boundaries="Independent retailers in India",
+        excluded_boundaries="Enterprise-only offerings",
+        competitors=["Store A"],
+    ))
+    await RunRunner(service).run(run.id, "demo-user")  # partial, stages populated
+
+    summary = await service.retry_run(run.id, "demo-user")
+    detail = await service.get_run(run.id, "demo-user")
+
+    assert summary.status == "queued"
+    assert detail.confirmed_market_definition is not None  # the confirmation gate survives
+    assert detail.intake.product_name == "Local delivery marketplace"
+    assert all(stage.state == "pending" for stage in detail.stages)
+    assert all(stage.started_at is None and stage.completed_at is None for stage in detail.stages)
+    assert all(stage.query_count == 0 and stage.model_call_count == 0 for stage in detail.stages)
+
+
+@pytest.mark.asyncio
+async def test_retry_only_accepts_partial_or_failed() -> None:
+    from app.domain.run_state import InvalidTransition
+
+    repository = MemoryRunRepository()
+    service = RunService(repository)
+    run = await service.create_run(ProductIntake.model_validate(INTAKE), "demo-user")
+
+    # awaiting_market_confirmation is not retryable
+    with pytest.raises(InvalidTransition):
+        await service.retry_run(run.id, "demo-user")
+
+    # a queued run (just confirmed) is not retryable either
+    await service.confirm_market_definition(run.id, "demo-user", MarketDefinitionProposal(
+        category="Local delivery market",
+        included_boundaries="Independent retailers in India",
+        excluded_boundaries="",
+        competitors=[],
+    ))
+    with pytest.raises(InvalidTransition):
+        await service.retry_run(run.id, "demo-user")
