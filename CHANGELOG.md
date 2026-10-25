@@ -1,0 +1,61 @@
+# Changelog
+
+All notable changes to the Market Feasibility Intelligence project are documented here. The format is inspired by [Keep a Changelog](https://keepachangelog.com/); versions refer to development milestones, not published releases.
+
+## [0.6.0] — 2026-10-25
+
+### Added
+
+- **Unit and integration test suites.** Backend grew from 60 to 102 tests, frontend from 22 to 26:
+  - Unit suites for the run state machine (full transition matrix), the assessment rating rules (all four ratings, evidence-confidence boundaries, overall roll-up cap), report assembly (citations, partial flag, voice notes), auth primitives (bcrypt, JWT issue/verify/expiry) and the deterministic stage functions.
+  - Backend integration test driving the real FastAPI app over a SQLite file: register → create → confirm → background pipeline → detail/report/events → ownership isolation, then a **restart check** that reopens the same database in a fresh app instance and verifies runs, reports and user accounts survive.
+  - Frontend integration tests driving the dashboard and run-detail flows through the real fixture adapters, including the Report/Evidence tab walk-through and the error/retry state.
+
+### Fixed
+
+- `assess_feasibility` crashed with a schema violation when claims were extracted but none verified: the evidence-confidence item rated itself `unfavourable` while having no verified claim to cite, violating the mandatory-citation rule. It now rates `insufficient_evidence` with an explicit data gap, and the pipeline no longer fails such runs.
+
+## [0.5.0] — 2026-10-25
+
+### Added
+
+- **Customer Voice Agent — the third concurrent research agent** (`backend/app/agents/customer_voice.py`). Runs the same bounded loop as the market agent (LLM query planning, Tavily collection, LLM coverage review, optional second round) over public feedback queries, and produces customer-voice themes with honest sample accounting:
+  - `sample_size` is the number of retained voice sources; `mention_count` is computed deterministically by verifying each excerpt against stored source text — a model proposes themes but never counts.
+  - Refusal rules: fewer than 3 retained sources → no themes (warning instead); fewer than 2 verified mentions → theme dropped; fabricated excerpts are discarded.
+  - Offline fallback: deterministic keyword-bucket themes (pricing, delivery, support, quality, ease of use).
+- The pipeline now gathers market, competitor and customer-voice agents **concurrently** with per-agent failure isolation (`customer_voice_failed` preserves the other agents' artifacts).
+- `ResearchAgentBase` (`app/agents/agent_support.py`): shared bounded-loop machinery (LLM calls, deadline handling, usage/warning bookkeeping) extracted from the market agent, which now inherits it.
+- Voice themes flow through the run snapshot, the SQLite round-trip, the report artifact and executive summary, and are rendered in the frontend summary panel and report view.
+- `CUSTOMER_AGENT_*` budget settings mirroring `MARKET_AGENT_*`, wired into `config.py`, `docker-compose.yml` and `.env.example`; customer-voice fallback queries in `build_search_queries`.
+
+## [0.4.0] — 2026-10-25
+
+### Added
+
+- **JWT authentication.** `POST /auth/register` and `POST /auth/login` issue HS256 tokens (bcrypt password hashes, `AUTH_SECRET`/`AUTH_TOKEN_HOURS` settings, memory or SQLite user store). A `get_current_user` dependency replaces the development `X-User-ID` header on every run route; 401/409/422 responses follow the existing error envelope.
+- **Frontend auth**: login/register page gating the workspace when `VITE_API_BASE_URL` is set, bearer token attached in the shared `request()` adapter, sign-out in the app shell. Fixture mode stays open for offline UI development.
+
+## [0.3.0] — 2026-10-25
+
+### Added
+
+- **SQLite persistence.** A `RunRepository` protocol formalises the owner-scoped persistence contract; `SqliteRunRepository` stores each run as a JSON snapshot row plus a separate indexed event table for the `?after=` cursor. `DATABASE_URL` selects `memory` (default) or any SQLAlchemy URL; docker-compose persists to a mounted volume.
+
+## [0.2.0] — 2026-10-25
+
+### Added
+
+- **Feasibility assessment stage.** Seven documented dimensions (market size & growth, competitive intensity, pricing viability, customer demand, differentiation opportunity, market access, evidence confidence) rated by deterministic rules over **verified claims only**, with mandatory claim citations enforced by the `AssessmentItem` schema validator. The overall roll-up caps at `mixed` when fewer than three dimensions are scored. Dimension names and rules documented in `ARCHITECTURE.md`.
+- **Report stage.** Deterministic report assembly: per-dimension sections with verified-claim citations (source title, URL, excerpt, grade), data gaps, warnings, partial flag and a decision-support disclaimer. `GET /runs/{id}/report` serves the owner-scoped artifact; `report.ready` and `assessment.ready` events are emitted.
+- Runs can now reach `completed` when every stage finishes cleanly; partial stages keep the run `partial` while the report still carries the honest ratings and warnings.
+- **Frontend**: the run-detail tab strip is functional — a Report tab (ratings, citations, disclaimer) and an Evidence tab (claims with verification status and evidence records).
+
+## [0.1.1] — 2026-10-25
+
+### Fixed
+
+- Removed the broken `MATHEMATICS.md` link and the reference to the deleted landing-page zip from the readme; committed `REQUIREMENT_ANALYSIS.md`, `DESIGN_DIAGRAMS.md` and `skills-lock.json`.
+
+## [0.1.0] — baseline before this changelog
+
+Run control plane (intake, validation, market-definition confirmation gate, run state machine, event replay), two concurrent bounded research agents (market statistics, competitor research), claim extraction, deterministic evidence verification, offline/Tavily/NVIDIA providers, fixture-backed React frontend with landing page and runs dashboard, Docker/compose packaging, and a fully offline test suite.

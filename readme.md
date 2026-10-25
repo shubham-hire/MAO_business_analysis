@@ -104,6 +104,10 @@ The test command runs both frontend and backend suites offline. Frontend tests c
 
 The review-ready requirement analysis is documented in [`REQUIREMENT_ANALYSIS.md`](./REQUIREMENT_ANALYSIS.md). It covers functional requirements, non-functional requirements, user/API/provider interfaces, implementation status and current scope limitations.
 
+## Changelog
+
+A per-milestone history of notable changes is documented in [`CHANGELOG.md`](./CHANGELOG.md).
+
 ## Docker
 
 ```bash

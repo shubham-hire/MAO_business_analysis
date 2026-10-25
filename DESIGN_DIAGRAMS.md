@@ -2,7 +2,7 @@
 
 **Project:** Market Feasibility Intelligence  
 **Notation:** Mermaid  
-**Scope:** The diagrams describe the current FastAPI/React implementation and the planned evidence-first research workflow. The current backend intentionally stops after evidence verification; assessment and report generation are shown as planned/skipped stages.
+**Scope:** The diagrams describe the current FastAPI/React implementation: three concurrent research agents, deterministic claim verification, assessment and report stages, JWT authentication and SQLite persistence behind the `RunRepository` protocol. Per-change history is kept in [`CHANGELOG.md`](./CHANGELOG.md).
 
 ## 1. Use-case diagram
 
@@ -40,6 +40,8 @@ flowchart LR
 ```mermaid
 flowchart TB
     Browser[React + Vite Web Client]
+    Auth[JWT bearer token
+    login / register screens]
     API[FastAPI API Server]
     Service[RunService
     validation, ownership, state transitions]
@@ -48,31 +50,47 @@ flowchart TB
     Pipeline[DeterministicPipeline]
     Market[MarketResearchAgent]
     Competitor[CompetitorResearchAgent]
+    Voice[CustomerVoiceAgent
+    themes with verified mention counts]
     Claims[ClaimExtractionAgent]
     Verify[Deterministic Evidence Verification]
+    Assess[Deterministic Assessment
+    seven feasibility dimensions]
+    Report[Deterministic Report Assembly]
     Source[SourceProvider adapter]
     LLM[LLMProvider adapter]
-    Repo[(Run Repository
-    currently in-memory)]
+    Repo[(RunRepository protocol:
+    memory or SQLite snapshots + events)]
+    Users[(User store:
+    memory or SQLite)]
     Search[(Tavily API)]
     Model[(NVIDIA API / future local model)]
 
-    Browser -->|HTTP JSON + X-User-ID| API
+    Browser -->|HTTP JSON + Bearer token| API
+    Browser --> Auth
+    Auth --> Users
     API --> Service
     API --> Runner
     Service --> Repo
     Runner --> Pipeline
     Pipeline --> Market
     Pipeline --> Competitor
+    Pipeline --> Voice
     Pipeline --> Claims
     Pipeline --> Verify
+    Pipeline --> Assess
+    Pipeline --> Report
     Market --> Source
     Competitor --> Source
+    Voice --> Source
+    Market --> LLM
+    Competitor --> LLM
+    Voice --> LLM
     Claims --> LLM
     Source --> Search
     LLM --> Model
     Pipeline --> Repo
-    API -->|run summaries, details, events| Browser
+    API -->|run summaries, details, events, reports| Browser
 ```
 
 ## 3. Class diagram — run control and pipeline
@@ -83,6 +101,7 @@ classDiagram
       +create_run(intake, user_id) RunSummary
       +list_runs(user_id) list~RunSummary~
       +get_run(run_id, user_id) RunDetail
+      +get_report(run_id, user_id) ReportArtifact
       +confirm_market_definition(run_id, user_id, definition) RunSummary
     }
     class RunRunner {
@@ -91,12 +110,32 @@ classDiagram
     class DeterministicPipeline {
       +run(run: RunSnapshot) PipelineResult
     }
+    class RunRepository {
+      <<protocol>>
+      +create(run)
+      +get(run_id, owner_id)
+      +list(owner_id)
+      +save(run)
+      +events(run_id, owner_id, after)
+    }
+    class AuthService {
+      +register(email, password) AuthSession
+      +login(email, password) AuthSession
+      +issue_token(user_id) str
+      +verify_token(token) str
+    }
+    class ResearchAgentBase {
+      <<shared loop machinery>>
+      #call_llm(...)
+      #collect(...)
+    }
     class AgentTask {
       <<protocol>>
       +run(context, budget) AgentResult
     }
     class MarketResearchAgent
     class CompetitorResearchAgent
+    class CustomerVoiceAgent
     class ClaimExtractionAgent
     class SourceProvider {
       <<protocol>>
@@ -112,27 +151,45 @@ classDiagram
       +state: RunState
       +intake: ProductIntake
       +market_definition: MarketDefinitionProposal
+      +assessment: AssessmentArtifact
+      +report: ReportArtifact
+      +voice_themes: list
     }
     class PipelineResult {
       +outcome: completed|partial|failed
       +sources: list
       +claims: list
       +evidence: list
+      +observations: list
+      +voice_themes: list
+      +assessment: AssessmentArtifact
+      +report: ReportArtifact
       +warnings: list
     }
 
     AgentTask <|.. MarketResearchAgent
     AgentTask <|.. CompetitorResearchAgent
+    AgentTask <|.. CustomerVoiceAgent
     AgentTask <|.. ClaimExtractionAgent
+    ResearchAgentBase <|-- MarketResearchAgent
+    ResearchAgentBase <|-- CompetitorResearchAgent
+    ResearchAgentBase <|-- CustomerVoiceAgent
     RunService --> RunSnapshot : creates/updates
+    RunService --> RunRepository
     RunRunner --> RunService
     RunRunner --> DeterministicPipeline
     DeterministicPipeline --> AgentTask
+    DeterministicPipeline --> PipelineResult
     MarketResearchAgent --> SourceProvider
     CompetitorResearchAgent --> SourceProvider
+    CustomerVoiceAgent --> SourceProvider
+    MarketResearchAgent --> LLMProvider
+    CompetitorResearchAgent --> LLMProvider
+    CustomerVoiceAgent --> LLMProvider
     ClaimExtractionAgent --> LLMProvider
-    DeterministicPipeline --> PipelineResult
 ```
+
+The assessment (`assess_feasibility`) and report (`generate_report`) stages are pure functions over the pipeline artifacts — no LLM, no budget — and are invoked directly by `DeterministicPipeline` after evidence verification.
 
 ## 4. Sequence diagram — create, confirm and execute a run
 
@@ -141,6 +198,7 @@ sequenceDiagram
     actor User
     participant UI as React Client
     participant API as FastAPI
+    participant Auth as AuthService
     participant Service as RunService
     participant Runner as RunRunner
     participant Pipeline as DeterministicPipeline
@@ -148,7 +206,11 @@ sequenceDiagram
     participant Store as Run Repository
 
     User->>UI: Enter product, customer, region and price range
-    UI->>API: POST /runs
+    UI->>API: POST /auth/register or /auth/login
+    API->>Auth: verify credentials, issue JWT
+    API-->>UI: token (attached as bearer by the frontend)
+    User->>UI: Enter product, customer, region and price range
+    UI->>API: POST /runs (Bearer token)
     API->>Service: validate intake + create draft
     Service->>Store: persist run
     Store-->>Service: run snapshot
@@ -166,13 +228,20 @@ sequenceDiagram
         Search-->>Pipeline: source snapshots
     and Competitor research
         Pipeline->>Search: bounded queries
-        Search-->>Pipeline: competitor sources
+        Search-->>Pipeline: competitor sources + observations
+    and Customer voice research
+        Pipeline->>Search: feedback queries
+        Search-->>Pipeline: voice sources + verified themes
     end
     Pipeline->>Pipeline: extract claims
     Pipeline->>Pipeline: verify excerpts and metadata
-    Pipeline->>Store: save artifacts + stage events
+    Pipeline->>Pipeline: assess seven dimensions (rules over verified claims)
+    Pipeline->>Pipeline: assemble report artifact with citations
+    Pipeline->>Store: save artifacts + stage events (assessment.ready, report.ready)
     UI->>API: GET /runs/{id}/events
     API-->>UI: replayable progress events
+    UI->>API: GET /runs/{id}/report
+    API-->>UI: report artifact
     Pipeline-->>Runner: completed or partial result
     Runner->>Store: persist final run state
 ```
@@ -186,23 +255,20 @@ flowchart TD
     C --> D{User confirms definition?}
     D -- No --> C
     D -- Yes --> E[Queue run]
-    E --> F{{Run market research and competitor research concurrently}}
-    F --> G[Optional customer voice stage]
-    G --> H[Normalize and deduplicate sources]
-    H --> I{Any sources available?}
-    I -- Yes --> J[Extract structured claims]
-    I -- No --> K[Skip claim extraction and add warning]
-    J --> L{Any claims available?}
-    L -- Yes --> M[Verify excerpts and claim metadata]
-    L -- No --> N[Skip evidence verification and add warning]
-    K --> O[Mark run partial]
-    N --> O
-    M --> P{Assessment/report implemented?}
-    P -- No --> O
-    P -- Yes --> Q[Build assessment and report]
-    Q --> R[Store immutable snapshot]
-    O --> R
-    R --> S([Publish final state and events])
+    E --> F{{Run market, competitor and customer-voice agents concurrently}}
+    F --> G[Normalize and deduplicate sources]
+    G --> H{Any sources available?}
+    H -- Yes --> I[Extract structured claims]
+    H -- No --> J[Skip claim extraction and add warning]
+    I --> K{Any claims available?}
+    K -- Yes --> L[Verify excerpts and claim metadata]
+    K -- No --> M[Skip evidence verification and add warning]
+    L --> N[Assess seven feasibility dimensions from verified claims]
+    M --> N
+    J --> N
+    N --> O[Assemble report artifact with citations]
+    O --> P[Store immutable snapshot]
+    P --> Q([Publish final state and events])
 ```
 
 ## 6. State-machine diagram — run lifecycle
@@ -276,11 +342,15 @@ erDiagram
     RUN ||--o{ CLAIM : produces
     CLAIM ||--o{ EVIDENCE_RECORD : supported_by
     SOURCE_SNAPSHOT ||--o{ EVIDENCE_RECORD : supplies
+    RUN ||--o{ COMPETITOR_OBSERVATION : collects
+    RUN ||--o{ CUSTOMER_VOICE_THEME : summarises
+    RUN ||--o| ASSESSMENT_ARTIFACT : rated_by
+    RUN ||--o| REPORT_ARTIFACT : reported_by
     RUN ||--o{ RUN_EVENT : emits
     USER {
       string id PK
-      string role
-      string approval_status
+      string email UK
+      string password_hash
     }
     RUN {
       string id PK
@@ -328,6 +398,26 @@ erDiagram
       string source_id FK
       string grade
       string excerpt
+    }
+    COMPETITOR_OBSERVATION {
+      string competitor_name
+      string source_type
+      string pricing_status
+    }
+    CUSTOMER_VOICE_THEME {
+      string theme
+      int mention_count
+      int sample_size
+      string sentiment
+    }
+    ASSESSMENT_ARTIFACT {
+      string overall_rating
+      string recommendation
+    }
+    REPORT_ARTIFACT {
+      string title
+      bool is_partial
+      string disclaimer
     }
     RUN_EVENT {
       string id PK

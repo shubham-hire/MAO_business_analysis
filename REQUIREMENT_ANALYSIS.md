@@ -28,15 +28,17 @@ Functional requirements describe what the system must do.
 | FR-05 | Market research | Confirmed market definition and region | Sources related to market size, growth, regional relevance and demand are collected | Implemented with offline/Tavily providers |
 | FR-06 | Competitor research | User-listed and discovered competitors | Structured observations containing identity, features, positioning, pricing and regional availability | Implemented |
 | FR-07 | Bounded agent execution | Agent budget configuration | Agents stop at iteration, query, model-call, source or timeout limits | Implemented |
-| FR-08 | Parallel research | Market and competitor tasks | Independent tasks run concurrently and one failure does not erase the other result | Implemented |
+| FR-08 | Parallel research | Market, competitor and customer-voice tasks | Three research agents run concurrently and one failure does not erase the other results | Implemented |
 | FR-09 | Claim extraction | Stored source snapshots | Claims contain text, subject, attribute, source ID and optional numeric metadata | Implemented |
 | FR-10 | Evidence verification | Claims and source text | Evidence is classified as exact, fuzzy or missing; claims are verified, unsupported or unchecked | Implemented in deterministic verification |
 | FR-11 | Source provenance | Source metadata and excerpts | Each claim links to its source and publisher/independence group | Implemented |
 | FR-12 | Run history | Run ID and owner identity | Users can retrieve only their own runs and view stage events | Implemented in the current API slice |
 | FR-13 | Partial-result handling | Provider or stage failure | The system preserves usable results and marks the run partial instead of fabricating evidence | Implemented |
-| FR-14 | Assessment | Verified claims | Seven feasibility dimensions receive ratings and recommendations | Planned; roll-up rules are not implemented yet |
-| FR-15 | Report generation | Completed assessment | A report and evidence explorer are generated | Planned |
+| FR-14 | Assessment | Verified claims | Seven feasibility dimensions receive ratings and recommendations | Implemented; ratings and roll-up are deterministic rules over verified claims only, with mandatory claim citations |
+| FR-15 | Report generation | Completed assessment | A report and evidence explorer are generated | Implemented; deterministic report artifact with per-dimension sections, citations, data gaps and disclaimer, served by `GET /runs/{id}/report` and rendered in the frontend Report/Evidence tabs |
 | FR-16 | Run comparison | Two run snapshots | Changed claims, figures and ratings are displayed | Planned |
+| FR-17 | Customer voice research | Confirmed market definition | Public feedback sources are collected concurrently with the other agents and grouped into themes with verified mention counts | Implemented; themes are refused below a 3-source sample or 2 verified mentions |
+| FR-18 | User accounts | Email and password | Users register and sign in; runs are owned by the authenticated user | Implemented; JWT bearer tokens, bcrypt password hashes |
 
 ### Functional workflow
 
@@ -45,12 +47,12 @@ Submit intake
     -> Validate input
     -> Propose market definition
     -> User confirms market definition
-    -> Run market and competitor research
+    -> Run market, competitor and customer-voice research concurrently
     -> Store source snapshots
     -> Extract claims
     -> Verify evidence
-    -> Build assessment
-    -> Generate report
+    -> Build assessment (deterministic rules over verified claims)
+    -> Generate report artifact with citations
 ```
 
 ## 3. Non-functional requirements
@@ -82,36 +84,40 @@ Non-functional requirements define the quality and operating constraints of the 
 The frontend provides:
 
 - public landing page;
+- sign-in and registration screens (shown when the API is configured);
 - product-intake form;
 - market-definition confirmation screen;
 - run dashboard;
 - run status and progress display;
 - competitor observation cards;
-- warnings and partial-result states;
-- evidence and source views in the planned report experience.
+- customer-voice theme summaries with mention/sample counts;
+- report tab with per-dimension ratings, verified-claim citations and disclaimer;
+- evidence tab listing claims with verification status and evidence records;
+- warnings and partial-result states.
 
 The frontend communicates with the backend through JSON APIs. It does not call Tavily or NVIDIA directly.
 
 ### 4.2 REST API interface
 
-Current control-plane endpoints include:
+Current endpoints include:
 
 | Method | Endpoint | Purpose |
 |---|---|---|
 | GET | `/healthz` | Health check |
+| POST | `/auth/register` | Create an account and receive a JWT |
+| POST | `/auth/login` | Exchange credentials for a JWT |
 | GET | `/runs` | List runs belonging to the current user |
 | POST | `/runs` | Create a new run from validated product intake |
-| GET | `/runs/{id}` | Retrieve run status and results |
-| POST | `/runs/{id}/market-definition` | Confirm or edit market definition |
-| GET | `/runs/{id}/events` | Retrieve structured run events |
+| GET | `/runs/{id}` | Retrieve run status, artifacts, assessment and report availability |
+| POST | `/runs/{id}/market-definition` | Confirm or edit market definition (starts the pipeline) |
+| GET | `/runs/{id}/events` | Retrieve structured run events with an `after` cursor |
+| GET | `/runs/{id}/report` | Retrieve the report artifact for the run |
 
 The API uses JSON request and response bodies. Pydantic models validate the data, and field aliases support camelCase responses for the frontend.
 
 ### 4.3 Authentication and ownership interface
 
-The current development implementation uses the `X-User-ID` request header. The default development identity is `demo-user`.
-
-The production interface is intended to use token-based authentication with user and administrator roles. Every run retrieval and mutation must check ownership.
+Run routes require a bearer token from `/auth/register` or `/auth/login`. Tokens are HS256 JWTs signed with `AUTH_SECRET` (24-hour default expiry via `AUTH_TOKEN_HOURS`); passwords are hashed with bcrypt and stored in the memory or SQLite user store. The token subject is the user id used as the run `owner_id`, so every run read and mutation is ownership-scoped. There is no header fallback. When the frontend has `VITE_API_BASE_URL` set, the workspace gates on sign-in and attaches the token automatically; fixture mode stays open for offline UI development.
 
 ### 4.4 Search-provider interface
 
@@ -145,22 +151,12 @@ Agents communicate using typed Python contracts:
 AgentContext + AgentBudget -> AgentResult
 ```
 
-An `AgentResult` can contain sources, claims, competitor observations, coverage information, usage statistics, warnings and an error code. This makes failures inspectable and allows the pipeline to combine successful and partial stage results.
+An `AgentResult` can contain sources, claims, competitor observations, customer-voice themes, coverage information, usage statistics, warnings and an error code. The bounded-loop machinery shared by the research agents lives in `ResearchAgentBase`; domain agents implement their own prompts, coverage dimensions and result rules. This makes failures inspectable and allows the pipeline to combine successful and partial stage results.
 
 ### 4.7 Storage interface
 
-The current slice uses an in-memory repository for local development. The planned production interface is a persistent database storing:
-
-- users;
-- runs;
-- immutable run snapshots;
-- sources;
-- claims;
-- evidence records;
-- stage results;
-- events;
-- assessment and report artifacts.
+`DATABASE_URL` selects the implementation behind the `RunRepository` protocol: `memory` (the default) keeps runs in-process for tests and offline development; a SQLAlchemy URL (for example `sqlite:///./runs.db`) stores each run as a JSON snapshot row plus a separate indexed event table for the live-update cursor. The same schema maps to PostgreSQL/Supabase later. Users are stored in the matching memory or SQLite user store. Persistent snapshots carry sources, claims, evidence records, stage results, events, competitor observations, customer-voice themes, the assessment artifact and the report artifact.
 
 ## 5. Scope limitation
 
-The current implementation provides the research control plane, bounded agents, source snapshots, claim extraction and deterministic evidence verification. The assessment roll-up, PDF report, run comparison and production authentication interfaces remain planned work.
+The current implementation provides the research control plane, three concurrent bounded agents (market statistics, competitor research, customer voice), source snapshots, claim extraction, deterministic evidence verification, the assessment and report stages, JWT authentication and SQLite persistence. PDF export, run comparison, administrator tools and the PostgreSQL/Supabase migration remain planned work. A per-change history is kept in [`CHANGELOG.md`](./CHANGELOG.md).
