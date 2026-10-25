@@ -145,6 +145,68 @@ export type EvidenceRecord = {
   excerptMatch: "exact" | "fuzzy" | "missing";
 };
 
+export type DimensionRating = "favourable" | "mixed" | "unfavourable" | "insufficient_evidence";
+
+export type FeasibilityDimension =
+  | "market_size_and_growth"
+  | "competitive_intensity"
+  | "pricing_viability"
+  | "customer_demand"
+  | "differentiation_opportunity"
+  | "market_access"
+  | "evidence_confidence";
+
+export type AssessmentItem = {
+  dimension: FeasibilityDimension;
+  rating: DimensionRating;
+  explanation: string;
+  supportingClaimIds: string[];
+  contradictingClaimIds: string[];
+  dataGaps: string[];
+  confidenceNote: string;
+};
+
+export type AssessmentArtifact = {
+  overallRating: DimensionRating;
+  summary: string;
+  recommendation: string;
+  items: AssessmentItem[];
+  generatedAt: string;
+};
+
+export type ReportCitation = {
+  claimId: string;
+  evidenceId: string;
+  sourceId: string;
+  sourceTitle: string;
+  url: string;
+  excerpt: string;
+  relation: "supports" | "contradicts";
+  evidenceGrade?: "A" | "B" | "C" | "D";
+};
+
+export type ReportSection = {
+  dimension: FeasibilityDimension;
+  rating: DimensionRating;
+  explanation: string;
+  citations: ReportCitation[];
+  dataGaps: string[];
+};
+
+export type ReportArtifact = {
+  title: string;
+  executiveSummary: string;
+  overallRating: DimensionRating;
+  recommendation: string;
+  marketSummary: string;
+  sections: ReportSection[];
+  warnings: string[];
+  dataGaps: string[];
+  isPartial: boolean;
+  disclaimer: string;
+  generatedAt: string;
+};
+
 export type RunEvent = {
   id: string;
   runId: string;
@@ -163,6 +225,8 @@ export type RunDetail = RunSummary & {
   claims: Claim[];
   evidence: EvidenceRecord[];
   competitorObservations?: CompetitorObservation[];
+  assessment?: AssessmentArtifact;
+  report?: ReportArtifact;
 };
 
 export type RunsState =

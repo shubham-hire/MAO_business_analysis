@@ -1,4 +1,5 @@
-import type { CompetitorObservation, RunDetail as RunDetailModel, StageResult } from "./models";
+import { useState } from "react";
+import type { CompetitorObservation, ReportSection, RunDetail as RunDetailModel, StageResult } from "./models";
 import { StatusBadge } from "../../components/runs/StatusBadge";
 
 type RunDetailProps = {
@@ -6,8 +7,18 @@ type RunDetailProps = {
   onBack: () => void;
 };
 
+type TabKey = "summary" | "report" | "evidence" | "market" | "competitors";
+
 export function RunDetail({ run, onBack }: RunDetailProps) {
   const competitors = run.competitorObservations ?? [];
+  const [activeTab, setActiveTab] = useState<TabKey>("summary");
+  const tabs: { key: TabKey; label: string; enabled: boolean }[] = [
+    { key: "summary", label: "Summary", enabled: true },
+    { key: "report", label: "Report", enabled: Boolean(run.report) },
+    { key: "evidence", label: "Evidence", enabled: run.claims.length > 0 },
+    { key: "market", label: "Market", enabled: false },
+    { key: "competitors", label: "Competitors", enabled: false },
+  ];
   return (
     <main className="run-detail-page">
       <button className="back-link" type="button" onClick={onBack}>← Back to runs</button>
@@ -17,29 +28,136 @@ export function RunDetail({ run, onBack }: RunDetailProps) {
       </section>
 
       <div className="run-detail-tabs" role="tablist" aria-label="Run sections">
-        <button className="run-tab run-tab-active" type="button" role="tab" aria-selected="true">Summary</button>
-        <button className="run-tab" type="button" role="tab" aria-selected="false" disabled>Market</button>
-        <button className="run-tab" type="button" role="tab" aria-selected="false" disabled>Competitors</button>
-        <button className="run-tab" type="button" role="tab" aria-selected="false" disabled>Evidence</button>
+        {tabs.map((tab) => (
+          <button
+            key={tab.key}
+            className={activeTab === tab.key ? "run-tab run-tab-active" : "run-tab"}
+            type="button"
+            role="tab"
+            aria-selected={activeTab === tab.key}
+            disabled={!tab.enabled}
+            onClick={() => tab.enabled && setActiveTab(tab.key)}
+          >
+            {tab.label}
+          </button>
+        ))}
         <span className="run-tab-note">Sections unlock as data is collected.</span>
       </div>
 
-      <div className="run-detail-grid">
-        <section className="detail-panel detail-progress" aria-labelledby="run-progress-title">
-          <div className="detail-panel-heading"><div><div className="section-marker section-marker-dark">PROCESS</div><h2 id="run-progress-title">Research stages</h2></div><span className="detail-count">{stageCountLabel(run.stages)}</span></div>
-          <div className="stage-list">{run.stages.map((stage) => <StageRow key={stage.name} stage={stage} />)}</div>
-        </section>
+      {activeTab === "summary" ? (
+        <div className="run-detail-grid">
+          <section className="detail-panel detail-progress" aria-labelledby="run-progress-title">
+            <div className="detail-panel-heading"><div><div className="section-marker section-marker-dark">PROCESS</div><h2 id="run-progress-title">Research stages</h2></div><span className="detail-count">{stageCountLabel(run.stages)}</span></div>
+            <div className="stage-list">{run.stages.map((stage) => <StageRow key={stage.name} stage={stage} />)}</div>
+          </section>
 
-        <section className="detail-panel detail-evidence" aria-labelledby="evidence-title">
-          <div className="detail-panel-heading"><div><div className="section-marker section-marker-dark">ARTIFACTS</div><h2 id="evidence-title">What exists</h2></div><span className="evidence-total">{run.verifiedClaimCount ?? 0}</span></div>
-          <div className="artifact-counts"><ArtifactCount label="Sources" value={run.sourceCount ?? run.sources.length} /><ArtifactCount label="Claims" value={run.claimCount ?? run.claims.length} /><ArtifactCount label="Evidence records" value={run.evidenceCount ?? run.evidence.length} /><ArtifactCount label="Verified claims" value={run.verifiedClaimCount ?? run.claims.filter((claim) => claim.verificationStatus === "verified").length} /><ArtifactCount label="Competitors" value={competitors.length} /></div>
-          {competitors.length > 0 ? <CompetitorSummary observations={competitors} /> : null}
-          {run.warnings.length > 0 ? <div className="detail-empty detail-provider-warning"><span aria-hidden="true">!</span><p>{run.warnings[0].message}</p></div> : run.sources.length === 0 ? <div className="detail-empty"><span aria-hidden="true">—</span><p>No external evidence has been collected for this run yet.</p></div> : <div className="evidence-summary"><strong>{run.sources.length} source snapshots retained</strong><p>Source material is stored with the run so later verification can be replayed.</p></div>}
-        </section>
-      </div>
+          <section className="detail-panel detail-evidence" aria-labelledby="evidence-title">
+            <div className="detail-panel-heading"><div><div className="section-marker section-marker-dark">ARTIFACTS</div><h2 id="evidence-title">What exists</h2></div><span className="evidence-total">{run.verifiedClaimCount ?? 0}</span></div>
+            <div className="artifact-counts"><ArtifactCount label="Sources" value={run.sourceCount ?? run.sources.length} /><ArtifactCount label="Claims" value={run.claimCount ?? run.claims.length} /><ArtifactCount label="Evidence records" value={run.evidenceCount ?? run.evidence.length} /><ArtifactCount label="Verified claims" value={run.verifiedClaimCount ?? run.claims.filter((claim) => claim.verificationStatus === "verified").length} /><ArtifactCount label="Competitors" value={competitors.length} /></div>
+            {competitors.length > 0 ? <CompetitorSummary observations={competitors} /> : null}
+            {run.warnings.length > 0 ? <div className="detail-empty detail-provider-warning"><span aria-hidden="true">!</span><p>{run.warnings[0].message}</p></div> : run.sources.length === 0 ? <div className="detail-empty"><span aria-hidden="true">—</span><p>No external evidence has been collected for this run yet.</p></div> : <div className="evidence-summary"><strong>{run.sources.length} source snapshots retained</strong><p>Source material is stored with the run so later verification can be replayed.</p></div>}
+          </section>
+        </div>
+      ) : null}
+
+      {activeTab === "report" && run.report ? <ReportView report={run.report} /> : null}
+      {activeTab === "evidence" ? <EvidenceView run={run} /> : null}
 
       <footer className="run-detail-footer"><span>Created {formatDate(run.createdAt)}</span><span>Updated {formatDate(run.updatedAt)}</span><span>{run.reportAvailable ? "Report available · snapshot ready" : "Report not available"}</span></footer>
     </main>
+  );
+}
+
+function ReportView({ report }: { report: NonNullable<RunDetailModel["report"]> }) {
+  return (
+    <section className="report-view" aria-label="Feasibility report">
+      <header className="report-header">
+        <div>
+          <div className="section-marker section-marker-dark">REPORT</div>
+          <h2>{report.title}</h2>
+        </div>
+        <span className={`report-rating rating-${report.overallRating}`}>{formatDimension(report.overallRating)}</span>
+      </header>
+      {report.isPartial ? <div className="detail-empty detail-provider-warning"><span aria-hidden="true">!</span><p>This report is partial: some research stages finished with warnings.</p></div> : null}
+      <div className="detail-panel report-summary-panel">
+        <h3>Executive summary</h3>
+        <p>{report.executiveSummary}</p>
+        <h3>Recommendation</h3>
+        <p>{report.recommendation}</p>
+        <h3>Market definition</h3>
+        <p>{report.marketSummary}</p>
+      </div>
+      <div className="report-sections">
+        {report.sections.map((section) => <ReportSectionView key={section.dimension} section={section} />)}
+      </div>
+      {report.dataGaps.length > 0 ? (
+        <div className="detail-panel report-gaps">
+          <h3>Data gaps</h3>
+          <ul>{report.dataGaps.map((gap) => <li key={gap}>{gap}</li>)}</ul>
+        </div>
+      ) : null}
+      <p className="report-disclaimer">{report.disclaimer}</p>
+    </section>
+  );
+}
+
+function ReportSectionView({ section }: { section: ReportSection }) {
+  return (
+    <article className="detail-panel report-section" data-testid={`report-section-${section.dimension}`}>
+      <header className="report-section-header">
+        <h3>{formatDimension(section.dimension)}</h3>
+        <span className={`report-rating rating-${section.rating}`}>{formatDimension(section.rating)}</span>
+      </header>
+      <p>{section.explanation}</p>
+      {section.citations.length > 0 ? (
+        <ul className="report-citations">
+          {section.citations.map((citation) => (
+            <li key={citation.evidenceId}>
+              <a href={citation.url} target="_blank" rel="noreferrer">{citation.sourceTitle}</a>
+              <span className="citation-meta">{citation.relation}{citation.evidenceGrade ? ` · grade ${citation.evidenceGrade}` : ""}</span>
+              <blockquote>{citation.excerpt}</blockquote>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      {section.dataGaps.length > 0 ? <span className="stage-gap">Missing: {section.dataGaps.map((gap) => gap).join(" ")}</span> : null}
+    </article>
+  );
+}
+
+function EvidenceView({ run }: { run: RunDetailModel }) {
+  const sourceById = new Map(run.sources.map((source) => [source.id, source]));
+  return (
+    <section className="evidence-view" aria-label="Claims and evidence">
+      {run.claims.map((claim) => {
+        const records = run.evidence.filter((record) => record.claimId === claim.id);
+        return (
+          <article className="detail-panel evidence-claim" key={claim.id} data-testid={`claim-${claim.id}`}>
+            <header className="report-section-header">
+              <h3>{claim.text}</h3>
+              <span className={`report-rating rating-${claim.verificationStatus === "verified" ? "favourable" : "unfavourable"}`}>{claim.verificationStatus}</span>
+            </header>
+            <p className="citation-meta">{claim.attribute}{claim.region ? ` · ${claim.region}` : ""}{claim.year ? ` · ${claim.year}` : ""}{claim.evidenceGrade ? ` · grade ${claim.evidenceGrade}` : ""}</p>
+            {records.length > 0 ? (
+              <ul className="report-citations">
+                {records.map((record) => {
+                  const source = sourceById.get(record.sourceId);
+                  return (
+                    <li key={record.id}>
+                      {source ? <a href={source.url} target="_blank" rel="noreferrer">{source.title}</a> : <span>{record.sourceId}</span>}
+                      <span className="citation-meta">{record.relation} · {record.excerptMatch} match</span>
+                      <blockquote>{record.excerpt}</blockquote>
+                    </li>
+                  );
+                })}
+              </ul>
+            ) : (
+              <div className="detail-empty"><span aria-hidden="true">—</span><p>No evidence record matched this claim against stored source text.</p></div>
+            )}
+          </article>
+        );
+      })}
+    </section>
   );
 }
 

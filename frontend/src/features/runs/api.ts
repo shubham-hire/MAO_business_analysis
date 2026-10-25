@@ -87,12 +87,79 @@ export const fixtureRunDetailApi: RunDetailApi = {
     await new Promise((resolve) => window.setTimeout(resolve, 180));
     const run = createdRuns.get(runId) || sampleRuns.find((item) => item.id === runId);
     if (!run) throw new Error("Run not found");
-    return { ...run, stages: fixtureStages(run), intake: { productDescription: "Fixture run", targetCustomer: "Unknown", region: run.region, priceRange: { minimum: 0, maximum: 0, currency: "INR" } }, sources: [], claims: [], evidence: [] };
+    const report = run.reportAvailable ? fixtureReport(run) : undefined;
+    const claim = run.reportAvailable ? fixtureClaim() : undefined;
+    return {
+      ...run,
+      stages: fixtureStages(run),
+      intake: { productDescription: "Fixture run", targetCustomer: "Unknown", region: run.region, priceRange: { minimum: 0, maximum: 0, currency: "INR" } },
+      sources: [],
+      claims: claim ? [claim] : [],
+      evidence: [],
+      assessment: report
+        ? {
+            overallRating: report.overallRating,
+            summary: report.executiveSummary,
+            recommendation: report.recommendation,
+            items: report.sections.map((section) => ({
+              dimension: section.dimension,
+              rating: section.rating,
+              explanation: section.explanation,
+              supportingClaimIds: [],
+              contradictingClaimIds: [],
+              dataGaps: section.dataGaps,
+              confidenceNote: "",
+            })),
+            generatedAt: report.generatedAt,
+          }
+        : undefined,
+      report,
+    };
   },
   async getEvents() {
     return [];
   },
 };
+
+const DIMENSIONS = ["market_size_and_growth", "competitive_intensity", "pricing_viability", "customer_demand", "differentiation_opportunity", "market_access", "evidence_confidence"] as const;
+
+function fixtureReport(run: RunSummary) {
+  return {
+    title: `${run.productName} market feasibility report`,
+    executiveSummary: "Fixture report for offline UI development; no live research data is used.",
+    overallRating: "mixed" as const,
+    recommendation: "Fixture recommendation: close the data gaps below before making a decision.",
+    marketSummary: run.marketDefinition,
+    sections: DIMENSIONS.map((dimension) => ({
+      dimension,
+      rating: "insufficient_evidence" as const,
+      explanation: "Fixture explanation: this dimension has no verified claims in the offline fixture.",
+      citations: [],
+      dataGaps: ["Collect verified evidence for this dimension."],
+    })),
+    warnings: run.warnings.map((warning) => warning.message),
+    dataGaps: ["Collect verified evidence for every dimension."],
+    isPartial: run.status === "partial",
+    disclaimer: "This report covers market feasibility only. It is decision support, not a decision.",
+    generatedAt: run.updatedAt,
+  };
+}
+
+function fixtureClaim() {
+  return {
+    id: "claim-fixture-1",
+    stableKey: "fixture:claim-1",
+    text: "Independent retailers reported repeat delivery demand.",
+    subject: "Fixture product",
+    attribute: "demand_signal",
+    region: "India",
+    claimType: "source_reported_fact",
+    sourceIds: [],
+    evidenceIds: [],
+    verificationStatus: "verified" as const,
+    evidenceGrade: "C" as const,
+  };
+}
 
 const apiBaseUrl = import.meta.env.VITE_API_BASE_URL?.replace(/\/$/, "");
 

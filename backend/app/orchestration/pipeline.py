@@ -11,10 +11,11 @@ from app.agents.contracts import AgentBudget, AgentResult
 from app.agents.market_research import MarketResearchAgent
 from app.domain.run_snapshot import RunSnapshot
 from app.orchestration.assessment import assess_feasibility
+from app.orchestration.report import generate_report
 from app.orchestration.stages import StageOutput, verify_claims
 from app.providers.offline import UnavailableSourceProvider
 from app.providers.protocols import LLMProvider, SourceProvider
-from app.schemas import AssessmentArtifact, Claim, CompetitorObservation, EvidenceRecord, RunWarning, SourceSnapshot
+from app.schemas import AssessmentArtifact, Claim, CompetitorObservation, EvidenceRecord, ReportArtifact, RunWarning, SourceSnapshot
 
 PipelineOutcome = Literal["completed", "partial", "failed"]
 
@@ -28,6 +29,7 @@ class PipelineResult:
     evidence: list[EvidenceRecord] = field(default_factory=list)
     observations: list[CompetitorObservation] = field(default_factory=list)
     assessment: AssessmentArtifact | None = None
+    report: ReportArtifact | None = None
     warnings: list[str] = field(default_factory=list)
     report_available: bool = False
 
@@ -116,10 +118,30 @@ class DeterministicPipeline:
         else:
             result.stage_results.append(StageOutput(name="evidence_verification", state="skipped", warning="No claims were available."))
 
-        result.stage_results.append(assess_feasibility(run, result.claims, result.evidence, result.observations))
-        if result.stage_results[-1].assessment is not None:
-            result.assessment = result.stage_results[-1].assessment
-        result.stage_results.append(StageOutput(name="report_generation", state="skipped", warning="No report artifact exists yet."))
+        assessment_stage = assess_feasibility(run, result.claims, result.evidence, result.observations)
+        result.stage_results.append(assessment_stage)
+        result.assessment = assessment_stage.assessment
+        if result.assessment is not None:
+            report_stage = generate_report(
+                run.intake.product_name or "Untitled product idea",
+                run.market_definition,
+                result.assessment,
+                result.claims,
+                result.evidence,
+                result.sources,
+                result.observations,
+                result.warnings,
+                result.stage_results,
+            )
+            result.stage_results.append(report_stage)
+            result.report = report_stage.report
+            result.report_available = result.report is not None
+        else:
+            result.stage_results.append(StageOutput(name="report_generation", state="skipped", warning="No assessment artifact was produced, so no report can be generated."))
+        if result.report_available and all(
+            stage.state in {"completed", "skipped"} for stage in result.stage_results
+        ):
+            result.outcome = "completed"
         result.warnings.extend(
             stage.warning for stage in result.stage_results
             if stage.warning and stage.warning not in result.warnings

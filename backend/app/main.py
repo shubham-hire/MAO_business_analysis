@@ -6,12 +6,12 @@ from fastapi.responses import JSONResponse
 
 from app.agents.contracts import AgentBudget
 from app.config import Settings, build_llm_provider, build_source_provider
-from app.domain.run_service import InvalidTransition, MissingRun, RunService
+from app.domain.run_service import InvalidTransition, MissingReport, MissingRun, RunService
 from app.infrastructure.memory_repository import MemoryRunRepository
 from app.orchestration.pipeline import DeterministicPipeline
 from app.orchestration.runner import RunRunner
 from app.providers.protocols import SourceProvider
-from app.schemas import EventPage, MarketDefinitionProposal, ProductIntake, RunDetail, RunSummary
+from app.schemas import EventPage, MarketDefinitionProposal, ProductIntake, ReportArtifact, RunDetail, RunSummary
 
 
 def create_app(
@@ -57,6 +57,10 @@ def create_app(
     async def invalid_transition_handler(_request: Request, exc: InvalidTransition) -> JSONResponse:
         return JSONResponse(status_code=409, content={"error": {"code": "invalid_state_transition", "message": str(exc), "details": {}}})
 
+    @app.exception_handler(MissingReport)
+    async def missing_report_handler(_request: Request, exc: MissingReport) -> JSONResponse:
+        return JSONResponse(status_code=404, content={"error": {"code": "report_not_available", "message": f"Run {exc.args[0]} has no report artifact yet.", "details": {}}})
+
     @app.get("/healthz")
     async def healthz() -> dict[str, str]:
         return {"status": "ok"}
@@ -83,6 +87,10 @@ def create_app(
         result = await app.state.service.confirm_market_definition(run_id, x_user_id, definition)
         background_tasks.add_task(app.state.runner.run, run_id, x_user_id)
         return result
+
+    @app.get("/runs/{run_id}/report", response_model=ReportArtifact)
+    async def get_report(run_id: str, x_user_id: str = Header(default="demo-user")) -> ReportArtifact:
+        return await app.state.service.get_report(run_id, x_user_id)
 
     @app.get("/runs/{run_id}/events", response_model=EventPage)
     async def get_events(

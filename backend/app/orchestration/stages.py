@@ -6,7 +6,7 @@ from hashlib import sha256
 
 from app.domain.run_snapshot import RunSnapshot
 from app.providers.protocols import SourceProvider
-from app.schemas import AssessmentArtifact, Claim, ClaimType, CompetitorObservation, CoverageSnapshot, EvidenceRecord, EvidenceGrade, SourceSnapshot, VerificationStatus
+from app.schemas import AssessmentArtifact, Claim, ClaimType, CompetitorObservation, CoverageSnapshot, EvidenceRecord, EvidenceGrade, ReportArtifact, SourceSnapshot, VerificationStatus
 
 
 def utc_now() -> datetime:
@@ -33,6 +33,7 @@ class StageOutput:
     budget_exhausted: bool = False
     observations: list[CompetitorObservation] = field(default_factory=list)
     assessment: AssessmentArtifact | None = None
+    report: ReportArtifact | None = None
 
 
 async def collect_sources(run: RunSnapshot, stage: str, provider: SourceProvider) -> StageOutput:

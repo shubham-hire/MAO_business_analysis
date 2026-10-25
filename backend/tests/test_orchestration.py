@@ -57,7 +57,9 @@ async def test_fixture_pipeline_persists_exact_evidence() -> None:
     assert detail.evidence[0].excerpt_match == "exact"
     assert detail.evidence[0].excerpt in detail.sources[0].stored_text
     assert detail.verified_claim_count == 1
-    assert detail.report_available is False
+    assert detail.report_available is True
+    # The report exists, but the fixture agents finish partial, so the run stays partial.
+    assert detail.status == "partial"
     assert [stage.name for stage in detail.stages] == [
         "market_statistics",
         "competitor_research",

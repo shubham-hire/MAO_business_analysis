@@ -7,6 +7,7 @@ from app.schemas import (
     AssessmentArtifact,
     MarketDefinitionProposal,
     ProductIntake,
+    ReportArtifact,
     RunEvent,
     RunStatus,
     RunWarning,
@@ -50,3 +51,4 @@ class RunSnapshot:
     evidence: list[EvidenceRecord] = field(default_factory=list)
     competitor_observations: list[CompetitorObservation] = field(default_factory=list)
     assessment: AssessmentArtifact | None = None
+    report: ReportArtifact | None = None

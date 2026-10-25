@@ -285,3 +285,26 @@ h2 { font-size: clamp(32px, 4vw, 52px); font-weight: 600; line-height: 1; margin
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; scroll-behavior: auto !important; transition-duration: .01ms !important; }
 }
+
+/* Report and evidence views */
+.report-view { display: grid; gap: 16px; }
+.report-header { align-items: center; display: flex; gap: 16px; justify-content: space-between; }
+.report-header h2 { color: var(--ink-950); font-size: clamp(24px, 3vw, 34px); margin-top: 8px; }
+.report-rating { border: 1px solid var(--line); font: 11px "DM Mono", monospace; padding: 6px 12px; text-transform: uppercase; white-space: nowrap; }
+.rating-favourable { border-color: #1a7f4b; color: #1a7f4b; }
+.rating-mixed { border-color: #9a6b00; color: #9a6b00; }
+.rating-unfavourable, .rating-unsupported { border-color: #b3261e; color: #b3261e; }
+.rating-insufficient_evidence { color: var(--ink-500); }
+.report-summary-panel { display: grid; gap: 6px; }
+.report-summary-panel h3, .report-section h3, .report-gaps h3 { color: var(--ink-950); font-size: 14px; margin-bottom: 2px; }
+.report-summary-panel p, .report-section p { color: var(--ink-500); font-size: 14px; line-height: 1.55; margin: 0; }
+.report-sections { display: grid; gap: 16px; }
+.report-section-header { align-items: center; display: flex; gap: 12px; justify-content: space-between; }
+.report-citations { display: grid; gap: 10px; list-style: none; margin: 12px 0 0; padding: 0; }
+.report-citations li { border-left: 2px solid var(--line); padding-left: 12px; }
+.report-citations a { color: var(--ink-950); font-size: 13px; font-weight: 600; }
+.citation-meta { color: var(--ink-500); display: block; font: 10px "DM Mono", monospace; margin-top: 2px; text-transform: uppercase; }
+.report-citations blockquote { color: var(--ink-500); font-size: 13px; line-height: 1.5; margin: 4px 0 0; }
+.report-disclaimer { border-top: 1px solid var(--line); color: var(--ink-500); font: 11px "DM Mono", monospace; padding-top: 14px; }
+.evidence-view { display: grid; gap: 16px; }
+.report-gaps ul { color: var(--ink-500); font-size: 13px; line-height: 1.6; margin: 6px 0 0; padding-left: 18px; }

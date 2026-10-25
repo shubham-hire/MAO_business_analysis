@@ -221,6 +221,44 @@ class AssessmentArtifact(ApiModel):
     generated_at: datetime
 
 
+class ReportCitation(ApiModel):
+    """A verified claim plus the source excerpt that backs it."""
+
+    claim_id: str
+    evidence_id: str
+    source_id: str
+    source_title: str
+    url: str
+    excerpt: str
+    relation: str = Field(pattern=r"^(supports|contradicts)$")
+    evidence_grade: EvidenceGrade | None = None
+
+
+class ReportSection(ApiModel):
+    dimension: FeasibilityDimension
+    rating: DimensionRating
+    explanation: str
+    citations: list[ReportCitation] = Field(default_factory=list)
+    data_gaps: list[str] = Field(default_factory=list)
+
+
+class ReportArtifact(ApiModel):
+    title: str
+    executive_summary: str
+    overall_rating: DimensionRating
+    recommendation: str
+    market_summary: str
+    sections: list[ReportSection] = Field(min_length=1)
+    warnings: list[str] = Field(default_factory=list)
+    data_gaps: list[str] = Field(default_factory=list)
+    is_partial: bool
+    disclaimer: str = (
+        "This report covers market feasibility only. It is decision support, not a decision, "
+        "and every rating links to verifiable source evidence."
+    )
+    generated_at: datetime
+
+
 class CompetitorObservation(ApiModel):
     """Source-linked competitor facts retained before deterministic verification."""
 
@@ -330,6 +368,7 @@ class RunDetail(RunSummary):
     evidence: list[EvidenceRecord] = Field(default_factory=list)
     competitor_observations: list[CompetitorObservation] = Field(default_factory=list)
     assessment: AssessmentArtifact | None = None
+    report: ReportArtifact | None = None
 
 
 class EventPage(ApiModel):

@@ -11,6 +11,7 @@ from app.schemas import (
     MarketDefinitionProposal,
     CoverageSnapshot,
     ProductIntake,
+    ReportArtifact,
     RunDetail,
     RunEvent,
     RunStatus,
@@ -26,6 +27,10 @@ def now() -> datetime:
 
 
 class MissingRun(Exception):
+    pass
+
+
+class MissingReport(Exception):
     pass
 
 
@@ -62,6 +67,12 @@ class RunService:
     async def get_run(self, run_id: str, owner_id: str) -> RunDetail:
         run = await self._get(run_id, owner_id)
         return self._detail(run)
+
+    async def get_report(self, run_id: str, owner_id: str) -> ReportArtifact:
+        run = await self._get(run_id, owner_id)
+        if run.report is None:
+            raise MissingReport(run_id)
+        return run.report
 
     async def confirm_market_definition(
         self, run_id: str, owner_id: str, definition: MarketDefinitionProposal
@@ -151,6 +162,7 @@ class RunService:
         run.evidence_count = len(run.evidence)
         run.report_available = result.report_available
         run.assessment = result.assessment
+        run.report = result.report
         if run.assessment is not None:
             run.events.append(RunEvent(
                 id=f"event-{uuid4().hex[:12]}",
@@ -161,6 +173,17 @@ class RunService:
                 status="completed",
                 actor="system",
                 stage="assessment",
+            ))
+        if run.report is not None:
+            run.events.append(RunEvent(
+                id=f"event-{uuid4().hex[:12]}",
+                run_id=run.id,
+                type="report.ready",
+                timestamp=now(),
+                message=f"Report artifact ready: {run.report.title}.",
+                status="completed",
+                actor="system",
+                stage="report_generation",
             ))
         for warning in result.warnings:
             if warning and warning not in {item.message for item in run.warnings}:
@@ -332,4 +355,5 @@ class RunService:
             evidence=run.evidence,
             competitor_observations=run.competitor_observations,
             assessment=run.assessment,
+            report=run.report,
         )

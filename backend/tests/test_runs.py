@@ -90,7 +90,12 @@ async def test_demo_runner_is_honest_about_missing_providers() -> None:
     detail = await service.get_run(run.id, "demo-user")
     assert detail.status == "partial"
     assert detail.evidence_count == 0
-    assert detail.report_available is False
+    # The report still exists, but it honestly carries the warnings and an
+    # insufficient-evidence rating instead of pretending the research succeeded.
+    assert detail.report_available is True
+    assert detail.report is not None
+    assert detail.report.is_partial is True
+    assert detail.report.overall_rating == "insufficient_evidence"
     assert "providers are not configured" in detail.warnings[0].message
 
 
@@ -100,3 +105,41 @@ def test_event_replay_supports_after_cursor() -> None:
     events = client.get(f"/runs/{created['id']}/events").json()["events"]
     assert len(events) == 1
     assert client.get(f"/runs/{created['id']}/events?after={events[0]['id']}").json()["events"] == []
+
+
+@pytest.mark.asyncio
+async def test_report_endpoint_returns_cited_artifact_and_enforces_ownership() -> None:
+    from app.orchestration.pipeline import DeterministicPipeline
+    from app.providers.offline import StaticFixtureSourceProvider, fixture_source
+
+    repository = MemoryRunRepository()
+    service = RunService(repository)
+    source = fixture_source("Offline market note", "Independent retailers reported repeat delivery demand.")
+    runner = RunRunner(service, DeterministicPipeline(StaticFixtureSourceProvider([source])))
+    run = await service.create_run(ProductIntake.model_validate(INTAKE), "demo-user")
+    await service.confirm_market_definition(run.id, "demo-user", MarketDefinitionProposal(
+        category="Local delivery market",
+        included_boundaries="Independent retailers in India",
+        excluded_boundaries="Enterprise-only offerings",
+        competitors=[],
+    ))
+    await runner.run(run.id, "demo-user")
+
+    client = TestClient(create_app(repository=repository))
+    response = client.get(f"/runs/{run.id}/report", headers={"X-User-ID": "demo-user"})
+    assert response.status_code == 200
+    report = response.json()
+    assert report["title"].startswith("Local delivery marketplace")
+    assert len(report["sections"]) == 7
+    assert report["isPartial"] is True
+    assert "decision support" in report["disclaimer"]
+    cited = [citation for section in report["sections"] for citation in section["citations"]]
+    assert cited
+    assert all(citation["url"] and citation["excerpt"] for citation in cited)
+    assert any(citation["sourceId"] == source.id for citation in cited)
+
+    forbidden = client.get(f"/runs/{run.id}/report", headers={"X-User-ID": "someone-else"})
+    assert forbidden.status_code == 404
+
+    events = client.get(f"/runs/{run.id}/events", headers={"X-User-ID": "demo-user"}).json()["events"]
+    assert any(event["type"] == "report.ready" for event in events)

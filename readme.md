@@ -48,6 +48,7 @@ POST /runs
 GET  /runs/{id}
 POST /runs/{id}/market-definition
 GET  /runs/{id}/events
+GET  /runs/{id}/report
 ```
 
 The default development identity is `demo-user`. A real authentication layer will replace the development `X-User-ID` header before multi-user use.
@@ -72,7 +73,9 @@ NVIDIA_MODEL=nvidia/nemotron-3-super-120b-a12b
 NVIDIA_BASE_URL=https://integrate.api.nvidia.com/v1
 ```
 
-The Tavily and NVIDIA keys are server-side only and must never be placed in `frontend/.env`. The market and competitor agents run concurrently, use NVIDIA for bounded planning and coverage review, use Tavily for raw source snapshots, and leave deterministic Python as the final evidence verifier. Each agent is limited to two research rounds, four queries, four model attempts, ten retained sources and 120 seconds. Competitor observations distinguish user-listed competitors from discovered alternatives and keep unpublished pricing as unknown. When NVIDIA is unavailable, the pipeline falls back to deterministic query and claim extraction. A provider failure produces a partial run with a warning; it does not fabricate evidence. The current assessment and report stages are still intentionally unavailable, so research runs remain partial until those stages are implemented.
+The Tavily and NVIDIA keys are server-side only and must never be placed in `frontend/.env`. The market and competitor agents run concurrently, use NVIDIA for bounded planning and coverage review, use Tavily for raw source snapshots, and leave deterministic Python as the final evidence verifier. Each agent is limited to two research rounds, four queries, four model attempts, ten retained sources and 120 seconds. Competitor observations distinguish user-listed competitors from discovered alternatives and keep unpublished pricing as unknown. When NVIDIA is unavailable, the pipeline falls back to deterministic query and claim extraction. A provider failure produces a partial run with a warning; it does not fabricate evidence.
+
+After evidence verification, a deterministic assessment stage rates seven feasibility dimensions from verified claims only and a report stage assembles a cited decision-support artifact; both are pure Python rules and never call a model. A run whose stages all finish cleanly reaches `completed`; any stage that finishes partial or failed keeps the run `partial` while the report still carries the ratings, citations, data gaps and warnings.
 
 To point the frontend at the backend instead of local fixtures:
 
