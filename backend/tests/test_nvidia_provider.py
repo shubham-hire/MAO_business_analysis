@@ -74,7 +74,7 @@ async def test_nvidia_provider_validates_structured_json() -> None:
     request = client.calls[0]["json"]
     assert request["model"] == "test-model"  # type: ignore[index]
     assert request["response_format"] == {"type": "json_object"}  # type: ignore[index]
-    assert request["max_tokens"] == 2048  # type: ignore[index]
+    assert request["max_tokens"] == 4096  # type: ignore[index]
     messages = request["messages"]  # type: ignore[index]
     assert messages[1] == {"role": "user", "content": "user"}
     instructions, schema = messages[0]["content"].split("\n", 2)[1:]
@@ -105,7 +105,7 @@ async def test_nvidia_provider_retries_invalid_json() -> None:
         schema = content.split("\n", 2)[2]
         decoded_schema, _ = json.JSONDecoder().raw_decode(schema)
         assert decoded_schema == Answer.model_json_schema()
-        assert request["max_tokens"] == 2048  # type: ignore[index]
+        assert request["max_tokens"] == 4096  # type: ignore[index]
 
 
 @pytest.mark.asyncio
@@ -124,3 +124,35 @@ async def test_nvidia_provider_returns_safe_schema_failure() -> None:
 
 def test_missing_nvidia_key_does_not_construct_provider() -> None:
     assert build_llm_provider(Settings(llm_provider="nvidia")) is None
+
+
+@pytest.mark.asyncio
+async def test_nvidia_provider_retries_overloaded_and_succeeds() -> None:
+    client = FakeHTTPClient([
+        FakeResponse({"error": "ResourceExhausted"}, status_code=503),
+        FakeResponse({"error": "ResourceExhausted"}, status_code=503),
+        response(json.dumps({"answer": "recovered"})),
+    ])
+    provider = NvidiaLLMProvider(settings(nvidia_max_retries=4), client)
+
+    result = await provider.generate_structured("system", "user", Answer)
+
+    assert result.status == "available"
+    assert result.value is not None
+    assert result.value.answer == "recovered"
+    assert len(client.calls) == 3
+
+
+@pytest.mark.asyncio
+async def test_nvidia_provider_does_not_retry_auth_failure() -> None:
+    client = FakeHTTPClient([
+        FakeResponse({"error": "unauthorized"}, status_code=401),
+        response(json.dumps({"answer": "never"})),
+    ])
+    provider = NvidiaLLMProvider(settings(), client)
+
+    result = await provider.generate_structured("system", "user", Answer)
+
+    assert result.status == "failed"
+    assert result.error_code == "nvidia_auth_failed"
+    assert len(client.calls) == 1

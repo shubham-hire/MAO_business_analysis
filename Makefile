@@ -2,7 +2,7 @@ FRONTEND_DIR := frontend
 BACKEND_DIR := backend
 BACKEND_PYTHON := $(BACKEND_DIR)/.venv/bin/python
 
-.PHONY: install backend-install dev backend-dev test backend-test typecheck lint build
+.PHONY: install backend-install dev backend-dev test backend-test typecheck lint build live-run live-run-offline
 
 install:
 	cd $(FRONTEND_DIR) && npm ci
@@ -32,3 +32,9 @@ lint:
 
 build:
 	cd $(FRONTEND_DIR) && npm run build
+
+live-run:
+	cd $(BACKEND_DIR) && .venv/bin/python scripts/live_run.py
+
+live-run-offline:
+	cd $(BACKEND_DIR) && .venv/bin/python scripts/live_run.py --offline

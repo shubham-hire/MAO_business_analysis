@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import json
 from typing import Any
 
@@ -10,7 +11,9 @@ from app.config import Settings
 from app.providers.protocols import LLMProvider, ProviderResponse
 
 
-STRUCTURED_MAX_TOKENS = 2048
+STRUCTURED_MAX_TOKENS = 4096
+TRANSIENT_STATUSES = {429, 502, 503, 504}
+BACKOFF_SECONDS = (0.5, 1.0, 2.0, 4.0)
 
 
 class NvidiaProviderError(RuntimeError):
@@ -19,6 +22,22 @@ class NvidiaProviderError(RuntimeError):
     def __init__(self, message: str, code: str = "nvidia_provider_failed") -> None:
         super().__init__(message)
         self.code = code
+        self.retryable = code in {
+            "nvidia_timeout",
+            "nvidia_overloaded",
+            "nvidia_invalid_json",
+            "nvidia_schema_invalid",
+        }
+
+    @staticmethod
+    def from_status(message: str, status_code: int) -> "NvidiaProviderError":
+        if status_code in {401, 403}:
+            return NvidiaProviderError(message, "nvidia_auth_failed")
+        if status_code in TRANSIENT_STATUSES:
+            # The hosted endpoint intermittently reports worker exhaustion
+            # under light concurrency; these calls are worth retrying.
+            return NvidiaProviderError(message, "nvidia_overloaded")
+        return NvidiaProviderError(message, "nvidia_http_error")
 
 
 class NvidiaLLMProvider:
@@ -53,8 +72,10 @@ class NvidiaLLMProvider:
                 )
             except NvidiaProviderError as error:
                 last_error = error
-                if error.code not in {"nvidia_invalid_json", "nvidia_schema_invalid"}:
+                if not error.retryable:
                     break
+                if attempt + 1 < attempt_limit:
+                    await asyncio.sleep(BACKOFF_SECONDS[min(attempt, len(BACKOFF_SECONDS) - 1)])
 
         assert last_error is not None
         return ProviderResponse(
@@ -108,8 +129,9 @@ class NvidiaLLMProvider:
         except httpx.TimeoutException as error:
             raise NvidiaProviderError("NVIDIA inference timed out.", "nvidia_timeout") from error
         except httpx.HTTPStatusError as error:
-            code = "nvidia_auth_failed" if error.response.status_code in {401, 403} else "nvidia_http_error"
-            raise NvidiaProviderError("NVIDIA inference request failed.", code) from error
+            raise NvidiaProviderError.from_status(
+                "NVIDIA inference request failed.", error.response.status_code
+            ) from error
         except (httpx.HTTPError, ValueError) as error:
             raise NvidiaProviderError("NVIDIA inference request failed.", "nvidia_request_failed") from error
         if not isinstance(data, dict):
