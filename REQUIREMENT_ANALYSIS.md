@@ -39,6 +39,10 @@ Functional requirements describe what the system must do.
 | FR-16 | Run comparison | Two run snapshots | Changed claims, figures and ratings are displayed | Planned |
 | FR-17 | Customer voice research | Confirmed market definition | Public feedback sources are collected concurrently with the other agents and grouped into themes with verified mention counts | Implemented; themes are refused below a 3-source sample or 2 verified mentions |
 | FR-18 | User accounts | Email and password | Users register and sign in; runs are owned by the authenticated user | Implemented; JWT bearer tokens, bcrypt password hashes |
+| FR-19 | Report export | Completed report artifact | The report downloads as a PDF with ratings, citations and disclaimer | Implemented; `GET /runs/{id}/export`, ReportLab rendering |
+| FR-20 | Run retry | Partial or failed run | The run is re-queued with stage states reset and a fresh research attempt | Implemented; `POST /runs/{id}/retry`, restricted to partial/failed runs |
+| FR-21 | Evidence grading | Verified evidence | Evidence receives grade A–D from deterministic source-domain tier rules | Implemented; A for official/academic domains, B for established publishers, C otherwise |
+| FR-22 | Claim quality | Source snapshots | Claims are verbatim excerpts with numeric metadata where present, extracted by the LLM in bounded batches with deterministic fallback | Implemented |
 
 ### Functional workflow
 
@@ -112,6 +116,8 @@ Current endpoints include:
 | POST | `/runs/{id}/market-definition` | Confirm or edit market definition (starts the pipeline) |
 | GET | `/runs/{id}/events` | Retrieve structured run events with an `after` cursor |
 | GET | `/runs/{id}/report` | Retrieve the report artifact for the run |
+| GET | `/runs/{id}/export` | Download the report as a PDF |
+| POST | `/runs/{id}/retry` | Re-queue a partial or failed run for a fresh attempt |
 
 The API uses JSON request and response bodies. Pydantic models validate the data, and field aliases support camelCase responses for the frontend.
 
@@ -159,4 +165,4 @@ An `AgentResult` can contain sources, claims, competitor observations, customer-
 
 ## 5. Scope limitation
 
-The current implementation provides the research control plane, three concurrent bounded agents (market statistics, competitor research, customer voice), source snapshots, claim extraction, deterministic evidence verification, the assessment and report stages, JWT authentication and SQLite persistence. PDF export, run comparison, administrator tools and the PostgreSQL/Supabase migration remain planned work. A per-change history is kept in [`CHANGELOG.md`](./CHANGELOG.md).
+The current implementation provides the research control plane, three concurrent bounded agents (market statistics, competitor research, customer voice), source snapshots, LLM batched claim extraction with deterministic fallback, deterministic evidence verification with A–D domain-tier grades, hybrid claim classification and the deterministic assessment and report stages, PDF export, run retry, JWT authentication and SQLite persistence. Run comparison, administrator tools and the PostgreSQL/Supabase migration remain planned work. A per-change history is kept in [`CHANGELOG.md`](./CHANGELOG.md).

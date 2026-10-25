@@ -2,6 +2,28 @@
 
 All notable changes to the Market Feasibility Intelligence project are documented here. The format is inspired by [Keep a Changelog](https://keepachangelog.com/); versions refer to development milestones, not published releases.
 
+## [0.7.0] — 2026-10-26
+
+### Added
+
+- **Live-run tooling** (`backend/scripts/live_run.py`, `make live-run` / `make live-run-offline`): executes one full research run against the configured providers (or forced offline) and prints stage budgets/usage, claim verification rates, the assessment and the report — no frontend needed for provider inspection.
+- **PDF export**: `GET /runs/{id}/export` (owner-scoped) renders the report artifact to PDF with ReportLab — ratings, per-dimension sections, citations with source URLs, voice themes, data gaps, warnings and disclaimer. Frontend "Download PDF" button on runs with a report.
+- **Retry**: `POST /runs/{id}/retry` re-queues a partial or failed run (stage states reset, market confirmation is not bypassed) and fires a fresh pipeline run in the background; frontend "Retry research" button on partial/failed runs.
+- **Evidence grades A–D** assigned deterministically by source-domain tier in `verify_claims` (previously hardcoded C). Grade A: government/statistical/academic domains; B: established research firms and major publishers; C: any other verifying source. Tier rules documented in ARCHITECTURE.md.
+- **Hybrid claim→dimension classification**: a single bounded LLM call classifies verified claims into feasibility dimensions before rating; on any provider failure the documented keyword mapping is used. Ratings, roll-up and citations remain deterministic either way.
+- `CLAIM_AGENT_MAX_MODEL_CALLS` setting for the claim-extraction budget.
+
+### Changed
+
+- **Claim extraction is batched and quality-focused**: sources are chunked (8 per call, 2500 chars each) instead of one giant prompt; the prompt requires verbatim excerpts, skips page boilerplate ("Download PDF", cookie notices, FAQ headings) and captures numeric metadata (value, unit, currency, year, region). Failed chunks fall back to deterministic extraction individually.
+- **NVIDIA provider resilience**: transient failures (429/502/503/504 worker exhaustion, timeouts, malformed JSON) are retried with exponential backoff; auth errors fail fast. `max_tokens` raised to 4096 so claim batches are not truncated.
+- Default `NVIDIA_MODEL` switched to `nvidia/nemotron-3.5-bolt-e4b` — the previously configured reasoning model returned intermittent 503s and 20s+ latencies for this account; bolt is ~3× faster and produced materially better structured output in live validation.
+- `customer_voice` stage starts as `pending` like every other stage (it is a real agent, no longer optional/skipped).
+
+### Validated live (Tavily + NVIDIA, one run)
+
+27 sources collected by the three concurrent agents; 58 claims extracted by the LLM (50 verified, 8 honestly unsupported when excerpts did not match verbatim); 6 of 7 dimensions rated with citations; a customer-voice theme reported with verified mention counts; evidence grades A/B assigned from source domains.
+
 ## [0.6.0] — 2026-10-25
 
 ### Added

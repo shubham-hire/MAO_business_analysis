@@ -14,6 +14,8 @@ export interface RunCreationApi {
 export interface RunDetailApi {
   getRun(runId: string): Promise<RunDetail>;
   getEvents(runId: string, after?: string): Promise<RunEvent[]>;
+  retryRun(runId: string): Promise<RunSummary>;
+  exportReport(runId: string): Promise<Blob>;
 }
 
 /** Fixture-backed adapter until GET /runs is available from the API. */
@@ -121,6 +123,18 @@ export const fixtureRunDetailApi: RunDetailApi = {
   async getEvents() {
     return [];
   },
+  async retryRun(runId) {
+    await new Promise((resolve) => window.setTimeout(resolve, 350));
+    const run = createdRuns.get(runId) || sampleRuns.find((item) => item.id === runId);
+    if (!run) throw new Error("Run not found");
+    return { ...run, status: "queued" as const, updatedAt: new Date().toISOString() };
+  },
+  async exportReport(runId) {
+    await new Promise((resolve) => window.setTimeout(resolve, 350));
+    const run = createdRuns.get(runId) || sampleRuns.find((item) => item.id === runId);
+    if (!run || !run.reportAvailable) throw new Error("Report not available");
+    return new Blob([`Fixture PDF export stub for ${run.productName}`], { type: "application/pdf" });
+  },
 };
 
 function fixtureVoiceThemes() {
@@ -207,6 +221,15 @@ export const httpRunCreationApi: RunCreationApi = {
 export const httpRunDetailApi: RunDetailApi = {
   getRun: (runId) => request<RunDetail>(`/runs/${runId}`),
   getEvents: (runId, after) => request<{ events: RunEvent[] }>(`/runs/${runId}/events${after ? `?after=${encodeURIComponent(after)}` : ""}`).then((result) => result.events),
+  retryRun: (runId) => request<RunSummary>(`/runs/${runId}/retry`, { method: "POST" }),
+  exportReport: async (runId) => {
+    const token = getToken();
+    const response = await fetch(`${apiBaseUrl}/runs/${runId}/export`, {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    });
+    if (!response.ok) throw new Error(`Report export failed (${response.status})`);
+    return response.blob();
+  },
 };
 
 export const runsApi: RunsApi = apiBaseUrl ? httpRunsApi : fixtureRunsApi;

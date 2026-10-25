@@ -405,7 +405,7 @@ def _evidence(claim_id: str, relation: str = "supports") -> EvidenceRecord:
     )
 
 
-def test_assessment_rates_dimensions_and_requires_citations() -> None:
+async def test_assessment_rates_dimensions_and_requires_citations() -> None:
     from app.orchestration.assessment import assess_feasibility
 
     snapshot = RunSnapshot(
@@ -434,7 +434,7 @@ def test_assessment_rates_dimensions_and_requires_citations() -> None:
         verification_status=VerificationStatus.UNSUPPORTED,
     ))
 
-    output = assess_feasibility(snapshot, claims, [_evidence("claim-size"), _evidence("claim-demand")], [])
+    output = await assess_feasibility(snapshot, claims, [_evidence("claim-size"), _evidence("claim-demand")], [])
 
     assert output.state == "completed"
     artifact = output.assessment

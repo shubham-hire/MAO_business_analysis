@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from app.orchestration.assessment import assess_feasibility
+from app.providers.protocols import ProviderResponse
 from app.domain.run_snapshot import RunSnapshot
 from app.schemas import (
     Claim,
@@ -69,8 +70,8 @@ def by_dimension(artifact):
     return {item.dimension: item for item in items}
 
 
-def test_no_claims_means_every_dimension_is_insufficient() -> None:
-    output = assess_feasibility(snapshot(), [], [], [])
+async def test_no_claims_means_every_dimension_is_insufficient() -> None:
+    output = await assess_feasibility(snapshot(), [], [], [])
 
     artifact = output.assessment
     assert artifact is not None
@@ -80,9 +81,9 @@ def test_no_claims_means_every_dimension_is_insufficient() -> None:
     assert "Do not decide" in artifact.recommendation
 
 
-def test_only_unverified_claims_are_still_insufficient() -> None:
+async def test_only_unverified_claims_are_still_insufficient() -> None:
     claims = [claim("claim-1", "market size grew", verified=False)]
-    output = assess_feasibility(snapshot(), claims, [], [])
+    output = await assess_feasibility(snapshot(), claims, [], [])
 
     artifact = output.assessment
     assert artifact is not None
@@ -91,9 +92,9 @@ def test_only_unverified_claims_are_still_insufficient() -> None:
     assert "No verified claims" in output.warning
 
 
-def test_supporting_only_dimension_is_favourable() -> None:
+async def test_supporting_only_dimension_is_favourable() -> None:
     claims = [claim("claim-1", "market size grew 20 percent"), claim("claim-2", "demand rose"), claim("claim-3", "pricing is stable", attribute="pricing")]
-    output = assess_feasibility(snapshot(), claims, [evidence("claim-1"), evidence("claim-2"), evidence("claim-3")], [])
+    output = await assess_feasibility(snapshot(), claims, [evidence("claim-1"), evidence("claim-2"), evidence("claim-3")], [])
 
     artifact = output.assessment
     assert artifact is not None
@@ -103,51 +104,51 @@ def test_supporting_only_dimension_is_favourable() -> None:
     assert items["market_size_and_growth"].contradicting_claim_ids == []
 
 
-def test_contradicting_evidence_produces_mixed_then_unfavourable() -> None:
+async def test_contradicting_evidence_produces_mixed_then_unfavourable() -> None:
     size_claim_a = claim("claim-size-a", "market size grew 20 percent")
     size_claim_b = claim("claim-size-b", "market size is expected to grow further")
     contradiction = claim("claim-size-c", "market size declined sharply")
 
-    mixed = by_dimension(assess_feasibility(
+    mixed = by_dimension((await assess_feasibility(
         snapshot(),
         [size_claim_a, size_claim_b, contradiction],
         [evidence("claim-size-a"), evidence("claim-size-b"), evidence("claim-size-c", "contradicts")],
         [],
-    ).assessment)
+    )).assessment)
     assert mixed["market_size_and_growth"].rating is DimensionRating.MIXED
 
-    unfavourable = by_dimension(assess_feasibility(
+    unfavourable = by_dimension((await assess_feasibility(
         snapshot(),
         [size_claim_a, contradiction],
         [evidence("claim-size-a"), evidence("claim-size-c", "contradicts"), evidence("claim-size-c")],
         [],
-    ).assessment)
+    )).assessment)
     assert unfavourable["market_size_and_growth"].rating is DimensionRating.UNFAVOURABLE
 
 
-def test_evidence_confidence_boundaries() -> None:
-    def confidence_for(total: int, verified_count: int) -> DimensionRating:
+async def test_evidence_confidence_boundaries() -> None:
+    async def confidence_for(total: int, verified_count: int) -> DimensionRating:
         claims = []
         for index in range(total):
             is_verified = index < verified_count
             claims.append(claim(f"claim-{index}", f"demand rose {index}", verified=is_verified))
         records = [evidence(c.id) for c in claims if c.verification_status == VerificationStatus.VERIFIED]
-        output = assess_feasibility(snapshot(), claims, records, [])
+        output = await assess_feasibility(snapshot(), claims, records, [])
         return by_dimension(output.assessment.items)["evidence_confidence"].rating
 
     # 3 of 3 verified (100%, >=3 claims) -> favourable
-    assert confidence_for(3, 3) is DimensionRating.FAVOURABLE
+    assert await confidence_for(3, 3) is DimensionRating.FAVOURABLE
     # 2 of 4 verified (50%) -> mixed
-    assert confidence_for(4, 2) is DimensionRating.MIXED
+    assert await confidence_for(4, 2) is DimensionRating.MIXED
     # 1 of 4 verified (25%) -> unfavourable
-    assert confidence_for(4, 1) is DimensionRating.UNFAVOURABLE
+    assert await confidence_for(4, 1) is DimensionRating.UNFAVOURABLE
     # 2 of 2 verified (100% but fewer than 3 claims) -> mixed, not favourable
-    assert confidence_for(2, 2) is DimensionRating.MIXED
+    assert await confidence_for(2, 2) is DimensionRating.MIXED
 
 
-def test_overall_rating_caps_at_mixed_with_fewer_than_three_scored_dimensions() -> None:
+async def test_overall_rating_caps_at_mixed_with_fewer_than_three_scored_dimensions() -> None:
     claims = [claim("claim-1", "demand rose strongly"), claim("claim-2", "demand keeps rising")]
-    output = assess_feasibility(snapshot(), claims, [evidence("claim-1"), evidence("claim-2")], [])
+    output = await assess_feasibility(snapshot(), claims, [evidence("claim-1"), evidence("claim-2")], [])
 
     artifact = output.assessment
     assert artifact is not None
@@ -157,7 +158,7 @@ def test_overall_rating_caps_at_mixed_with_fewer_than_three_scored_dimensions() 
     assert "unproven" in artifact.recommendation
 
 
-def test_unfavourable_dimension_drives_overall_and_recommendation() -> None:
+async def test_unfavourable_dimension_drives_overall_and_recommendation() -> None:
     claims = [
         claim("claim-a", "demand rose"),
         claim("claim-b", "adoption is strong"),
@@ -167,7 +168,7 @@ def test_unfavourable_dimension_drives_overall_and_recommendation() -> None:
     ]
     records = [evidence("claim-a"), evidence("claim-b"), evidence("claim-c"),
                evidence("claim-d", "contradicts"), evidence("claim-e", "contradicts")]
-    output = assess_feasibility(snapshot(), claims, records, [])
+    output = await assess_feasibility(snapshot(), claims, records, [])
 
     artifact = output.assessment
     assert artifact is not None
@@ -176,11 +177,87 @@ def test_unfavourable_dimension_drives_overall_and_recommendation() -> None:
         assert "Pause" in artifact.recommendation or "re-scope" in artifact.recommendation
 
 
-def test_observations_do_not_create_ratings_but_are_counted() -> None:
+async def test_observations_do_not_create_ratings_but_are_counted() -> None:
     observations = [CompetitorObservation(competitor_name="Known Co", source_ids=[])]
-    output = assess_feasibility(snapshot(), [], [], observations)
+    output = await assess_feasibility(snapshot(), [], [], observations)
 
     artifact = output.assessment
     assert artifact is not None
     assert "1 competitor observation" in artifact.summary
     assert artifact.overall_rating is DimensionRating.INSUFFICIENT_EVIDENCE
+
+
+class ClassificationLLM:
+    """Classifies every claim into market_access; keyword mapping would say none."""
+
+    def __init__(self, dimension: str = "market_access") -> None:
+        self.dimension = dimension
+        self.calls = 0
+
+    async def generate_structured(self, _system: str, _user: str, output_model, **_kwargs):
+        self.calls += 1
+        assert output_model.__name__ == "ClaimDimensionBatch"
+        from app.orchestration.assessment import ClaimDimensionAssignment, ClaimDimensionBatch
+
+        ids = [line.split(" | ")[0] for line in _user.splitlines()]
+        return ProviderResponse(
+            status="available",
+            provider="fake-nvidia",
+            value=ClaimDimensionBatch(
+                assignments=[ClaimDimensionAssignment(claim_id=claim_id, dimension=self.dimension) for claim_id in ids]
+            ),
+        )
+
+
+async def test_llm_classification_maps_claims_beyond_keywords() -> None:
+    claims = [
+        claim("claim-1", "Sellers struggle with complicated licensing rules"),  # keywords match nothing
+        claim("claim-2", "demand rose"),
+    ]
+
+    output = await assess_feasibility(snapshot(), claims, [evidence("claim-1"), evidence("claim-2")], [], ClassificationLLM())
+
+    items = by_dimension(output.assessment)
+    assert items["market_access"].rating is DimensionRating.FAVOURABLE
+    # The model placed both claims in market_access; keyword mapping would have
+    # put claim-2 ("demand rose") in customer_demand instead.
+    assert items["market_access"].supporting_claim_ids == ["claim-1", "claim-2"]
+    assert items["customer_demand"].rating is DimensionRating.INSUFFICIENT_EVIDENCE
+
+
+async def test_classification_falls_back_to_keywords_on_provider_failure() -> None:
+    class BrokenLLM:
+        async def generate_structured(self, *_args, **_kwargs):
+            raise RuntimeError("provider down")
+
+    claims = [claim("claim-1", "market size grew 20 percent")]
+
+    output = await assess_feasibility(snapshot(), claims, [evidence("claim-1")], [], BrokenLLM())
+
+    items = by_dimension(output.assessment)
+    assert items["market_size_and_growth"].rating is DimensionRating.FAVOURABLE
+
+
+async def test_classification_ignores_unknown_claim_ids() -> None:
+    class HallucinatingLLM(ClassificationLLM):
+        async def generate_structured(self, _system: str, _user: str, output_model, **_kwargs):
+            from app.orchestration.assessment import ClaimDimensionAssignment, ClaimDimensionBatch
+
+            return ProviderResponse(
+                status="available",
+                provider="fake-nvidia",
+                value=ClaimDimensionBatch(assignments=[
+                    ClaimDimensionAssignment(claim_id="claim-fabricated", dimension="pricing_viability"),
+                    ClaimDimensionAssignment(claim_id="claim-1", dimension="none"),
+                ]),
+            )
+
+    claims = [claim("claim-1", "market size grew 20 percent")]
+
+    output = await assess_feasibility(snapshot(), claims, [evidence("claim-1")], [], HallucinatingLLM())
+
+    # claim-1 was assigned "none" by the model and not re-keyword-matched (it
+    # was in the assignment list); fabricated ids never appear as citations.
+    items = by_dimension(output.assessment)
+    assert items["pricing_viability"].rating is DimensionRating.INSUFFICIENT_EVIDENCE
+    assert all("claim-fabricated" not in item.supporting_claim_ids for item in output.assessment.items)

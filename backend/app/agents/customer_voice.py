@@ -267,7 +267,7 @@ class CustomerVoiceAgent(ResearchAgentBase):
             try:
                 response = await self._call_llm(context, prompt, source_text, ThemeBatch, ledger)
                 usage = response.usage or {}
-                if response.status == "available" and response.value is not None:
+                if response.status == "available" and isinstance(response.value, ThemeBatch):
                     candidates = response.value.themes
                 elif response.warning:
                     return self._deterministic_themes(sources), usage, RunWarning(

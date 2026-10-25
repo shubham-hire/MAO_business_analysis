@@ -54,8 +54,9 @@ class Settings:
     customer_agent_max_model_calls: int = 4
     customer_agent_max_sources: int = 10
     customer_agent_timeout_seconds: float = 120.0
+    claim_agent_max_model_calls: int = 4
     nvidia_api_key: str | None = None
-    nvidia_model: str = "nvidia/nemotron-3-super-120b-a12b"
+    nvidia_model: str = "nvidia/nemotron-3.5-bolt-e4b"
     nvidia_base_url: str = "https://integrate.api.nvidia.com/v1"
     nvidia_timeout_seconds: float = 60.0
     nvidia_max_retries: int = 2
@@ -90,8 +91,9 @@ class Settings:
             customer_agent_max_model_calls=_positive_int(env.get("CUSTOMER_AGENT_MAX_MODEL_CALLS"), 4, 10),
             customer_agent_max_sources=_positive_int(env.get("CUSTOMER_AGENT_MAX_SOURCES"), 10, 50),
             customer_agent_timeout_seconds=_positive_float(env.get("CUSTOMER_AGENT_TIMEOUT_SECONDS"), 120.0, 300.0),
+            claim_agent_max_model_calls=_positive_int(env.get("CLAIM_AGENT_MAX_MODEL_CALLS"), 4, 10),
             nvidia_api_key=env.get("NVIDIA_API_KEY") or None,
-            nvidia_model=env.get("NVIDIA_MODEL", "nvidia/nemotron-3-super-120b-a12b").strip(),
+            nvidia_model=env.get("NVIDIA_MODEL", "nvidia/nemotron-3.5-bolt-e4b").strip(),
             nvidia_base_url=env.get("NVIDIA_BASE_URL", "https://integrate.api.nvidia.com/v1").rstrip("/"),
             nvidia_timeout_seconds=_positive_float(env.get("NVIDIA_TIMEOUT_SECONDS"), 60.0, 180.0),
             nvidia_max_retries=_positive_int(env.get("NVIDIA_MAX_RETRIES"), 2, 5),

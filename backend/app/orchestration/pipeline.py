@@ -54,12 +54,14 @@ class DeterministicPipeline:
         market_budget: AgentBudget | None = None,
         competitor_budget: AgentBudget | None = None,
         customer_budget: AgentBudget | None = None,
+        claim_budget: AgentBudget | None = None,
     ) -> None:
         self.source_provider = source_provider or UnavailableSourceProvider()
         self.llm_provider = llm_provider
         self.market_budget = market_budget or AgentBudget()
         self.competitor_budget = competitor_budget or AgentBudget()
         self.customer_budget = customer_budget or AgentBudget()
+        self.claim_budget = claim_budget or AgentBudget(max_model_calls=4)
 
     async def run(self, run: RunSnapshot) -> PipelineResult:
         result = PipelineResult(outcome="partial")
@@ -107,7 +109,7 @@ class DeterministicPipeline:
         if result.sources:
             claim_result = await ClaimExtractionAgent().run(
                 make_context(run, self.source_provider, self.llm_provider, sources=result.sources),
-                AgentBudget(max_model_calls=1),
+                self.claim_budget,
             )
             claim_stage = self._agent_stage_output(claim_result, "claim_extraction", self._llm_name())
             result.stage_results.append(claim_stage)
@@ -126,7 +128,9 @@ class DeterministicPipeline:
         else:
             result.stage_results.append(StageOutput(name="evidence_verification", state="skipped", warning="No claims were available."))
 
-        assessment_stage = assess_feasibility(run, result.claims, result.evidence, result.observations)
+        assessment_stage = await assess_feasibility(
+            run, result.claims, result.evidence, result.observations, self.llm_provider
+        )
         result.stage_results.append(assessment_stage)
         result.assessment = assessment_stage.assessment
         if result.assessment is not None:

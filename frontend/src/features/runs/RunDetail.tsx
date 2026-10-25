@@ -5,11 +5,16 @@ import { StatusBadge } from "../../components/runs/StatusBadge";
 type RunDetailProps = {
   run: RunDetailModel;
   onBack: () => void;
+  retryable?: boolean;
+  actionBusy?: boolean;
+  actionError?: string;
+  onRetry?: () => void;
+  onExport?: () => void;
 };
 
 type TabKey = "summary" | "report" | "evidence" | "market" | "competitors";
 
-export function RunDetail({ run, onBack }: RunDetailProps) {
+export function RunDetail({ run, onBack, retryable = false, actionBusy = false, actionError, onRetry, onExport }: RunDetailProps) {
   const competitors = run.competitorObservations ?? [];
   const [activeTab, setActiveTab] = useState<TabKey>("summary");
   const tabs: { key: TabKey; label: string; enabled: boolean }[] = [
@@ -24,8 +29,21 @@ export function RunDetail({ run, onBack }: RunDetailProps) {
       <button className="back-link" type="button" onClick={onBack}>← Back to runs</button>
       <section className="run-detail-header">
         <div><div className="section-marker section-marker-dark">003 / RUN OVERVIEW</div><h1>{run.productName}</h1><p>{run.marketDefinition}</p></div>
-        <div className="run-detail-status"><StatusBadge status={run.status} /><span>{run.region}</span></div>
+        <div className="run-detail-status">
+          <StatusBadge status={run.status} /><span>{run.region}</span>
+          {run.report ? (
+            <button className="button button-dark" type="button" onClick={onExport} disabled={actionBusy}>
+              {actionBusy ? "Exporting…" : "Download PDF"}
+            </button>
+          ) : null}
+          {retryable && onRetry ? (
+            <button className="button button-light" type="button" onClick={onRetry} disabled={actionBusy}>
+              {actionBusy ? "Retrying…" : "Retry research"}
+            </button>
+          ) : null}
+        </div>
       </section>
+      {actionError ? <div className="detail-empty detail-provider-warning" role="alert"><span aria-hidden="true">!</span><p>{actionError}</p></div> : null}
 
       <div className="run-detail-tabs" role="tablist" aria-label="Run sections">
         {tabs.map((tab) => (

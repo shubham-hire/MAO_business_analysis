@@ -309,12 +309,12 @@ Statuses:
 
 Evidence grades:
 
-- `A`: primary source with a verified excerpt.
-- `B`: strong published source with a verified excerpt.
-- `C`: weaker or indirect source.
+- `A`: primary source with a verified excerpt — government, statistical agency, intergovernmental body or academic institution domains (any `gov.*`, `edu.*`, `ac.*`, `int`, `mil` segment, or an allowlist such as `worldbank.org`, `oecd.org`, `imf.org`).
+- `B`: strong published source with a verified excerpt — established research firms and major publishers (for example `statista.com`, `grandviewresearch.com`, `reuters.com`, `gartner.com`), including their subdomains.
+- `C`: weaker or indirect source — any other domain whose stored text verifies the excerpt.
 - `D`: unverified or inferred.
 
-The model judgment is not allowed to override a missing excerpt or missing required numeric metadata.
+Grades are assigned deterministically from the source URL's domain tier in `verify_claims`; the model judgment is not involved and never overrides a missing excerpt or missing required numeric metadata. The tier lists live in `backend/app/orchestration/stages.py`.
 
 ### 6.7 Assessment task
 

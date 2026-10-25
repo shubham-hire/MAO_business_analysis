@@ -129,3 +129,47 @@ async def test_collect_sources_passes_provider_response_through() -> None:
 
     with pytest.raises(RuntimeError):
         await collect_sources(snapshot(), "market_statistics", ExplodingSourceProvider())
+
+
+def test_evidence_grade_tiers_follow_domain_rules() -> None:
+    from app.orchestration.stages import evidence_grade_for
+
+    def graded(url: str) -> str:
+        source = fixture_source("Note", "text").model_copy(update={"url": url})
+        return evidence_grade_for(source).value
+
+    # Grade A: official / primary sources.
+    assert graded("https://www.census.gov/retail") == "A"
+    assert graded("https://www.mospi.gov.in/report") == "A"
+    assert graded("https://data.worldbank.org/indicator") == "A"
+    assert graded("https://www.oecd.org/study") == "A"
+    assert graded("https://www.ox.ac.uk/research") == "A"
+    # Grade B: established research firms and major publishers.
+    assert graded("https://www.statista.com/statistics/1") == "B"
+    assert graded("https://www.grandviewresearch.com/india") == "B"
+    assert graded("https://www.reuters.com/business") == "B"
+    assert graded("https://blog.mordorintelligence.com/market") == "B"
+    # Grade C: everything else that still verifies.
+    assert graded("https://some-random-blog.example.com/post") == "C"
+    assert graded("https://news.localpaper.example.in/story") == "C"
+
+
+def test_verify_claims_assigns_domain_tier_grade() -> None:
+    source = fixture_source("Market note", "India last-mile delivery market is projected to grow steadily.").model_copy(
+        update={"url": "https://www.grandviewresearch.com/india-last-mile"}
+    )
+    claim = Claim(
+        id="claim-graded",
+        stable_key="source:claim-graded",
+        text="India last-mile delivery market is projected to grow steadily.",
+        subject="Local delivery marketplace",
+        attribute="market_growth",
+        region="India",
+        claim_type=ClaimType.SOURCE_REPORTED_FACT,
+        source_ids=[source.id],
+    )
+
+    output = verify_claims([claim], [source])
+
+    assert output.claims[0].verification_status is VerificationStatus.VERIFIED
+    assert output.claims[0].evidence_grade is EvidenceGrade.B

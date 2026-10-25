@@ -7,7 +7,7 @@ from pydantic import BaseModel, Field, ValidationError
 
 from app.agents.contracts import AgentBudget, AgentContext, AgentResult
 from app.orchestration.stages import extract_claims
-from app.schemas import Claim, ClaimType, RunWarning, VerificationStatus
+from app.schemas import Claim, ClaimType, RunWarning, SourceSnapshot, VerificationStatus
 
 
 class ClaimCandidate(BaseModel):
@@ -30,6 +30,8 @@ class ClaimBatch(BaseModel):
 
 class ClaimExtractionAgent:
     name = "claim_extraction"
+    sources_per_call = 8
+    source_text_limit = 2500
 
     async def run(self, context: AgentContext, budget: AgentBudget) -> AgentResult:
         started_at = datetime.now(timezone.utc)
@@ -46,45 +48,65 @@ class ClaimExtractionAgent:
             return self._deterministic_fallback(context, started_at, "NVIDIA is not configured; deterministic claim extraction was used.")
 
         prompt = (
-            "Extract only source-reported claims from the supplied source snapshots. "
-            "The claim text must be a verbatim excerpt from its source, not a paraphrase. "
-            "Return JSON matching the schema and include source_id for every claim. "
+            "Extract factual, source-reported claims from the supplied source snapshots. Rules:\n"
+            "- The claim text MUST be copied verbatim from the source text; never paraphrase.\n"
+            "- Skip navigation, menus, cookie notices, headings like 'Frequently Asked Questions', "
+            "'Download PDF', 'JavaScript is required', logos and other page boilerplate.\n"
+            "- Prefer sentences containing concrete facts: market size, growth rates, prices, "
+            "percentages, dates, competitor names, customer behaviour.\n"
+            "- For any claim with a number, fill value, unit, currency when money, year or period, "
+            "and region when the source names one.\n"
+            "- attribute is a short snake_case label of what the claim is about, for example "
+            "market_size, market_growth, price, adoption, competitor_feature.\n"
+            "- Return JSON matching the schema with source_id for every claim. "
             "Do not infer facts that are not explicitly present."
         )
-        source_text = "\n\n".join(
-            f"SOURCE {source.id}\nTITLE: {source.title}\nTEXT: {(source.stored_text or source.permitted_excerpt or '')[:4000]}"
-            for source in context.sources
-        )
-        user_content = f"Market: {context.run.market_definition}\n{source_text}"
-        try:
-            response = await context.llm_provider.generate_structured(
-                prompt,
-                user_content,
-                ClaimBatch,
-                max_attempts=budget.max_model_calls,
-            )
-        except Exception:
-            return self._deterministic_fallback(
-                context,
-                started_at,
-                "NVIDIA claim extraction failed; deterministic claim extraction was used.",
-            )
+        chunks = [
+            context.sources[index : index + self.sources_per_call]
+            for index in range(0, len(context.sources), self.sources_per_call)
+        ][: max(1, budget.max_model_calls)]
 
-        if response.status != "available" or not response.value:
-            return self._deterministic_fallback(
-                context,
-                started_at,
-                response.warning or "NVIDIA claim extraction returned no usable output; deterministic extraction was used.",
-                usage=response.usage or {},
+        claims: list[Claim] = []
+        warnings: list[RunWarning] = []
+        usage: dict[str, int | float] = {}
+        failed_chunks: list[SourceSnapshot] = []
+        for chunk in chunks:
+            source_text = "\n\n".join(
+                f"SOURCE {source.id}\nTITLE: {source.title}\nTEXT: {(source.stored_text or source.permitted_excerpt or '')[: self.source_text_limit]}"
+                for source in chunk
             )
+            user_content = f"Market: {context.run.market_definition}\n{source_text}"
+            try:
+                response = await context.llm_provider.generate_structured(
+                    prompt, user_content, ClaimBatch, max_attempts=budget.max_model_calls,
+                )
+            except Exception:
+                failed_chunks.extend(chunk)
+                continue
+            if response.usage:
+                self._merge_usage(usage, response.usage)
+            if response.status != "available" or not response.value:
+                failed_chunks.extend(chunk)
+                if response.warning and response.warning not in {w.message for w in warnings}:
+                    warnings.append(RunWarning(stage=self.name, source=response.provider, message=response.warning))
+                continue
+            batch_claims, batch_warnings = self._claims_from_batch(context, response.value)
+            claims.extend(batch_claims)
+            warnings.extend(batch_warnings)
 
-        claims, warnings = self._claims_from_batch(context, response.value)
+        if failed_chunks:
+            fallback = extract_claims(context.run, failed_chunks)
+            claims.extend(fallback.claims)
+            warnings.append(RunWarning(
+                stage=self.name, source="deterministic",
+                message=f"LLM extraction failed for {len(failed_chunks)} source(s); deterministic extraction was used for them.",
+            ))
+        warnings = ClaimExtractionAgent._unique_warnings(warnings)
         return AgentResult(
             status="completed" if claims and not warnings else "partial",
             claims=claims,
             warnings=warnings,
-            usage=response.usage or {},
-            error_code=response.error_code,
+            usage=usage,
             iterations=1,
             started_at=started_at,
             completed_at=datetime.now(timezone.utc),
@@ -150,3 +172,8 @@ class ClaimExtractionAgent:
                 seen.add(warning.message)
                 unique.append(warning)
         return unique
+
+    @staticmethod
+    def _merge_usage(target: dict[str, int | float], values: dict[str, int | float]) -> None:
+        for key, value in values.items():
+            target[key] = target.get(key, 0) + value

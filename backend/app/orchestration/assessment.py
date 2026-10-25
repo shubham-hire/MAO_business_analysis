@@ -25,8 +25,13 @@ validator rejects uncited items.
 
 from __future__ import annotations
 
+from typing import Literal
+
+from pydantic import BaseModel, Field
+
 from app.domain.run_snapshot import RunSnapshot
 from app.orchestration.stages import StageOutput, utc_now
+from app.providers.protocols import LLMProvider
 from app.schemas import (
     AssessmentArtifact,
     AssessmentItem,
@@ -97,11 +102,30 @@ _SCORES = {
 }
 
 
-def assess_feasibility(
+class ClaimDimensionAssignment(BaseModel):
+    claim_id: str = Field(min_length=1)
+    dimension: Literal[
+        "market_size_and_growth",
+        "competitive_intensity",
+        "pricing_viability",
+        "customer_demand",
+        "differentiation_opportunity",
+        "market_access",
+        "evidence_confidence",
+        "none",
+    ]
+
+
+class ClaimDimensionBatch(BaseModel):
+    assignments: list[ClaimDimensionAssignment] = Field(default_factory=list, max_length=100)
+
+
+async def assess_feasibility(
     run: RunSnapshot,
     claims: list[Claim],
     evidence: list[EvidenceRecord],
     observations: list[CompetitorObservation],
+    llm_provider: LLMProvider | None = None,
 ) -> StageOutput:
     started_at = utc_now()
     product = run.intake.product_name or "The product"
@@ -110,11 +134,7 @@ def assess_feasibility(
     for record in evidence:
         relation_by_claim.setdefault(record.claim_id, []).append(record.relation)
 
-    claims_by_dimension: dict[FeasibilityDimension, list[Claim]] = {}
-    for claim in verified:
-        dimension = _dimension_for(claim)
-        if dimension is not None:
-            claims_by_dimension.setdefault(dimension, []).append(claim)
+    claims_by_dimension = await classify_claims(verified, llm_provider)
 
     items: list[AssessmentItem] = []
     for dimension in _DIMENSION_ORDER:
@@ -150,6 +170,66 @@ def assess_feasibility(
         warning=warning,
         assessment=artifact,
     )
+
+
+async def classify_claims(
+    verified: list[Claim], llm_provider: LLMProvider | None
+) -> dict[FeasibilityDimension, list[Claim]]:
+    """Map verified claims to dimensions, preferring an LLM classification.
+
+    The model only chooses the mapping; every rating, roll-up and citation
+    stays deterministic. On any failure — no provider, request error, unknown
+    claim id, schema mismatch — the documented keyword mapping is used, so the
+    stage never fails or blocks on a provider.
+    """
+    claims_by_dimension: dict[FeasibilityDimension, list[Claim]] = {}
+    assignments = await _classify_with_llm(verified, llm_provider)
+    if assignments is not None:
+        known_ids = {claim.id for claim in verified}
+        for assignment in assignments:
+            if assignment.claim_id in known_ids and assignment.dimension != "none":
+                claim = next(c for c in verified if c.id == assignment.claim_id)
+                claims_by_dimension.setdefault(FeasibilityDimension(assignment.dimension), []).append(claim)
+        # Any claim the model left unassigned falls back to keywords.
+        assigned_ids = {a.claim_id for a in assignments}
+        for claim in verified:
+            if claim.id not in assigned_ids:
+                dimension = _dimension_for(claim)
+                if dimension is not None:
+                    claims_by_dimension.setdefault(dimension, []).append(claim)
+    else:
+        for claim in verified:
+            dimension = _dimension_for(claim)
+            if dimension is not None:
+                claims_by_dimension.setdefault(dimension, []).append(claim)
+    return claims_by_dimension
+
+
+async def _classify_with_llm(
+    verified: list[Claim], llm_provider: LLMProvider | None
+) -> list[ClaimDimensionAssignment] | None:
+    if llm_provider is None or not verified:
+        return None
+    system = (
+        "Assign each research claim to exactly one feasibility dimension: "
+        "market_size_and_growth (market size, value, growth, forecasts), "
+        "competitive_intensity (competitors, rivalry, market share), "
+        "pricing_viability (prices, costs, fees, margins), "
+        "customer_demand (demand, adoption, preferences, behaviour), "
+        "differentiation_opportunity (gaps, unmet needs, positioning, features), "
+        "market_access (regions, channels, regulation, logistics), "
+        "or none when no dimension fits. Judge only from the claim text and attribute."
+    )
+    user = "\n".join(
+        f"{claim.id} | attribute={claim.attribute} | {claim.text[:200]}" for claim in verified[:60]
+    )
+    try:
+        response = await llm_provider.generate_structured(system, user, ClaimDimensionBatch, max_attempts=2)
+    except Exception:
+        return None
+    if response.status != "available" or not isinstance(response.value, ClaimDimensionBatch):
+        return None
+    return response.value.assignments
 
 
 def _dimension_for(claim: Claim) -> FeasibilityDimension | None:

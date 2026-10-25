@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from fastapi import BackgroundTasks, Depends, FastAPI, Query, Request
+from fastapi import BackgroundTasks, Depends, FastAPI, Query, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
@@ -77,9 +77,10 @@ def create_app(
         max_sources=app.state.settings.customer_agent_max_sources,
         timeout_seconds=app.state.settings.customer_agent_timeout_seconds,
     )
+    claim_budget = AgentBudget(max_model_calls=app.state.settings.claim_agent_max_model_calls)
     app.state.runner = runner or RunRunner(
         app.state.service,
-        DeterministicPipeline(configured_provider, configured_llm, market_budget, market_budget, customer_budget),
+        DeterministicPipeline(configured_provider, configured_llm, market_budget, market_budget, customer_budget, claim_budget),
     )
 
     @app.exception_handler(MissingRun)
@@ -152,6 +153,29 @@ def create_app(
     @app.get("/runs/{run_id}/report", response_model=ReportArtifact)
     async def get_report(run_id: str, owner_id: str = Depends(current_user_id)) -> ReportArtifact:
         return await app.state.service.get_report(run_id, owner_id)
+
+    @app.get("/runs/{run_id}/export")
+    async def export_report(run_id: str, owner_id: str = Depends(current_user_id)) -> Response:
+        report = await app.state.service.get_report(run_id, owner_id)
+        from app.orchestration.pdf_report import render_report_pdf
+
+        pdf_bytes = render_report_pdf(report)
+        safe_title = "".join(character if character.isalnum() or character in " -_" else "_" for character in report.title)
+        return Response(
+            content=pdf_bytes,
+            media_type="application/pdf",
+            headers={"Content-Disposition": f'attachment; filename="{safe_title}.pdf"'},
+        )
+
+    @app.post("/runs/{run_id}/retry", response_model=RunSummary, status_code=202)
+    async def retry_run(
+        run_id: str,
+        background_tasks: BackgroundTasks,
+        owner_id: str = Depends(current_user_id),
+    ) -> RunSummary:
+        result = await app.state.service.retry_run(run_id, owner_id)
+        background_tasks.add_task(app.state.runner.run, run_id, owner_id)
+        return result
 
     @app.get("/runs/{run_id}/events", response_model=EventPage)
     async def get_events(

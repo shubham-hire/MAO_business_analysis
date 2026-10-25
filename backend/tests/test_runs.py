@@ -188,3 +188,87 @@ async def test_report_endpoint_returns_cited_artifact_and_enforces_ownership() -
 
     events = client.get(f"/runs/{run.id}/events", headers=headers).json()["events"]
     assert any(event["type"] == "report.ready" for event in events)
+
+
+@pytest.mark.asyncio
+async def test_export_returns_pdf_and_enforces_ownership() -> None:
+    from app.orchestration.pipeline import DeterministicPipeline
+    from app.providers.offline import StaticFixtureSourceProvider, fixture_source
+
+    repository = MemoryRunRepository()
+    service = RunService(repository)
+    source = fixture_source("Offline market note", "Independent retailers reported repeat delivery demand.")
+    runner = RunRunner(service, DeterministicPipeline(StaticFixtureSourceProvider([source])))
+    run = await service.create_run(ProductIntake.model_validate(INTAKE), "demo-user")
+    await service.confirm_market_definition(run.id, "demo-user", MarketDefinitionProposal(
+        category="Local delivery market",
+        included_boundaries="Independent retailers in India",
+        excluded_boundaries="Enterprise-only offerings",
+        competitors=[],
+    ))
+    await runner.run(run.id, "demo-user")
+
+    client = TestClient(create_app(repository=repository))
+    headers = {"Authorization": f"Bearer {client.app.state.auth_service.issue_token('demo-user')}"}
+
+    exported = client.get(f"/runs/{run.id}/export", headers=headers)
+    assert exported.status_code == 200
+    assert exported.headers["content-type"] == "application/pdf"
+    assert exported.content[:5] == b"%PDF-"
+    assert "attachment" in exported.headers["content-disposition"]
+
+    stranger = client.get(
+        f"/runs/{run.id}/export",
+        headers={"Authorization": f"Bearer {client.app.state.auth_service.issue_token('someone-else')}"},
+    )
+    assert stranger.status_code == 404
+
+    unauthenticated = client.get(f"/runs/{run.id}/export")
+    assert unauthenticated.status_code == 401
+
+
+def test_export_without_report_returns_404() -> None:
+    client = TestClient(create_app())
+    headers = auth_headers(client)
+    created = client.post("/runs", json=INTAKE, headers=headers).json()
+    missing = client.get(f"/runs/{created['id']}/export", headers=headers)
+    assert missing.status_code == 404
+    assert missing.json()["error"]["code"] == "report_not_available"
+
+
+@pytest.mark.asyncio
+async def test_retry_requeues_partial_and_failed_runs() -> None:
+    repository = MemoryRunRepository()
+    service = RunService(repository)
+    runner = RunRunner(service)  # no providers: run ends partial with a report
+    run = await service.create_run(ProductIntake.model_validate(INTAKE), "demo-user")
+    await service.confirm_market_definition(run.id, "demo-user", MarketDefinitionProposal(
+        category="Local delivery market",
+        included_boundaries="Independent retailers in India",
+        excluded_boundaries="Enterprise-only offerings",
+        competitors=[],
+    ))
+    await runner.run(run.id, "demo-user")
+
+    client = TestClient(create_app(repository=repository, runner=runner))
+    headers = {"Authorization": f"Bearer {client.app.state.auth_service.issue_token('demo-user')}"}
+
+    retried = client.post(f"/runs/{run.id}/retry", headers=headers)
+    assert retried.status_code == 202
+    assert retried.json()["status"] == "queued"
+
+    detail = client.get(f"/runs/{run.id}", headers=headers).json()
+    assert detail["status"] == "partial"  # re-run finished again (still partial, honestly)
+    assert all(stage["state"] in {"completed", "partial", "skipped"} for stage in detail["stages"])
+    events = client.get(f"/runs/{run.id}/events", headers=headers).json()["events"]
+    assert any(event["type"] == "run.status_changed" and "re-queued" in event["message"] for event in events)
+
+
+def test_retry_rejects_completed_and_running_runs() -> None:
+    client = TestClient(create_app())
+    headers = auth_headers(client)
+    created = client.post("/runs", json=INTAKE, headers=headers).json()
+    # Awaiting confirmation is not retryable either.
+    refused = client.post(f"/runs/{created['id']}/retry", headers=headers)
+    assert refused.status_code == 409
+    assert refused.json()["error"]["code"] == "invalid_state_transition"

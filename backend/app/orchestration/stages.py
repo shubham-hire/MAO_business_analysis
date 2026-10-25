@@ -3,10 +3,51 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from hashlib import sha256
+from urllib.parse import urlparse
 
 from app.domain.run_snapshot import RunSnapshot
 from app.providers.protocols import SourceProvider
-from app.schemas import AssessmentArtifact, Claim, ClaimType, CompetitorObservation, CoverageSnapshot, CustomerVoiceTheme, EvidenceRecord, EvidenceGrade, ReportArtifact, SourceSnapshot, VerificationStatus
+from app.schemas import AssessmentArtifact, Claim, ClaimType, CompetitorObservation, CoverageSnapshot, CustomerVoiceTheme, EvidenceGrade, EvidenceRecord, ReportArtifact, SourceSnapshot, VerificationStatus
+
+
+# Grade A: primary/official sources — governments, statistical agencies,
+# intergovernmental bodies and educational institutions.
+OFFICIAL_DOMAIN_PARTS = {"gov", "edu", "int", "mil", "ac"}
+OFFICIAL_DOMAINS = {
+    "worldbank.org", "oecd.org", "imf.org", "un.org", "who.int",
+    "eurostat.ec.europa.eu", "census.gov", "nist.gov",
+}
+
+# Grade B: established research firms, analysts and long-standing publishers.
+ESTABLISHED_DOMAINS = {
+    "statista.com", "grandviewresearch.com", "mordorintelligence.com",
+    "marketsandmarkets.com", "fortunebusinessinsights.com", "credenceresearch.com",
+    "makreoresearch.com", "imarcgroup.com", "kenresearch.com", "ibef.org",
+    "reuters.com", "bloomberg.com", "ft.com", "wsj.com", "economist.com",
+    "forbes.com", "techcrunch.com", "theverge.com", "gartner.com",
+    "forrester.com", "mckinsey.com", "pwc.com", "deloitte.com", "kpmg.com",
+    "ey.com",
+}
+
+
+def evidence_grade_for(source: SourceSnapshot) -> EvidenceGrade:
+    """Deterministic source-tier grading (documented in ARCHITECTURE.md).
+
+    A: official or primary source with a verified excerpt.
+    B: established research firm or major publisher.
+    C: any other source whose stored text verifies the excerpt.
+    """
+    domain = urlparse(source.url).netloc.lower()
+    if not domain:
+        return EvidenceGrade.C
+    labels = domain.split(".")
+    if any(label in OFFICIAL_DOMAIN_PARTS for label in labels):
+        return EvidenceGrade.A
+    if any(domain == entry or domain.endswith(f".{entry}") for entry in OFFICIAL_DOMAINS):
+        return EvidenceGrade.A
+    if any(domain == entry or domain.endswith(f".{entry}") for entry in ESTABLISHED_DOMAINS):
+        return EvidenceGrade.B
+    return EvidenceGrade.C
 
 
 def utc_now() -> datetime:
@@ -112,7 +153,7 @@ def verify_claims(claims: list[Claim], sources: list[SourceSnapshot]) -> StageOu
             verified_claims.append(claim.model_copy(update={
                 "evidence_ids": [evidence_id],
                 "verification_status": VerificationStatus.VERIFIED,
-                "evidence_grade": EvidenceGrade.C,
+                "evidence_grade": evidence_grade_for(source),
             }))
         else:
             verified_claims.append(claim.model_copy(update={"verification_status": VerificationStatus.UNSUPPORTED}))

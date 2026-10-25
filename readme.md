@@ -39,7 +39,14 @@ cp backend/.env.example backend/.env
 make backend-dev
 ```
 
-The API runs at `http://localhost:8000`. Useful endpoints:
+The API runs at `http://localhost:8000`. To execute one full research run against the configured providers (or offline) and print the results to the terminal:
+
+```bash
+make live-run          # uses backend/.env providers
+make live-run-offline  # deterministic providers, no network
+```
+
+Useful endpoints:
 
 ```text
 GET   /healthz
@@ -51,6 +58,8 @@ GET   /runs/{id}
 POST  /runs/{id}/market-definition
 GET   /runs/{id}/events
 GET   /runs/{id}/report
+GET   /runs/{id}/export        # PDF download
+POST  /runs/{id}/retry         # re-queue a partial or failed run
 ```
 
 Every run route requires a bearer token from `/auth/register` or `/auth/login` (JWT, signed with `AUTH_SECRET`, 24-hour default expiry via `AUTH_TOKEN_HOURS`). Runs are owned by the authenticated user id; there is no header fallback. When the frontend has `VITE_API_BASE_URL` set, the workspace gates on sign-in and attaches the token automatically.

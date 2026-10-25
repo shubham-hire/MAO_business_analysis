@@ -109,3 +109,37 @@ describe("RunDetail", () => {
     expect(screen.getByRole("tab", { name: "Evidence" })).toBeDisabled();
   });
 });
+
+describe("RunDetail actions", () => {
+  it("shows Download PDF when a report exists and calls onExport", async () => {
+    const onExport = vi.fn();
+    render(<RunDetail run={run} onBack={vi.fn()} onExport={onExport} />);
+
+    const download = screen.getByRole("button", { name: /download pdf/i });
+    expect(download).toBeEnabled();
+    await userEvent.click(download);
+    expect(onExport).toHaveBeenCalled();
+  });
+
+  it("shows Retry research only for partial or failed runs", async () => {
+    const onRetry = vi.fn();
+    const { unmount } = render(<RunDetail run={{ ...run, status: "partial" }} onBack={vi.fn()} retryable onRetry={onRetry} />);
+
+    await userEvent.click(screen.getByRole("button", { name: /retry research/i }));
+    expect(onRetry).toHaveBeenCalled();
+    unmount();
+
+    render(<RunDetail run={run} onBack={vi.fn()} retryable={false} onRetry={onRetry} />);
+    expect(screen.queryByRole("button", { name: /retry research/i })).not.toBeInTheDocument();
+  });
+
+  it("disables actions while busy and surfaces action errors", () => {
+    render(
+      <RunDetail run={{ ...run, status: "failed" }} onBack={vi.fn()} retryable actionBusy actionError="The run could not be retried." onRetry={vi.fn()} onExport={vi.fn()} />
+    );
+
+    expect(screen.getByRole("button", { name: /retrying…/i })).toBeDisabled();
+    expect(screen.getByRole("button", { name: /exporting…/i })).toBeDisabled();
+    expect(screen.getByRole("alert")).toHaveTextContent(/could not be retried/i);
+  });
+});

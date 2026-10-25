@@ -52,7 +52,7 @@ class RunService:
             market_definition="Market definition proposed; confirmation required",
             proposed_market_definition=proposal,
             stages=[
-                StageSnapshot(name=name, state=StageState.SKIPPED if name == "customer_voice" else StageState.PENDING)
+                StageSnapshot(name=name, state=StageState.PENDING)
                 for name in STAGE_NAMES
             ],
         )
@@ -90,6 +90,35 @@ class RunService:
         run.warnings.append(warning)
         run.updated_at = now()
         await self.repository.save(run)
+
+    async def retry_run(self, run_id: str, owner_id: str) -> RunSummary:
+        """Re-queue a partial or failed run; the state machine enforces eligibility."""
+        run = await self._get(run_id, owner_id)
+        if run.status not in {RunStatus.PARTIAL, RunStatus.FAILED}:
+            raise InvalidTransition(run.status, RunStatus.QUEUED)
+        # A retry starts the pipeline fresh: stage states reset so a re-run
+        # reproduces the full flow rather than resuming mid-pipeline.
+        for stage in run.stages:
+            stage.state = StageState.PENDING
+            stage.started_at = None
+            stage.completed_at = None
+            stage.warning = None
+            stage.error_code = None
+            stage.source_ids = []
+            stage.claim_ids = []
+            stage.evidence_ids = []
+            stage.source_count = 0
+            stage.claim_count = 0
+            stage.evidence_count = 0
+            stage.iterations = 0
+            stage.query_count = 0
+            stage.model_call_count = 0
+            stage.usage = {}
+            stage.coverage = None
+            stage.budget_exhausted = False
+            stage.observations = []
+        await self._change_status(run, RunStatus.QUEUED, owner_id, "Run re-queued for a fresh research attempt.")
+        return self._summary(run)
 
     async def _change_status(self, run: RunSnapshot, target: RunStatus, actor: str, message: str) -> None:
         previous = run.status
