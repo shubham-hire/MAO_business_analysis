@@ -19,10 +19,9 @@ FastAPI API server
         v
 Deterministic research orchestrator
         |
-        +--> Market definition task
-        +--> Market statistics task
-        +--> Competitor research task
-        +--> Customer voice task (optional)
+        +--> Market statistics task      -+
+        +--> Competitor research task     +--> run concurrently
+        +--> Customer voice task         -+
         +--> Claim extraction task
         +--> Evidence verification task
         +--> Assessment task

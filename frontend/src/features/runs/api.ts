@@ -97,6 +97,7 @@ export const fixtureRunDetailApi: RunDetailApi = {
       sources: [],
       claims: claim ? [claim] : [],
       evidence: [],
+      voiceThemes: report ? fixtureVoiceThemes() : undefined,
       assessment: report
         ? {
             overallRating: report.overallRating,
@@ -122,6 +123,20 @@ export const fixtureRunDetailApi: RunDetailApi = {
   },
 };
 
+function fixtureVoiceThemes() {
+  return [
+    {
+      theme: "pricing concerns",
+      summary: "2 of 3 retained sources mention pricing concerns.",
+      mentionCount: 2,
+      sampleSize: 3,
+      excerpts: [],
+      sourceIds: [],
+      sentiment: "negative" as const,
+    },
+  ];
+}
+
 const DIMENSIONS = ["market_size_and_growth", "competitive_intensity", "pricing_viability", "customer_demand", "differentiation_opportunity", "market_access", "evidence_confidence"] as const;
 
 function fixtureReport(run: RunSummary) {
@@ -138,6 +153,7 @@ function fixtureReport(run: RunSummary) {
       citations: [],
       dataGaps: ["Collect verified evidence for this dimension."],
     })),
+    voiceThemes: fixtureVoiceThemes(),
     warnings: run.warnings.map((warning) => warning.message),
     dataGaps: ["Collect verified evidence for every dimension."],
     isPartial: run.status === "partial",

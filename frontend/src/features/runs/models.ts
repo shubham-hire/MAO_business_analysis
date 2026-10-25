@@ -100,6 +100,21 @@ export type CompetitorObservation = {
   verificationStatus: "verified" | "unsupported" | "unchecked";
 };
 
+export type VoiceExcerpt = {
+  sourceId: string;
+  excerpt: string;
+};
+
+export type CustomerVoiceTheme = {
+  theme: string;
+  summary: string;
+  mentionCount: number;
+  sampleSize: number;
+  excerpts: VoiceExcerpt[];
+  sourceIds: string[];
+  sentiment: "positive" | "negative" | "mixed" | "unknown";
+};
+
 export type SourceSnapshot = {
   id: string;
   title: string;
@@ -200,6 +215,7 @@ export type ReportArtifact = {
   recommendation: string;
   marketSummary: string;
   sections: ReportSection[];
+  voiceThemes?: CustomerVoiceTheme[];
   warnings: string[];
   dataGaps: string[];
   isPartial: boolean;
@@ -225,6 +241,7 @@ export type RunDetail = RunSummary & {
   claims: Claim[];
   evidence: EvidenceRecord[];
   competitorObservations?: CompetitorObservation[];
+  voiceThemes?: CustomerVoiceTheme[];
   assessment?: AssessmentArtifact;
   report?: ReportArtifact;
 };

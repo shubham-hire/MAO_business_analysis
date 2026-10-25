@@ -1,5 +1,5 @@
 import { useState } from "react";
-import type { CompetitorObservation, ReportSection, RunDetail as RunDetailModel, StageResult } from "./models";
+import type { CompetitorObservation, CustomerVoiceTheme, ReportSection, RunDetail as RunDetailModel, StageResult } from "./models";
 import { StatusBadge } from "../../components/runs/StatusBadge";
 
 type RunDetailProps = {
@@ -55,6 +55,7 @@ export function RunDetail({ run, onBack }: RunDetailProps) {
             <div className="detail-panel-heading"><div><div className="section-marker section-marker-dark">ARTIFACTS</div><h2 id="evidence-title">What exists</h2></div><span className="evidence-total">{run.verifiedClaimCount ?? 0}</span></div>
             <div className="artifact-counts"><ArtifactCount label="Sources" value={run.sourceCount ?? run.sources.length} /><ArtifactCount label="Claims" value={run.claimCount ?? run.claims.length} /><ArtifactCount label="Evidence records" value={run.evidenceCount ?? run.evidence.length} /><ArtifactCount label="Verified claims" value={run.verifiedClaimCount ?? run.claims.filter((claim) => claim.verificationStatus === "verified").length} /><ArtifactCount label="Competitors" value={competitors.length} /></div>
             {competitors.length > 0 ? <CompetitorSummary observations={competitors} /> : null}
+            {run.voiceThemes && run.voiceThemes.length > 0 ? <VoiceThemeSummary themes={run.voiceThemes} /> : null}
             {run.warnings.length > 0 ? <div className="detail-empty detail-provider-warning"><span aria-hidden="true">!</span><p>{run.warnings[0].message}</p></div> : run.sources.length === 0 ? <div className="detail-empty"><span aria-hidden="true">—</span><p>No external evidence has been collected for this run yet.</p></div> : <div className="evidence-summary"><strong>{run.sources.length} source snapshots retained</strong><p>Source material is stored with the run so later verification can be replayed.</p></div>}
           </section>
         </div>
@@ -90,6 +91,12 @@ function ReportView({ report }: { report: NonNullable<RunDetailModel["report"]> 
       <div className="report-sections">
         {report.sections.map((section) => <ReportSectionView key={section.dimension} section={section} />)}
       </div>
+      {report.voiceThemes && report.voiceThemes.length > 0 ? (
+        <div className="detail-panel report-gaps">
+          <h3>Customer voice</h3>
+          <ul>{report.voiceThemes.map((theme) => <li key={theme.theme}>{theme.theme} — {theme.mentionCount} of {theme.sampleSize} sources{theme.sentiment !== "unknown" ? ` (${theme.sentiment})` : ""}</li>)}</ul>
+        </div>
+      ) : null}
       {report.dataGaps.length > 0 ? (
         <div className="detail-panel report-gaps">
           <h3>Data gaps</h3>
@@ -163,6 +170,20 @@ function EvidenceView({ run }: { run: RunDetailModel }) {
 
 function CompetitorSummary({ observations }: { observations: CompetitorObservation[] }) {
   return <div className="competitor-summary"><strong>Competitor observations</strong>{observations.map((observation) => <div className="competitor-observation" key={observation.competitorName}><span>{observation.competitorName}</span><span>{observation.pricingStatus === "published" ? observation.publishedPricing : "Price not published"}</span></div>)}</div>;
+}
+
+function VoiceThemeSummary({ themes }: { themes: CustomerVoiceTheme[] }) {
+  return (
+    <div className="competitor-summary" aria-label="Customer voice themes">
+      <strong>Customer voice themes</strong>
+      {themes.map((theme) => (
+        <div className="competitor-observation" key={theme.theme} data-testid="voice-theme">
+          <span>{theme.theme}</span>
+          <span>{theme.mentionCount} / {theme.sampleSize} sources</span>
+        </div>
+      ))}
+    </div>
+  );
 }
 
 function StageRow({ stage }: { stage: StageResult }) {

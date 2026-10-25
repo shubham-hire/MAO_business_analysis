@@ -32,6 +32,7 @@ const run: RunDetailModel = {
   claims: [{ id: "claim-1", stableKey: "source:claim-1", text: "Repeat demand grew among retailers.", subject: "Sustainable packaging subscription", attribute: "demand_signal", region: "India", claimType: "source_reported_fact", sourceIds: ["source-1"], evidenceIds: ["evidence-1"], verificationStatus: "verified" as const, evidenceGrade: "C" as const }],
   evidence: [{ id: "evidence-1", claimId: "claim-1", sourceId: "source-1", excerpt: "Repeat demand grew among retailers.", relation: "supports" as const, excerptMatch: "exact" as const }],
   competitorObservations: [{ competitorName: "Known Co", sourceType: "user_listed", identity: "Known Co marketplace", targetCustomer: "Independent retailers", features: ["delivery"], positioning: "For local retailers", publishedPricing: "INR 999/month", pricingStatus: "published", billingPeriod: "monthly", currency: "INR", regionalAvailability: "India", sourceIds: ["source-1"], verificationStatus: "unchecked" }],
+  voiceThemes: [{ theme: "pricing concerns", summary: "Price is a recurring complaint.", mentionCount: 2, sampleSize: 3, excerpts: [], sourceIds: ["source-1"], sentiment: "negative" as const }],
   assessment: {
     overallRating: "mixed" as const,
     summary: "Two dimensions scored.",
@@ -71,6 +72,9 @@ describe("RunDetail", () => {
     expect(screen.getByTestId("market_statistics-coverage-gap")).toHaveTextContent("Missing: market growth");
     expect(screen.getByText("Known Co")).toBeInTheDocument();
     expect(screen.getByText("INR 999/month")).toBeInTheDocument();
+    expect(screen.getByText("Customer voice themes")).toBeInTheDocument();
+    expect(screen.getByTestId("voice-theme")).toHaveTextContent("pricing concerns");
+    expect(screen.getByTestId("voice-theme")).toHaveTextContent("2 / 3 sources");
   });
 
   it("renders the report with ratings, citations and disclaimer on the Report tab", async () => {
