@@ -25,6 +25,9 @@ services:
       NVIDIA_BASE_URL: ${NVIDIA_BASE_URL:-https://integrate.api.nvidia.com/v1}
       NVIDIA_TIMEOUT_SECONDS: ${NVIDIA_TIMEOUT_SECONDS:-60}
       NVIDIA_MAX_RETRIES: ${NVIDIA_MAX_RETRIES:-2}
+      DATABASE_URL: ${DATABASE_URL:-sqlite:////data/runs.db}
+    volumes:
+      - backend-data:/data
 
   frontend:
     build:

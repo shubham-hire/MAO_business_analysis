@@ -5,7 +5,7 @@ from uuid import uuid4
 
 from app.domain.run_snapshot import STAGE_NAMES, RunSnapshot
 from app.domain.run_state import InvalidTransition, transition
-from app.infrastructure.memory_repository import MemoryRunRepository
+from app.infrastructure.repository import RunRepository
 from app.orchestration.pipeline import PipelineResult
 from app.schemas import (
     MarketDefinitionProposal,
@@ -35,7 +35,7 @@ class MissingReport(Exception):
 
 
 class RunService:
-    def __init__(self, repository: MemoryRunRepository) -> None:
+    def __init__(self, repository: RunRepository) -> None:
         self.repository = repository
 
     async def create_run(self, intake: ProductIntake, owner_id: str) -> RunSummary:

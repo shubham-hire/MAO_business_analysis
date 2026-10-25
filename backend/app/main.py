@@ -5,9 +5,9 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from app.agents.contracts import AgentBudget
-from app.config import Settings, build_llm_provider, build_source_provider
+from app.config import Settings, build_llm_provider, build_repository, build_source_provider
 from app.domain.run_service import InvalidTransition, MissingReport, MissingRun, RunService
-from app.infrastructure.memory_repository import MemoryRunRepository
+from app.infrastructure.repository import RunRepository
 from app.orchestration.pipeline import DeterministicPipeline
 from app.orchestration.runner import RunRunner
 from app.providers.protocols import SourceProvider
@@ -15,7 +15,7 @@ from app.schemas import EventPage, MarketDefinitionProposal, ProductIntake, Repo
 
 
 def create_app(
-    repository: MemoryRunRepository | None = None,
+    repository: RunRepository | None = None,
     runner: RunRunner | None = None,
     settings: Settings | None = None,
     source_provider: SourceProvider | None = None,
@@ -32,9 +32,9 @@ def create_app(
         allow_methods=["*"],
         allow_headers=["*"],
     )
-    app.state.repository = repository or MemoryRunRepository()
-    app.state.service = RunService(app.state.repository)
     app.state.settings = settings or Settings.from_env()
+    app.state.repository = repository or build_repository(app.state.settings)
+    app.state.service = RunService(app.state.repository)
     configured_provider = source_provider or build_source_provider(app.state.settings)
     configured_llm = build_llm_provider(app.state.settings)
     market_budget = AgentBudget(

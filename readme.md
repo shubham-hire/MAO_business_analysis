@@ -53,6 +53,8 @@ GET  /runs/{id}/report
 
 The default development identity is `demo-user`. A real authentication layer will replace the development `X-User-ID` header before multi-user use.
 
+Runs are held in memory by default. To persist them, set `DATABASE_URL` in `backend/.env` to a SQLAlchemy URL, for example `sqlite:///./runs.db`; runs are stored as snapshot rows with a separate event table for the live-update cursor.
+
 Keep `SOURCE_PROVIDER=offline` for deterministic local development. To enable Tavily, set these values in `backend/.env`:
 
 ```env

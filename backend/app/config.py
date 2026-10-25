@@ -54,6 +54,7 @@ class Settings:
     nvidia_base_url: str = "https://integrate.api.nvidia.com/v1"
     nvidia_timeout_seconds: float = 60.0
     nvidia_max_retries: int = 2
+    database_url: str = "memory"
 
     @classmethod
     def from_env(cls, environ: Mapping[str, str] | None = None) -> "Settings":
@@ -82,7 +83,24 @@ class Settings:
             nvidia_base_url=env.get("NVIDIA_BASE_URL", "https://integrate.api.nvidia.com/v1").rstrip("/"),
             nvidia_timeout_seconds=_positive_float(env.get("NVIDIA_TIMEOUT_SECONDS"), 60.0, 180.0),
             nvidia_max_retries=_positive_int(env.get("NVIDIA_MAX_RETRIES"), 2, 5),
+            database_url=(env.get("DATABASE_URL") or "memory").strip(),
         )
+
+
+def build_repository(settings: Settings):
+    """Pick the run repository from DATABASE_URL.
+
+    `memory` (the default) keeps runs in-process for tests and offline UI
+    development; any SQLAlchemy URL (e.g. `sqlite:///./runs.db`) persists runs.
+    """
+    if not settings.database_url or settings.database_url == "memory":
+        from app.infrastructure.memory_repository import MemoryRunRepository
+
+        return MemoryRunRepository()
+
+    from app.infrastructure.sqlite_repository import SqliteRunRepository
+
+    return SqliteRunRepository(settings.database_url)
 
 
 def build_source_provider(settings: Settings) -> SourceProvider:
