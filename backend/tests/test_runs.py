@@ -20,6 +20,15 @@ INTAKE = {
 }
 
 
+def auth_headers(client: TestClient, email: str = "demo@example.com", password: str = "password123") -> dict[str, str]:
+    """Register (or log in) a user and return bearer headers for that user."""
+    response = client.post("/auth/register", json={"email": email, "password": password})
+    if response.status_code == 409:
+        response = client.post("/auth/login", json={"email": email, "password": password})
+    assert response.status_code in {201, 200}, response.text
+    return {"Authorization": f"Bearer {response.json()['token']}"}
+
+
 class NoopRunner:
     def __init__(self) -> None:
         self.calls: list[tuple[str, str]] = []
@@ -28,12 +37,37 @@ class NoopRunner:
         self.calls.append((run_id, owner_id))
 
 
+def test_register_login_round_trip() -> None:
+    client = TestClient(create_app())
+
+    registered = client.post("/auth/register", json={"email": "round@example.com", "password": "password123"})
+    assert registered.status_code == 201
+    assert registered.json()["token"]
+
+    logged_in = client.post("/auth/login", json={"email": "round@example.com", "password": "password123"})
+    assert logged_in.status_code == 200
+    assert logged_in.json()["userId"]
+
+    duplicate = client.post("/auth/register", json={"email": "round@example.com", "password": "password123"})
+    assert duplicate.status_code == 409
+
+    wrong_password = client.post("/auth/login", json={"email": "round@example.com", "password": "wrong-password"})
+    assert wrong_password.status_code == 401
+
+
+def test_runs_reject_missing_or_invalid_tokens() -> None:
+    client = TestClient(create_app())
+    assert client.get("/runs").status_code == 401
+    assert client.get("/runs", headers={"Authorization": "Bearer not-a-token"}).status_code == 401
+
+
 def test_create_and_confirm_lifecycle() -> None:
     repository = MemoryRunRepository()
     runner = NoopRunner()
     client = TestClient(create_app(repository=repository, runner=runner))
+    headers = auth_headers(client)
 
-    response = client.post("/runs", json=INTAKE)
+    response = client.post("/runs", json=INTAKE, headers=headers)
     assert response.status_code == 201
     created = response.json()
     assert created["status"] == "awaiting_market_confirmation"
@@ -48,12 +82,13 @@ def test_create_and_confirm_lifecycle() -> None:
             "excludedBoundaries": "Enterprise-only offerings",
             "competitors": ["Store A", "Store B"],
         },
+        headers=headers,
     )
     assert response.status_code == 202
     assert response.json()["status"] == "queued"
-    assert runner.calls == [(run_id, "demo-user")]
+    assert len(runner.calls) == 1 and runner.calls[0][0] == run_id
 
-    detail = client.get(f"/runs/{run_id}")
+    detail = client.get(f"/runs/{run_id}", headers=headers)
     assert detail.status_code == 200
     assert detail.json()["confirmedMarketDefinition"]["category"] == "Local delivery market"
     assert detail.json()["stages"][-2]["state"] == "pending"
@@ -61,16 +96,18 @@ def test_create_and_confirm_lifecycle() -> None:
 
 def test_invalid_intake_is_rejected() -> None:
     client = TestClient(create_app())
+    headers = auth_headers(client)
     invalid = {**INTAKE, "priceRange": {"minimum": 900, "maximum": 100, "currency": "INR"}}
-    response = client.post("/runs", json=invalid)
+    response = client.post("/runs", json=invalid, headers=headers)
     assert response.status_code == 422
 
 
 def test_owner_cannot_read_another_users_run() -> None:
     client = TestClient(create_app())
-    response = client.post("/runs", json=INTAKE, headers={"X-User-ID": "owner-a"})
-    run_id = response.json()["id"]
-    forbidden = client.get(f"/runs/{run_id}", headers={"X-User-ID": "owner-b"})
+    owner_headers = auth_headers(client, email="owner-a@example.com")
+    other_headers = auth_headers(client, email="owner-b@example.com")
+    run_id = client.post("/runs", json=INTAKE, headers=owner_headers).json()["id"]
+    forbidden = client.get(f"/runs/{run_id}", headers=other_headers)
     assert forbidden.status_code == 404
 
 
@@ -101,10 +138,11 @@ async def test_demo_runner_is_honest_about_missing_providers() -> None:
 
 def test_event_replay_supports_after_cursor() -> None:
     client = TestClient(create_app())
-    created = client.post("/runs", json=INTAKE).json()
-    events = client.get(f"/runs/{created['id']}/events").json()["events"]
+    headers = auth_headers(client)
+    created = client.post("/runs", json=INTAKE, headers=headers).json()
+    events = client.get(f"/runs/{created['id']}/events", headers=headers).json()["events"]
     assert len(events) == 1
-    assert client.get(f"/runs/{created['id']}/events?after={events[0]['id']}").json()["events"] == []
+    assert client.get(f"/runs/{created['id']}/events?after={events[0]['id']}", headers=headers).json()["events"] == []
 
 
 @pytest.mark.asyncio
@@ -126,7 +164,11 @@ async def test_report_endpoint_returns_cited_artifact_and_enforces_ownership() -
     await runner.run(run.id, "demo-user")
 
     client = TestClient(create_app(repository=repository))
-    response = client.get(f"/runs/{run.id}/report", headers={"X-User-ID": "demo-user"})
+    # The run was created directly on the service for the fixed demo-user owner,
+    # so mint a token for that same owner through the auth service.
+    headers = {"Authorization": f"Bearer {client.app.state.auth_service.issue_token('demo-user')}"}
+
+    response = client.get(f"/runs/{run.id}/report", headers=headers)
     assert response.status_code == 200
     report = response.json()
     assert report["title"].startswith("Local delivery marketplace")
@@ -138,8 +180,11 @@ async def test_report_endpoint_returns_cited_artifact_and_enforces_ownership() -
     assert all(citation["url"] and citation["excerpt"] for citation in cited)
     assert any(citation["sourceId"] == source.id for citation in cited)
 
-    forbidden = client.get(f"/runs/{run.id}/report", headers={"X-User-ID": "someone-else"})
-    assert forbidden.status_code == 404
+    stranger = client.get(
+        f"/runs/{run.id}/report",
+        headers={"Authorization": f"Bearer {client.app.state.auth_service.issue_token('someone-else')}"},
+    )
+    assert stranger.status_code == 404
 
-    events = client.get(f"/runs/{run.id}/events", headers={"X-User-ID": "demo-user"}).json()["events"]
+    events = client.get(f"/runs/{run.id}/events", headers=headers).json()["events"]
     assert any(event["type"] == "report.ready" for event in events)

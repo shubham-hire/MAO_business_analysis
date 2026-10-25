@@ -5,9 +5,18 @@ type AppShellProps = {
   currentView?: "runs" | "new-run" | "run-detail";
   onNavigateRuns?: () => void;
   onNavigateNewRun?: () => void;
+  userEmail?: string;
+  onLogout?: () => void;
 };
 
-export function AppShell({ children, currentView = "runs", onNavigateRuns, onNavigateNewRun }: AppShellProps) {
+export function AppShell({ children, currentView = "runs", onNavigateRuns, onNavigateNewRun, userEmail, onLogout }: AppShellProps) {
+  const initials = (userEmail || "Demo user")
+    .split("@")[0]
+    .split(/[.\-_]/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase() ?? "")
+    .join("") || "DU";
   return (
     <div className="app-shell">
       <header className="topbar">
@@ -19,9 +28,9 @@ export function AppShell({ children, currentView = "runs", onNavigateRuns, onNav
           <a className={`nav-link ${currentView !== "new-run" ? "nav-link-active" : ""}`} href="/runs" onClick={(event) => { event.preventDefault(); onNavigateRuns?.(); }}>Runs</a>
           <a className={`nav-link ${currentView === "new-run" ? "nav-link-active" : ""}`} href="/runs/new" onClick={(event) => { event.preventDefault(); onNavigateNewRun?.(); }}>New run</a>
         </nav>
-        <button className="account-button" type="button" aria-label="Open account menu">
-          <span className="avatar">SH</span>
-          <span className="account-name">Shubham</span>
+        <button className="account-button" type="button" aria-label={userEmail ? "Sign out" : "Open account menu"} title={userEmail ? `Sign out ${userEmail}` : undefined} onClick={onLogout}>
+          <span className="avatar" aria-hidden="true">{initials}</span>
+          <span className="account-name">{userEmail ? "Sign out" : "Account"}</span>
           <span className="chevron" aria-hidden="true">⌄</span>
         </button>
       </header>

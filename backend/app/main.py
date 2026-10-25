@@ -1,17 +1,41 @@
 from __future__ import annotations
 
-from fastapi import BackgroundTasks, FastAPI, Header, Query, Request
+from fastapi import BackgroundTasks, Depends, FastAPI, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from pydantic import Field
 
 from app.agents.contracts import AgentBudget
-from app.config import Settings, build_llm_provider, build_repository, build_source_provider
+from app.auth import AuthService, EmailAlreadyRegistered, InvalidCredentials, RegistrationInvalid
+from app.config import Settings, build_auth_service, build_llm_provider, build_repository, build_source_provider
 from app.domain.run_service import InvalidTransition, MissingReport, MissingRun, RunService
 from app.infrastructure.repository import RunRepository
 from app.orchestration.pipeline import DeterministicPipeline
 from app.orchestration.runner import RunRunner
 from app.providers.protocols import SourceProvider
-from app.schemas import EventPage, MarketDefinitionProposal, ProductIntake, ReportArtifact, RunDetail, RunSummary
+from app.schemas import (
+    ApiModel,
+    EventPage,
+    MarketDefinitionProposal,
+    ProductIntake,
+    ReportArtifact,
+    RunDetail,
+    RunSummary,
+)
+
+_bearer_scheme = HTTPBearer(auto_error=False)
+
+
+class AuthRequest(ApiModel):
+    email: str = Field(min_length=3, max_length=320)
+    password: str = Field(min_length=1, max_length=200)
+
+
+class AuthResponse(ApiModel):
+    user_id: str
+    email: str
+    token: str
 
 
 def create_app(
@@ -19,6 +43,7 @@ def create_app(
     runner: RunRunner | None = None,
     settings: Settings | None = None,
     source_provider: SourceProvider | None = None,
+    auth_service: AuthService | None = None,
 ) -> FastAPI:
     app = FastAPI(
         title="Tracer Market Feasibility API",
@@ -35,6 +60,7 @@ def create_app(
     app.state.settings = settings or Settings.from_env()
     app.state.repository = repository or build_repository(app.state.settings)
     app.state.service = RunService(app.state.repository)
+    app.state.auth_service = auth_service or build_auth_service(app.state.settings)
     configured_provider = source_provider or build_source_provider(app.state.settings)
     configured_llm = build_llm_provider(app.state.settings)
     market_budget = AgentBudget(
@@ -53,52 +79,80 @@ def create_app(
     async def missing_run_handler(_request: Request, exc: MissingRun) -> JSONResponse:
         return JSONResponse(status_code=404, content={"error": {"code": "run_not_found", "message": f"Run {exc.args[0]} was not found.", "details": {}}})
 
+    @app.exception_handler(MissingReport)
+    async def missing_report_handler(_request: Request, exc: MissingReport) -> JSONResponse:
+        return JSONResponse(status_code=404, content={"error": {"code": "report_not_available", "message": f"Run {exc.args[0]} has no report artifact yet.", "details": {}}})
+
     @app.exception_handler(InvalidTransition)
     async def invalid_transition_handler(_request: Request, exc: InvalidTransition) -> JSONResponse:
         return JSONResponse(status_code=409, content={"error": {"code": "invalid_state_transition", "message": str(exc), "details": {}}})
 
-    @app.exception_handler(MissingReport)
-    async def missing_report_handler(_request: Request, exc: MissingReport) -> JSONResponse:
-        return JSONResponse(status_code=404, content={"error": {"code": "report_not_available", "message": f"Run {exc.args[0]} has no report artifact yet.", "details": {}}})
+    @app.exception_handler(InvalidCredentials)
+    async def invalid_credentials_handler(_request: Request, exc: InvalidCredentials) -> JSONResponse:
+        return JSONResponse(status_code=401, content={"error": {"code": "invalid_credentials", "message": str(exc), "details": {}}})
+
+    @app.exception_handler(EmailAlreadyRegistered)
+    async def email_taken_handler(_request: Request, exc: EmailAlreadyRegistered) -> JSONResponse:
+        return JSONResponse(status_code=409, content={"error": {"code": "email_already_registered", "message": "That email is already registered.", "details": {}}})
+
+    @app.exception_handler(RegistrationInvalid)
+    async def registration_invalid_handler(_request: Request, exc: RegistrationInvalid) -> JSONResponse:
+        return JSONResponse(status_code=422, content={"error": {"code": "registration_invalid", "message": str(exc), "details": {}}})
+
+    async def current_user_id(credentials: HTTPAuthorizationCredentials | None = Depends(_bearer_scheme)) -> str:
+        token = credentials.credentials if credentials else None
+        if not token:
+            raise InvalidCredentials("A bearer token is required.")
+        return app.state.auth_service.verify_token(token)
 
     @app.get("/healthz")
     async def healthz() -> dict[str, str]:
         return {"status": "ok"}
 
+    @app.post("/auth/register", response_model=AuthResponse, status_code=201)
+    async def register(request: AuthRequest) -> AuthResponse:
+        session = await app.state.auth_service.register(request.email, request.password)
+        return AuthResponse(user_id=session.user_id, email=session.email, token=session.token)
+
+    @app.post("/auth/login", response_model=AuthResponse)
+    async def login(request: AuthRequest) -> AuthResponse:
+        session = await app.state.auth_service.login(request.email, request.password)
+        return AuthResponse(user_id=session.user_id, email=session.email, token=session.token)
+
     @app.get("/runs", response_model=list[RunSummary])
-    async def list_runs(x_user_id: str = Header(default="demo-user")) -> list[RunSummary]:
-        return await app.state.service.list_runs(x_user_id)
+    async def list_runs(owner_id: str = Depends(current_user_id)) -> list[RunSummary]:
+        return await app.state.service.list_runs(owner_id)
 
     @app.post("/runs", response_model=RunSummary, status_code=201)
-    async def create_run(intake: ProductIntake, x_user_id: str = Header(default="demo-user")) -> RunSummary:
-        return await app.state.service.create_run(intake, x_user_id)
+    async def create_run(intake: ProductIntake, owner_id: str = Depends(current_user_id)) -> RunSummary:
+        return await app.state.service.create_run(intake, owner_id)
 
     @app.get("/runs/{run_id}", response_model=RunDetail)
-    async def get_run(run_id: str, x_user_id: str = Header(default="demo-user")) -> RunDetail:
-        return await app.state.service.get_run(run_id, x_user_id)
+    async def get_run(run_id: str, owner_id: str = Depends(current_user_id)) -> RunDetail:
+        return await app.state.service.get_run(run_id, owner_id)
 
     @app.post("/runs/{run_id}/market-definition", response_model=RunSummary, status_code=202)
     async def confirm_market_definition(
         run_id: str,
         definition: MarketDefinitionProposal,
         background_tasks: BackgroundTasks,
-        x_user_id: str = Header(default="demo-user"),
+        owner_id: str = Depends(current_user_id),
     ) -> RunSummary:
-        result = await app.state.service.confirm_market_definition(run_id, x_user_id, definition)
-        background_tasks.add_task(app.state.runner.run, run_id, x_user_id)
+        result = await app.state.service.confirm_market_definition(run_id, owner_id, definition)
+        background_tasks.add_task(app.state.runner.run, run_id, owner_id)
         return result
 
     @app.get("/runs/{run_id}/report", response_model=ReportArtifact)
-    async def get_report(run_id: str, x_user_id: str = Header(default="demo-user")) -> ReportArtifact:
-        return await app.state.service.get_report(run_id, x_user_id)
+    async def get_report(run_id: str, owner_id: str = Depends(current_user_id)) -> ReportArtifact:
+        return await app.state.service.get_report(run_id, owner_id)
 
     @app.get("/runs/{run_id}/events", response_model=EventPage)
     async def get_events(
         run_id: str,
         after: str | None = Query(default=None),
-        x_user_id: str = Header(default="demo-user"),
+        owner_id: str = Depends(current_user_id),
     ) -> EventPage:
-        events = await app.state.repository.events(run_id, x_user_id, after)
+        events = await app.state.repository.events(run_id, owner_id, after)
         if events is None:
             raise MissingRun(run_id)
         return EventPage(events=events)

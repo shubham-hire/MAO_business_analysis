@@ -75,10 +75,11 @@ describe("RunDetail", () => {
 
   it("renders the report with ratings, citations and disclaimer on the Report tab", async () => {
     render(<RunDetail run={run} onBack={vi.fn()} />);
+    const report = run.report!;
 
     await userEvent.click(screen.getByRole("tab", { name: "Report" }));
 
-    expect(screen.getByRole("heading", { name: run.report.title })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: report.title })).toBeInTheDocument();
     expect(screen.getByText("Proceed with caution.")).toBeInTheDocument();
     expect(screen.getByTestId("report-section-customer_demand")).toHaveTextContent("favourable");
     expect(screen.getByTestId("report-section-competitive_intensity")).toHaveTextContent("insufficient evidence");

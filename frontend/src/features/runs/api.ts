@@ -1,4 +1,5 @@
 import { sampleRuns } from "./fixtures";
+import { getToken } from "../auth/auth";
 import type { MarketDefinitionProposal, ProductIntake, RunDetail, RunEvent, RunSummary, StageResult } from "./models";
 
 export interface RunsApi {
@@ -164,10 +165,16 @@ function fixtureClaim() {
 const apiBaseUrl = import.meta.env.VITE_API_BASE_URL?.replace(/\/$/, "");
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const token = getToken();
   const response = await fetch(`${apiBaseUrl}${path}`, {
     ...init,
-    headers: { "Content-Type": "application/json", ...(init?.headers || {}) },
+    headers: {
+      "Content-Type": "application/json",
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...(init?.headers || {}),
+    },
   });
+  if (response.status === 401) throw new Error("Your session expired. Sign in again to continue.");
   if (!response.ok) throw new Error(`API request failed (${response.status})`);
   return response.json() as Promise<T>;
 }

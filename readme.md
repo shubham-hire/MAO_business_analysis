@@ -42,16 +42,18 @@ make backend-dev
 The API runs at `http://localhost:8000`. Useful endpoints:
 
 ```text
-GET  /healthz
-GET  /runs
-POST /runs
-GET  /runs/{id}
-POST /runs/{id}/market-definition
-GET  /runs/{id}/events
-GET  /runs/{id}/report
+GET   /healthz
+POST  /auth/register
+POST  /auth/login
+GET   /runs
+POST  /runs
+GET   /runs/{id}
+POST  /runs/{id}/market-definition
+GET   /runs/{id}/events
+GET   /runs/{id}/report
 ```
 
-The default development identity is `demo-user`. A real authentication layer will replace the development `X-User-ID` header before multi-user use.
+Every run route requires a bearer token from `/auth/register` or `/auth/login` (JWT, signed with `AUTH_SECRET`, 24-hour default expiry via `AUTH_TOKEN_HOURS`). Runs are owned by the authenticated user id; there is no header fallback. When the frontend has `VITE_API_BASE_URL` set, the workspace gates on sign-in and attaches the token automatically.
 
 Runs are held in memory by default. To persist them, set `DATABASE_URL` in `backend/.env` to a SQLAlchemy URL, for example `sqlite:///./runs.db`; runs are stored as snapshot rows with a separate event table for the live-update cursor.
 

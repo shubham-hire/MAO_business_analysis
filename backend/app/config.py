@@ -55,6 +55,8 @@ class Settings:
     nvidia_timeout_seconds: float = 60.0
     nvidia_max_retries: int = 2
     database_url: str = "memory"
+    auth_secret: str = "dev-only-secret-change-me"
+    auth_token_hours: int = 24
 
     @classmethod
     def from_env(cls, environ: Mapping[str, str] | None = None) -> "Settings":
@@ -84,6 +86,8 @@ class Settings:
             nvidia_timeout_seconds=_positive_float(env.get("NVIDIA_TIMEOUT_SECONDS"), 60.0, 180.0),
             nvidia_max_retries=_positive_int(env.get("NVIDIA_MAX_RETRIES"), 2, 5),
             database_url=(env.get("DATABASE_URL") or "memory").strip(),
+            auth_secret=(env.get("AUTH_SECRET") or "dev-only-secret-change-me").strip(),
+            auth_token_hours=_positive_int(env.get("AUTH_TOKEN_HOURS"), 24, 720),
         )
 
 
@@ -101,6 +105,17 @@ def build_repository(settings: Settings):
     from app.infrastructure.sqlite_repository import SqliteRunRepository
 
     return SqliteRunRepository(settings.database_url)
+
+
+def build_auth_service(settings: Settings):
+    """Pick the user store: memory by default, the DATABASE_URL database otherwise."""
+    from app.auth import AuthService, MemoryUserRepository, SqliteUserRepository
+
+    if not settings.database_url or settings.database_url == "memory":
+        repository = MemoryUserRepository()
+    else:
+        repository = SqliteUserRepository(settings.database_url)
+    return AuthService(repository, settings.auth_secret, settings.auth_token_hours)
 
 
 def build_source_provider(settings: Settings) -> SourceProvider:

@@ -26,6 +26,8 @@ services:
       NVIDIA_TIMEOUT_SECONDS: ${NVIDIA_TIMEOUT_SECONDS:-60}
       NVIDIA_MAX_RETRIES: ${NVIDIA_MAX_RETRIES:-2}
       DATABASE_URL: ${DATABASE_URL:-sqlite:////data/runs.db}
+      AUTH_SECRET: ${AUTH_SECRET:-dev-only-secret-change-me}
+      AUTH_TOKEN_HOURS: ${AUTH_TOKEN_HOURS:-24}
     volumes:
       - backend-data:/data
 

@@ -308,3 +308,11 @@ h2 { font-size: clamp(32px, 4vw, 52px); font-weight: 600; line-height: 1; margin
 .report-disclaimer { border-top: 1px solid var(--line); color: var(--ink-500); font: 11px "DM Mono", monospace; padding-top: 14px; }
 .evidence-view { display: grid; gap: 16px; }
 .report-gaps ul { color: var(--ink-500); font-size: 13px; line-height: 1.6; margin: 6px 0 0; padding-left: 18px; }
+
+/* Auth page */
+.auth-page { margin: 0 auto; max-width: 640px; padding: 72px 24px 96px; }
+.auth-page h1 { color: var(--ink-950); font-size: clamp(32px, 4vw, 48px); margin: 10px 0 8px; }
+.auth-page form { display: grid; gap: 18px; margin-top: 26px; }
+.auth-actions { align-items: center; display: flex; gap: 18px; }
+.auth-switch { background: none; border: 0; color: var(--ink-500); cursor: pointer; font-size: 13px; text-decoration: underline; }
+.auth-back { background: none; border: 0; color: var(--ink-500); cursor: pointer; font: 12px "DM Mono", monospace; margin-top: 28px; }
