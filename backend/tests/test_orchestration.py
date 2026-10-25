@@ -5,16 +5,17 @@ import asyncio
 import pytest
 
 from app.domain.run_service import RunService
+from app.domain.run_snapshot import RunSnapshot
 from app.infrastructure.memory_repository import MemoryRunRepository
 from app.agents.claim_extraction import ClaimBatch, ClaimCandidate
 from app.agents.market_research import CoverageDecision as MarketCoverageDecision, SearchPlan as MarketSearchPlan
 from app.agents.competitor_research import CoverageDecision as CompetitorCoverageDecision, SearchPlan as CompetitorSearchPlan
 from app.orchestration.pipeline import DeterministicPipeline, PipelineResult
 from app.orchestration.runner import RunRunner
-from app.orchestration.stages import verify_claims
+from app.orchestration.stages import utc_now, verify_claims
 from app.providers.offline import StaticFixtureSourceProvider, fixture_source
 from app.providers.protocols import ProviderResponse
-from app.schemas import Claim, ClaimType, CompetitorObservation, MarketDefinitionProposal, ProductIntake, VerificationStatus
+from app.schemas import Claim, ClaimType, CompetitorObservation, EvidenceGrade, EvidenceRecord, MarketDefinitionProposal, ProductIntake, RunStatus, VerificationStatus
 
 SearchPlan = MarketSearchPlan
 CoverageDecision = MarketCoverageDecision
@@ -373,3 +374,111 @@ async def test_competitor_failure_preserves_market_artifacts() -> None:
     competitor_stage = next(stage for stage in detail.stages if stage.name == "competitor_research")
     assert competitor_stage.state == "partial"
     assert any("provider" in warning.message.lower() for warning in detail.warnings)
+
+
+def _verified_claim(claim_id: str, text: str, attribute: str = "market_signal") -> Claim:
+    return Claim(
+        id=claim_id,
+        stable_key=f"source:{claim_id}",
+        text=text,
+        subject="Local delivery marketplace",
+        attribute=attribute,
+        region="India",
+        claim_type=ClaimType.SOURCE_REPORTED_FACT,
+        source_ids=["source-1"],
+        verification_status=VerificationStatus.VERIFIED,
+        evidence_grade=EvidenceGrade.C,
+        evidence_ids=["evidence-1"],
+    )
+
+
+def _evidence(claim_id: str, relation: str = "supports") -> EvidenceRecord:
+    return EvidenceRecord(
+        id=f"evidence-{claim_id}",
+        claim_id=claim_id,
+        source_id="source-1",
+        excerpt="matched excerpt",
+        relation=relation,
+        excerpt_match="exact",
+    )
+
+
+def test_assessment_rates_dimensions_and_requires_citations() -> None:
+    from app.orchestration.assessment import assess_feasibility
+
+    snapshot = RunSnapshot(
+        id="run-assess",
+        owner_id="demo-user",
+        intake=intake(),
+        created_at=utc_now(),
+        updated_at=utc_now(),
+        status=RunStatus.RUNNING,
+        market_definition="Local delivery market",
+    )
+    claims = [
+        _verified_claim("claim-size", "The Indian delivery market grew 20 percent in market size."),
+        _verified_claim("claim-demand", "Independent retailers reported repeat delivery demand."),
+        _verified_claim("claim-price", "Comparable services price commissions at 15 percent.", attribute="pricing"),
+    ]
+    claims.append(Claim(
+        id="claim-unverified",
+        stable_key="source:unverified",
+        text="Unmatched claim text about nothing.",
+        subject="Local delivery marketplace",
+        attribute="market_signal",
+        region="India",
+        claim_type=ClaimType.SOURCE_REPORTED_FACT,
+        source_ids=["source-1"],
+        verification_status=VerificationStatus.UNSUPPORTED,
+    ))
+
+    output = assess_feasibility(snapshot, claims, [_evidence("claim-size"), _evidence("claim-demand")], [])
+
+    assert output.state == "completed"
+    artifact = output.assessment
+    assert artifact is not None
+    by_dimension = {item.dimension: item for item in artifact.items}
+    assert by_dimension["market_size_and_growth"].rating == "favourable"
+    assert by_dimension["market_size_and_growth"].supporting_claim_ids == ["claim-size"]
+    assert by_dimension["customer_demand"].rating == "favourable"
+    assert by_dimension["evidence_confidence"].rating == "favourable"  # 3 of 4 claims verified (75%)
+    assert by_dimension["competitive_intensity"].rating == "insufficient_evidence"
+    assert artifact.overall_rating in {"mixed", "favourable"}
+    for item in artifact.items:
+        if item.rating != "insufficient_evidence":
+            assert item.supporting_claim_ids or item.contradicting_claim_ids
+
+
+def test_uncited_assessment_item_is_rejected_by_schema() -> None:
+    from pydantic import ValidationError
+
+    from app.schemas import AssessmentItem, DimensionRating, FeasibilityDimension
+
+    with pytest.raises(ValidationError):
+        AssessmentItem(
+            dimension=FeasibilityDimension.MARKET_SIZE_AND_GROWTH,
+            rating=DimensionRating.FAVOURABLE,
+            explanation="Rated without any citation.",
+        )
+
+
+@pytest.mark.asyncio
+async def test_fixture_pipeline_persists_assessment_and_ready_event() -> None:
+    repository = MemoryRunRepository()
+    service = RunService(repository)
+    source = fixture_source("Offline market note", "Independent retailers reported repeat delivery demand.")
+    runner = RunRunner(service, DeterministicPipeline(StaticFixtureSourceProvider([source])))
+    run = await queued_run(service)
+
+    await runner.run(run.id, "demo-user")
+    detail = await service.get_run(run.id, "demo-user")
+    events = await repository.events(run.id, "demo-user")
+
+    assert detail.assessment is not None
+    # One verified demand claim: customer_demand favourable, evidence confidence mixed (1 verified of 1),
+    # the other five dimensions have no verified claims — only 2 scored, so the overall caps at mixed.
+    assert detail.assessment.overall_rating == "mixed"
+    assert len([item for item in detail.assessment.items if item.rating == "insufficient_evidence"]) == 5
+    assert detail.stages[-2].name == "assessment" and detail.stages[-2].state == "completed"
+    assert events is not None
+    assert any(event.type == "assessment.ready" for event in events)

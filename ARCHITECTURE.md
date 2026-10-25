@@ -331,6 +331,18 @@ The assessment task receives verified claims, evidence grades, conflicts, stale 
 
 It must reject an assessment item or recommendation that has no verified claim ID.
 
+The seven feasibility dimensions are:
+
+1. `market_size_and_growth` — verified market size, value or growth claims.
+2. `competitive_intensity` — verified competitor, market-share or rivalry claims.
+3. `pricing_viability` — verified pricing, cost or margin claims.
+4. `customer_demand` — verified demand, adoption or preference claims.
+5. `differentiation_opportunity` — verified gap, positioning or differentiation claims.
+6. `market_access` — verified channel, availability or regulatory claims.
+7. `evidence_confidence` — the verified share of all extracted claims.
+
+Ratings are `favourable | mixed | unfavourable | insufficient_evidence` and are produced by the deterministic rules in `backend/app/orchestration/assessment.py` (keyword claim mapping, evidence-relation roll-up, and the documented overall averaging rule that caps the overall rating at `mixed` when fewer than three dimensions are scored). The stage never uses a language model.
+
 ## 7. Agent contract
 
 Each task should follow a common contract:

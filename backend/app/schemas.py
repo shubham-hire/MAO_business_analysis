@@ -177,6 +177,50 @@ class CoverageSnapshot(ApiModel):
     missing_dimensions: list[str] = Field(default_factory=list)
 
 
+class DimensionRating(StrEnum):
+    FAVOURABLE = "favourable"
+    MIXED = "mixed"
+    UNFAVOURABLE = "unfavourable"
+    INSUFFICIENT_EVIDENCE = "insufficient_evidence"
+
+
+class FeasibilityDimension(StrEnum):
+    MARKET_SIZE_AND_GROWTH = "market_size_and_growth"
+    COMPETITIVE_INTENSITY = "competitive_intensity"
+    PRICING_VIABILITY = "pricing_viability"
+    CUSTOMER_DEMAND = "customer_demand"
+    DIFFERENTIATION_OPPORTUNITY = "differentiation_opportunity"
+    MARKET_ACCESS = "market_access"
+    EVIDENCE_CONFIDENCE = "evidence_confidence"
+
+
+class AssessmentItem(ApiModel):
+    """A rating for one feasibility dimension over verified claims only."""
+
+    dimension: FeasibilityDimension
+    rating: DimensionRating
+    explanation: str = Field(min_length=1, max_length=2000)
+    supporting_claim_ids: list[str] = Field(default_factory=list)
+    contradicting_claim_ids: list[str] = Field(default_factory=list)
+    data_gaps: list[str] = Field(default_factory=list, max_length=10)
+    confidence_note: str = Field(default="", max_length=500)
+
+    @model_validator(mode="after")
+    def require_citations(self) -> "AssessmentItem":
+        if self.rating is not DimensionRating.INSUFFICIENT_EVIDENCE:
+            if not self.supporting_claim_ids and not self.contradicting_claim_ids:
+                raise ValueError("assessment items must cite at least one verified claim")
+        return self
+
+
+class AssessmentArtifact(ApiModel):
+    overall_rating: DimensionRating
+    summary: str = Field(min_length=1, max_length=4000)
+    recommendation: str = Field(min_length=1, max_length=2000)
+    items: list[AssessmentItem] = Field(min_length=1)
+    generated_at: datetime
+
+
 class CompetitorObservation(ApiModel):
     """Source-linked competitor facts retained before deterministic verification."""
 
@@ -285,6 +329,7 @@ class RunDetail(RunSummary):
     claims: list[Claim] = Field(default_factory=list)
     evidence: list[EvidenceRecord] = Field(default_factory=list)
     competitor_observations: list[CompetitorObservation] = Field(default_factory=list)
+    assessment: AssessmentArtifact | None = None
 
 
 class EventPage(ApiModel):

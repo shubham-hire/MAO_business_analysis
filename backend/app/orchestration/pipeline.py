@@ -10,10 +10,11 @@ from app.agents.context import make_context
 from app.agents.contracts import AgentBudget, AgentResult
 from app.agents.market_research import MarketResearchAgent
 from app.domain.run_snapshot import RunSnapshot
+from app.orchestration.assessment import assess_feasibility
 from app.orchestration.stages import StageOutput, verify_claims
 from app.providers.offline import UnavailableSourceProvider
 from app.providers.protocols import LLMProvider, SourceProvider
-from app.schemas import Claim, CompetitorObservation, EvidenceRecord, RunWarning, SourceSnapshot
+from app.schemas import AssessmentArtifact, Claim, CompetitorObservation, EvidenceRecord, RunWarning, SourceSnapshot
 
 PipelineOutcome = Literal["completed", "partial", "failed"]
 
@@ -26,6 +27,7 @@ class PipelineResult:
     claims: list[Claim] = field(default_factory=list)
     evidence: list[EvidenceRecord] = field(default_factory=list)
     observations: list[CompetitorObservation] = field(default_factory=list)
+    assessment: AssessmentArtifact | None = None
     warnings: list[str] = field(default_factory=list)
     report_available: bool = False
 
@@ -114,7 +116,9 @@ class DeterministicPipeline:
         else:
             result.stage_results.append(StageOutput(name="evidence_verification", state="skipped", warning="No claims were available."))
 
-        result.stage_results.append(StageOutput(name="assessment", state="skipped", warning="Assessment rules are not implemented in this slice."))
+        result.stage_results.append(assess_feasibility(run, result.claims, result.evidence, result.observations))
+        if result.stage_results[-1].assessment is not None:
+            result.assessment = result.stage_results[-1].assessment
         result.stage_results.append(StageOutput(name="report_generation", state="skipped", warning="No report artifact exists yet."))
         result.warnings.extend(
             stage.warning for stage in result.stage_results

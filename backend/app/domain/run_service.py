@@ -150,6 +150,18 @@ class RunService:
         run.competitor_observations = result.observations
         run.evidence_count = len(run.evidence)
         run.report_available = result.report_available
+        run.assessment = result.assessment
+        if run.assessment is not None:
+            run.events.append(RunEvent(
+                id=f"event-{uuid4().hex[:12]}",
+                run_id=run.id,
+                type="assessment.ready",
+                timestamp=now(),
+                message=f"Feasibility assessment ready with overall rating {run.assessment.overall_rating.value}.",
+                status="completed",
+                actor="system",
+                stage="assessment",
+            ))
         for warning in result.warnings:
             if warning and warning not in {item.message for item in run.warnings}:
                 run.warnings.append(RunWarning(message=warning))
@@ -319,4 +331,5 @@ class RunService:
             claims=run.claims,
             evidence=run.evidence,
             competitor_observations=run.competitor_observations,
+            assessment=run.assessment,
         )
