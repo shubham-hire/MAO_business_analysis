@@ -126,7 +126,8 @@ def assess_feasibility(
     gaps = [gap for item in items for gap in item.data_gaps]
     summary = (
         f"Assessment of {product} across seven feasibility dimensions used {len(verified)} verified claims "
-        f"from {len(claims)} extracted claims and {len(observations)} competitor observations. "
+        f"from {len(claims)} extracted claims and {len(observations)} competitor "
+        f"{'observation' if len(observations) == 1 else 'observations'}. "
         f"{scored_count} of {len(items)} dimensions had verified evidence; the rest are rated "
         f"insufficient evidence."
     )
@@ -219,6 +220,16 @@ def _rate_evidence_confidence(
             explanation="Evidence confidence has no claims to rate.",
             data_gaps=[_DATA_GAPS[FeasibilityDimension.EVIDENCE_CONFIDENCE]],
             confidence_note="No claims were extracted.",
+        )
+    if not verified:
+        # Zero verified claims cannot cite anything, so the schema's citation
+        # rule forces an insufficient rating; the data gap records the failure.
+        return AssessmentItem(
+            dimension=FeasibilityDimension.EVIDENCE_CONFIDENCE,
+            rating=DimensionRating.INSUFFICIENT_EVIDENCE,
+            explanation=f"Evidence confidence is unresolved: none of {total} extracted claim(s) could be verified against source text.",
+            data_gaps=["No extracted claims could be verified against stored source text."],
+            confidence_note="Rated from the verified share of extracted claims, not keywords.",
         )
     ratio = len(verified) / total
     if ratio >= 0.6 and len(verified) >= 3:
