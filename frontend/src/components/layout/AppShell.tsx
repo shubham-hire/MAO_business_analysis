@@ -2,14 +2,15 @@ import type { ReactNode } from "react";
 
 type AppShellProps = {
   children: ReactNode;
-  currentView?: "runs" | "new-run" | "run-detail" | "run-market" | "run-competitors" | "run-history";
+  currentView?: "runs" | "new-run" | "run-detail" | "run-market" | "run-competitors" | "run-history" | "briefs" | "brief-workspace";
   onNavigateRuns?: () => void;
   onNavigateNewRun?: () => void;
+  onNavigateBriefs?: () => void;
   userEmail?: string;
   onLogout?: () => void;
 };
 
-export function AppShell({ children, currentView = "runs", onNavigateRuns, onNavigateNewRun, userEmail, onLogout }: AppShellProps) {
+export function AppShell({ children, currentView = "runs", onNavigateRuns, onNavigateNewRun, onNavigateBriefs, userEmail, onLogout }: AppShellProps) {
   const initials = (userEmail || "Demo user")
     .split("@")[0]
     .split(/[.\-_]/)
@@ -25,7 +26,8 @@ export function AppShell({ children, currentView = "runs", onNavigateRuns, onNav
           <span>Tracer<br /><em>Market evidence</em></span>
         </a>
         <nav className="main-nav" aria-label="Main navigation">
-          <a className={`nav-link ${currentView !== "new-run" ? "nav-link-active" : ""}`} href="/runs" onClick={(event) => { event.preventDefault(); onNavigateRuns?.(); }}>Runs</a>
+                  <a className={`nav-link ${currentView === "briefs" || currentView === "brief-workspace" ? "nav-link-active" : ""}`} href="/briefs" onClick={(event) => { event.preventDefault(); onNavigateBriefs?.(); }}>Briefs</a>
+                  <a className={`nav-link ${currentView !== "new-run" ? "nav-link-active" : ""}`} href="/runs" onClick={(event) => { event.preventDefault(); onNavigateRuns?.(); }}>Runs</a>
           <a className={`nav-link ${currentView === "new-run" ? "nav-link-active" : ""}`} href="/runs/new" onClick={(event) => { event.preventDefault(); onNavigateNewRun?.(); }}>New run</a>
         </nav>
         <button className="account-button" type="button" aria-label={userEmail ? "Sign out" : "Open account menu"} title={userEmail ? `Sign out ${userEmail}` : undefined} onClick={onLogout}>
