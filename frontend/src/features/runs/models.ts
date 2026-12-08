@@ -33,6 +33,7 @@ export type MarketDefinitionProposal = {
   includedBoundaries: string;
   excludedBoundaries: string;
   competitors: string[];
+  competitorReasons?: Record<string, string>;
 };
 
 export type RunSummary = {
@@ -47,7 +48,8 @@ export type RunSummary = {
   reportAvailable: boolean;
   warnings: RunWarning[];
   proposedMarketDefinition?: MarketDefinitionProposal;
-  sourceCount?: number;
+    confirmedMarketDefinition?: MarketDefinitionProposal;
+    sourceCount?: number;
   claimCount?: number;
   verifiedClaimCount?: number;
 };
@@ -231,8 +233,14 @@ export type RunEvent = {
   message: string;
   status: string;
   actor: string;
-  stage?: string;
-};
+    stage?: string;
+    iteration?: number;
+    queryCount?: number;
+    modelCallCount?: number;
+    sourceCount?: number;
+    budgetExhausted?: boolean;
+    coverage?: CoverageSnapshot;
+  };
 
 export type RunDetail = RunSummary & {
   stages: StageResult[];

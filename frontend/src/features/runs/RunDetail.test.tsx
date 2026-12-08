@@ -63,7 +63,7 @@ const run: RunDetailModel = {
 
 describe("RunDetail", () => {
   it("shows concrete run state and verified claim count", () => {
-    render(<RunDetail run={run} onBack={vi.fn()} />);
+    render(<RunDetail run={run} onBack={vi.fn()} onMarket={vi.fn()} onCompetitors={vi.fn()} onHistory={vi.fn()} />);
 
     expect(screen.getByRole("heading", { name: run.productName })).toBeInTheDocument();
     expect(screen.getByText("Verified claims")).toBeInTheDocument();

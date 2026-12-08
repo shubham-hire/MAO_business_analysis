@@ -10,20 +10,24 @@ type RunDetailProps = {
   actionError?: string;
   onRetry?: () => void;
   onExport?: () => void;
+  onMarket?: () => void;
+  onCompetitors?: () => void;
+  onHistory?: () => void;
 };
 
-type TabKey = "summary" | "report" | "evidence" | "market" | "competitors";
+type TabKey = "summary" | "report" | "evidence" | "market" | "competitors" | "history";
 
-export function RunDetail({ run, onBack, retryable = false, actionBusy = false, actionError, onRetry, onExport }: RunDetailProps) {
+export function RunDetail({ run, onBack, retryable = false, actionBusy = false, actionError, onRetry, onExport, onMarket, onCompetitors, onHistory }: RunDetailProps) {
   const competitors = run.competitorObservations ?? [];
   const [activeTab, setActiveTab] = useState<TabKey>("summary");
   const tabs: { key: TabKey; label: string; enabled: boolean }[] = [
-    { key: "summary", label: "Summary", enabled: true },
-    { key: "report", label: "Report", enabled: Boolean(run.report) },
-    { key: "evidence", label: "Evidence", enabled: run.claims.length > 0 },
-    { key: "market", label: "Market", enabled: false },
-    { key: "competitors", label: "Competitors", enabled: false },
-  ];
+      { key: "summary", label: "Summary", enabled: true },
+      { key: "report", label: "Report", enabled: Boolean(run.report) },
+      { key: "evidence", label: "Evidence", enabled: run.claims.length > 0 },
+      { key: "market", label: "Market", enabled: Boolean(onMarket) },
+      { key: "competitors", label: "Competitors", enabled: Boolean(onCompetitors) },
+      { key: "history", label: "History", enabled: Boolean(onHistory) },
+    ];
   return (
     <main className="run-detail-page">
       <button className="back-link" type="button" onClick={onBack}>← Back to runs</button>
@@ -46,7 +50,7 @@ export function RunDetail({ run, onBack, retryable = false, actionBusy = false, 
       {actionError ? <div className="detail-empty detail-provider-warning" role="alert"><span aria-hidden="true">!</span><p>{actionError}</p></div> : null}
 
       <div className="run-detail-tabs" role="tablist" aria-label="Run sections">
-        {tabs.map((tab) => (
+{tabs.map((tab) => (
           <button
             key={tab.key}
             className={activeTab === tab.key ? "run-tab run-tab-active" : "run-tab"}
@@ -54,7 +58,12 @@ export function RunDetail({ run, onBack, retryable = false, actionBusy = false, 
             role="tab"
             aria-selected={activeTab === tab.key}
             disabled={!tab.enabled}
-            onClick={() => tab.enabled && setActiveTab(tab.key)}
+            onClick={() => {
+              if (tab.key === "market" && onMarket) return onMarket();
+              if (tab.key === "competitors" && onCompetitors) return onCompetitors();
+              if (tab.key === "history" && onHistory) return onHistory();
+              if (tab.enabled) setActiveTab(tab.key);
+            }}
           >
             {tab.label}
           </button>

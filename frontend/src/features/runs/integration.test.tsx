@@ -21,7 +21,7 @@ describe("workspace integration (fixture APIs)", () => {
   });
 
   it("loads a run through the fixture API and walks to the report tab", async () => {
-    render(<RunDetailPage runId="run-001" onBack={vi.fn()} />);
+    render(<RunDetailPage runId="run-001" onBack={vi.fn()} onMarket={vi.fn()} onCompetitors={vi.fn()} onHistory={vi.fn()} />);
 
     await waitFor(() => {
       expect(screen.getByRole("heading", { name: "Sustainable packaging subscription" })).toBeInTheDocument();
@@ -37,7 +37,7 @@ describe("workspace integration (fixture APIs)", () => {
   });
 
   it("walks to the evidence tab and shows the verified fixture claim", async () => {
-    render(<RunDetailPage runId="run-001" onBack={vi.fn()} />);
+    render(<RunDetailPage runId="run-001" onBack={vi.fn()} onMarket={vi.fn()} onCompetitors={vi.fn()} onHistory={vi.fn()} />);
 
     await waitFor(() => {
       expect(screen.getByRole("heading", { name: "Sustainable packaging subscription" })).toBeInTheDocument();
@@ -48,7 +48,7 @@ describe("workspace integration (fixture APIs)", () => {
   });
 
   it("shows the error state with retry when the run does not exist", async () => {
-    render(<RunDetailPage runId="missing-run" onBack={vi.fn()} />);
+    render(<RunDetailPage runId="missing-run" onBack={vi.fn()} onMarket={vi.fn()} onCompetitors={vi.fn()} onHistory={vi.fn()} />);
 
     expect(await screen.findByText(/could not load this run/i)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /try again/i })).toBeInTheDocument();

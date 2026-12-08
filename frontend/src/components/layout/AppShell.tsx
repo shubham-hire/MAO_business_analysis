@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 
 type AppShellProps = {
   children: ReactNode;
-  currentView?: "runs" | "new-run" | "run-detail";
+  currentView?: "runs" | "new-run" | "run-detail" | "run-market" | "run-competitors" | "run-history";
   onNavigateRuns?: () => void;
   onNavigateNewRun?: () => void;
   userEmail?: string;
