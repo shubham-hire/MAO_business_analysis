@@ -15,7 +15,7 @@ a { color: inherit; }
 button, a { -webkit-tap-highlight-color: transparent; }
 :focus-visible { outline: 3px solid var(--accent-500); outline-offset: 3px; }
 
-.app-shell { min-height: 100vh; background: var(--paper-50); }
+.app-shell { min-height: 100vh; background: #fcfcfb; }
 .topbar {
   align-items: center; background: var(--ink-950); color: #f9fbf9; display: flex;
   gap: 52px; min-height: 80px; padding: 0 clamp(24px, 5vw, 78px);
@@ -96,7 +96,7 @@ h2 { font-size: clamp(32px, 4vw, 52px); font-weight: 600; line-height: 1; margin
 .skeleton-badge { height: 28px; justify-self: end; width: 120px; }
 @keyframes pulse { 50% { opacity: .45; } }
 
-.new-run-page { margin: 0 auto; max-width: 1180px; padding: 72px clamp(24px, 7vw, 112px) 100px; }
+.new-run-page { margin: 0 auto; max-width: 1180px; padding: 72px clamp(24px, 7vw, 112px) 100px; background: #fcfcfb; }
 .new-run-intro { max-width: 740px; padding-bottom: 54px; }
 .new-run-intro h1 { color: var(--ink-950); font-size: clamp(48px, 6vw, 78px); margin-top: 18px; }
 .new-run-intro p { color: var(--ink-500); font-size: 16px; line-height: 1.65; margin-top: 22px; max-width: 650px; }

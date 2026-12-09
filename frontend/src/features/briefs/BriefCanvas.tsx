@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import { Icon } from "../../components/Icon";
 import { StatusBadge } from "../../components/runs/StatusBadge";
 import { BriefTrace } from "./BriefTrace";
 import type { CompetitorObservation, RunDetail, RunEvent, RunSummary } from "../runs/models";
@@ -55,9 +56,9 @@ export function BriefCanvas({
     <div className="brief-canvas">
       <header className="brief-canvas-head">
         <div className="brief-canvas-title">
-          <button className="brief-back-button" type="button" onClick={onBack}>← Briefs</button>
+          <button className="brief-back-button" type="button" onClick={onBack}><Icon name="arrowLeft" /> Briefs</button>
           <div>
-            <div className="brief-eyebrow">002 / BRIEF WORKSPACE</div>
+            <div className="brief-eyebrow">002 / Brief workspace</div>
             <h1>{detail.productName}</h1>
             <p>{detail.intake.priceRange ? `${detail.intake.region} · ${formatPriceRange(detail.intake.priceRange)}` : detail.marketDefinition}</p>
           </div>

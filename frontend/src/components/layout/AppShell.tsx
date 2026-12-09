@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { Icon } from "../Icon";
 
 type AppShellProps = {
   children: ReactNode;
@@ -30,10 +31,10 @@ export function AppShell({ children, currentView = "runs", onNavigateRuns, onNav
                   <a className={`nav-link ${currentView !== "new-run" ? "nav-link-active" : ""}`} href="/runs" onClick={(event) => { event.preventDefault(); onNavigateRuns?.(); }}>Runs</a>
           <a className={`nav-link ${currentView === "new-run" ? "nav-link-active" : ""}`} href="/runs/new" onClick={(event) => { event.preventDefault(); onNavigateNewRun?.(); }}>New run</a>
         </nav>
-        <button className="account-button" type="button" aria-label={userEmail ? "Sign out" : "Open account menu"} title={userEmail ? `Sign out ${userEmail}` : undefined} onClick={onLogout}>
+<button className="account-button" type="button" aria-label={userEmail ? "Sign out" : "Open account menu"} title={userEmail ? `Sign out ${userEmail}` : undefined} onClick={onLogout}>
           <span className="avatar" aria-hidden="true">{initials}</span>
           <span className="account-name">{userEmail ? "Sign out" : "Account"}</span>
-          <span className="chevron" aria-hidden="true">⌄</span>
+          <Icon name="chevronDown" />
         </button>
       </header>
       {children}

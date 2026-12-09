@@ -1,4 +1,5 @@
 import type { RunSummary } from "../runs/models";
+import { Icon } from "../../components/Icon";
 import { briefExamples, statusLabel, type BriefExample } from "./briefsTypes";
 
 type BriefRailProps = {
@@ -38,7 +39,7 @@ export function BriefRail({
     <aside className="brief-rail" aria-label="Brief library">
       <div className="brief-rail-actions">
         <button className="brief-new-button" type="button" onClick={onOpenBriefs}>
-          <span aria-hidden="true">+</span> New brief
+          <Icon name="plus" /> New brief
         </button>
         <button className="brief-rail-icon" type="button" onClick={onOpenRuns} aria-label="Open research runs">
           <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M3 6.5 10 3l7 3.5v7L10 17l-7-3.5v-7Z" stroke="currentColor" strokeWidth="1.4" /><path d="M3 6.5 10 10l7-3.5M10 10v7" stroke="currentColor" strokeWidth="1.4" /></svg>
@@ -46,7 +47,7 @@ export function BriefRail({
       </div>
 
       <label className="brief-search">
-        <span aria-hidden="true">⌕</span>
+        <Icon name="search" />
         <input value={search} onChange={(event) => onSearchChange(event.target.value)} placeholder="Search briefs" />
       </label>
 
@@ -87,7 +88,6 @@ export function BriefRail({
       </div>
 
       <div className="brief-rail-foot">
-        <span aria-hidden="true">○</span>
         <p>Offline slice · No research providers configured</p>
         <button type="button" onClick={onOpenBriefs}>All briefs</button>
       </div>

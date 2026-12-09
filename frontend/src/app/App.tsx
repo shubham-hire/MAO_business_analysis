@@ -9,7 +9,7 @@ import { NewRun } from "../features/runs/newRun";
 import { RunDetailPage } from "../features/runs/RunDetailPage";
 import { LandingPage } from "../features/landing/LandingPage";
 import { AuthPage } from "../features/auth/AuthPage";
-import { authEnabled, clearSession, getToken, getUserEmail } from "../features/auth/auth";
+import { authApi, authEnabled, clearSession, getToken, getUserEmail } from "../features/auth/auth";
 import "../features/landing/landing.css";
 
 type View = "landing" | "auth" | "runs" | "new-run" | "run-detail" | "run-market" | "run-competitors" | "run-history" | "briefs" | "brief-workspace";
@@ -52,12 +52,12 @@ function navigate(nextView: View, id?: string) {
   }
 
   if (view === "auth") {
-    return <AuthPage onAuthenticated={(email) => { setUserEmail(email); navigate("runs"); }} onBack={() => navigate("landing")} />;
+    return <AuthPage api={authApi} onAuthenticated={(email) => { setUserEmail(email); navigate("runs"); }} onBack={() => navigate("landing")} />;
   }
 
   // Workspace views require a signed-in session when the real API is configured.
   if (authEnabled && !getToken()) {
-    return <AuthPage onAuthenticated={(email) => { setUserEmail(email); navigate("runs"); }} onBack={() => navigate("landing")} />;
+    return <AuthPage api={authApi} onAuthenticated={(email) => { setUserEmail(email); navigate("runs"); }} onBack={() => navigate("landing")} />;
   }
 
   return (

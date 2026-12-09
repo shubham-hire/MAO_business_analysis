@@ -5,6 +5,7 @@ import type { MarketDefinitionProposal, ProductIntake, RunDetail, RunEvent, RunS
 import { BriefRail } from "./BriefRail";
 import { BriefLibrary } from "./BriefLibrary";
 import { BriefCanvas } from "./BriefCanvas";
+import { Icon } from "../../components/Icon";
 import { emptyBriefValues, type BriefExample, type BriefMode, type BriefValues, type TabId } from "./briefsTypes";
 
 type BuildResult = { ok: true; input: ProductIntake } | { ok: false; error: string };
@@ -212,7 +213,7 @@ export function BriefsWorkspace({
         <div className="brief-account">
           <span className="brief-avatar">SH</span>
           <span>Shubham</span>
-          <span className="brief-chevron" aria-hidden="true">⌄</span>
+          <Icon name="chevronDown" />
         </div>
       </header>
 
@@ -263,7 +264,7 @@ export function BriefsWorkspace({
           ) : isCanvasLoading ? (
             <div className="brief-centered-message">
               <div className="brief-card brief-centered-card">
-                <span className="brief-loading-mark" aria-hidden="true">◌</span>
+                <span className="brief-loading-mark" aria-hidden="true">…</span>
                 <h2>Opening the brief workspace…</h2>
                 <p>Preparing the market definition, research stages and agent trace.</p>
               </div>

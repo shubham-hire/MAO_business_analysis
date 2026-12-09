@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { Icon } from "../../components/Icon";
 import { StatusBadge } from "../../components/runs/StatusBadge";
 import { runDetailApi } from "./api";
 import type { RunDetailApi } from "./api";
@@ -52,11 +53,11 @@ export function MarketPage({ runId, onBack, onCompetitors, onHistory, api = runD
 
   return (
     <main className="run-section-page run-market-page">
-      <button className="back-link" type="button" onClick={onBack}>← Back to run</button>
+      <button className="back-link" type="button" onClick={onBack}><Icon name="arrowLeft" /> Back to run</button>
 
       <header className="run-section-header">
         <div>
-          <div className="section-marker section-marker-dark">004 / MARKET DEFINITION</div>
+          <div className="section-marker section-marker-dark">004 / Market definition</div>
           <h1>{detail.productName}</h1>
           <p>{detail.marketDefinition}</p>
         </div>
@@ -69,7 +70,7 @@ export function MarketPage({ runId, onBack, onCompetitors, onHistory, api = runD
       <div className="run-section-grid">
         <section className="detail-panel" aria-labelledby="definition-title">
           <div className="detail-panel-heading">
-            <div><div className="section-marker section-marker-dark">BOUNDARIES</div><h2 id="definition-title">Market definition</h2></div>
+            <div><div className="section-marker section-marker-dark">Boundaries</div><h2 id="definition-title">Market definition</h2></div>
             <span className="detail-count">{definition ? (isConfirmed ? "Confirmed" : "Proposed") : "Missing"}</span>
           </div>
           {definition ? (
@@ -105,7 +106,7 @@ export function MarketPage({ runId, onBack, onCompetitors, onHistory, api = runD
         <aside className="run-section-sidebar">
           <section className="detail-panel" aria-labelledby="context-title">
             <div className="detail-panel-heading">
-              <div><div className="section-marker section-marker-dark">RUN CONTEXT</div><h2 id="context-title">Intake</h2></div>
+              <div><div className="section-marker section-marker-dark">Run context</div><h2 id="context-title">Intake</h2></div>
             </div>
             <dl className="definition-list">
               <div><dt>Target customer</dt><dd>{detail.intake.targetCustomer}</dd></div>
@@ -117,7 +118,7 @@ export function MarketPage({ runId, onBack, onCompetitors, onHistory, api = runD
 
           <section className="detail-panel" aria-labelledby="status-title">
             <div className="detail-panel-heading">
-              <div><div className="section-marker section-marker-dark">RUN</div><h2 id="status-title">Status</h2></div>
+              <div><div className="section-marker section-marker-dark">Run</div><h2 id="status-title">Status</h2></div>
             </div>
             <div className="run-section-status-row"><StatusBadge status={detail.status} /></div>
             <p>{detail.reportAvailable ? "A report artifact is available for this run." : "No report artifact exists for this run yet."}</p>
@@ -128,7 +129,7 @@ export function MarketPage({ runId, onBack, onCompetitors, onHistory, api = runD
 
       <section className="detail-panel run-section-wide" aria-labelledby="stats-title">
         <div className="detail-panel-heading">
-          <div><div className="section-marker section-marker-dark">PROCESS</div><h2 id="stats-title">Market statistics</h2></div>
+          <div><div className="section-marker section-marker-dark">Process</div><h2 id="stats-title">Market statistics</h2></div>
           <span className={`stage-state stage-${marketStage?.state ?? "pending"}`}>{marketStage?.state ?? "pending"}</span>
         </div>
         {marketStage?.coverage ? (
@@ -165,14 +166,14 @@ export function MarketPage({ runId, onBack, onCompetitors, onHistory, api = runD
           <span>{marketStage?.modelCallCount ?? 0} model calls</span>
           <span>{marketStage?.iterations ?? 0} {marketStage?.iterations === 1 ? "round" : "rounds"}</span>
         </div>
-        {marketStage?.warning ? <div className="run-warning"><span>!</span><p>{marketStage.warning}</p></div> : null}
+        {marketStage?.warning ? <div className="run-warning"><Icon name="alertTriangle" /><p>{marketStage.warning}</p></div> : null}
         {detail.warnings.length > 0 ? (
-          <div className="run-warning"><span>!</span><p>{detail.warnings.map((warning) => warning.message).join(" ")}</p></div>
+          <div className="run-warning"><Icon name="alertTriangle" /><p>{detail.warnings.map((warning) => warning.message).join(" ")}</p></div>
         ) : null}
       </section>
 
       <div className="run-section-actions">
-        <button className="button button-dark" type="button" onClick={onCompetitors}>Competitor research <span aria-hidden="true">↗</span></button>
+        <button className="button button-dark" type="button" onClick={onCompetitors}>Competitor research <Icon name="arrowUpRight" /></button>
         <button className="button button-light" type="button" onClick={onHistory}>View run history</button>
       </div>
     </main>

@@ -1,4 +1,5 @@
 import type { RunSummary } from "../../features/runs/models";
+import { Icon } from "../Icon";
 import { StatusBadge } from "./StatusBadge";
 
 export function RunCard({ run, displayNumber, onOpen }: { run: RunSummary; displayNumber: number; onOpen?: () => void }) {
@@ -21,13 +22,13 @@ export function RunCard({ run, displayNumber, onOpen }: { run: RunSummary; displ
         </div>
         {hasWarning && (
           <div className="run-warning" role="status">
-            <span aria-hidden="true">△</span>
-            <span>{run.warnings[0].message}</span>
-          </div>
+                      <Icon name="alertTriangle" />
+                      <span>{run.warnings[0].message}</span>
+                    </div>
         )}
       </div>
       <a className="run-open" href={`/runs/${run.id}`} onClick={(event) => { if (onOpen) { event.preventDefault(); onOpen(); } }} aria-label={`Open ${run.productName} research run`}>
-        <span>Open run</span><span aria-hidden="true">↗</span>
+        <span>Open run</span><Icon name="arrowUpRight" />
       </a>
     </article>
   );

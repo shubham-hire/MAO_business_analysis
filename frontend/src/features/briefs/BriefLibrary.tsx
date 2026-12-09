@@ -1,4 +1,5 @@
 import type { FormEvent } from "react";
+import { Icon } from "../../components/Icon";
 import { briefExamples, type BriefExample, type BriefMode, type BriefValues } from "./briefsTypes";
 
 type BriefLibraryProps = {
@@ -40,12 +41,12 @@ export function BriefLibrary({
         <header className="brief-welcome">
           <div className="brief-welcome-head">
             <div>
-              <div className="brief-eyebrow">001 / RESEARCH BRIEF</div>
+              <div className="brief-eyebrow">001 / Research brief</div>
               <h1>Welcome to Tracer</h1>
             </div>
             <div className="brief-entry-actions">
-              <button className="brief-outline" type="button" onClick={() => onStartExample(briefExamples.find((example) => example.kind === "fill") ?? briefExamples[0])}>+ Start with your product idea</button>
-              <button className="brief-outline" type="button" onClick={onBlank}>+ Blank brief</button>
+              <button className="brief-outline" type="button" onClick={() => onStartExample(briefExamples.find((example) => example.kind === "fill") ?? briefExamples[0])}><Icon name="plus" /> Start with your product idea</button>
+              <button className="brief-outline" type="button" onClick={onBlank}><Icon name="plus" /> Blank brief</button>
             </div>
           </div>
           <p className="brief-lede">Describe the market you are testing. Tracer will turn it into a brief, a research plan, and an evidence trail.</p>
@@ -67,7 +68,7 @@ export function BriefLibrary({
               <button type="button" className={mode === "quick" ? "is-active" : ""} onClick={() => onModeChange("quick")}>Quick pass</button>
               <button type="button" className="is-disabled" disabled title="Live research providers are not configured in this offline slice.">Deep pass</button>
             </div>
-            <span className="brief-agent-pill">Tracer Agent <span>NEW</span></span>
+            <span className="brief-agent-pill">Tracer Agent</span>
             <button className="brief-icon-button" type="button" aria-label="Voice input" title="Voice input is not available in this prototype">
               <svg viewBox="0 0 20 20" fill="none"><rect x="8" y="3" width="4" height="9" rx="2" stroke="currentColor" strokeWidth="1.5" /><path d="M5 10a5 5 0 0 0 10 0M10 15v3" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" /></svg>
             </button>
@@ -91,7 +92,7 @@ export function BriefLibrary({
         <div className="brief-feature-pill">
           <span className="brief-feature-tag">Quick pass</span>
           <span>Explore the market in seconds.</span>
-          <button type="button" onClick={() => onModeChange("quick")}>Try it <span aria-hidden="true">→</span></button>
+          <button type="button" onClick={() => onModeChange("quick")}>Try it <Icon name="arrowUpRight" /></button>
         </div>
 
         <section className="brief-inspiration" aria-labelledby="inspiration-title">
@@ -108,14 +109,13 @@ export function BriefLibrary({
                   <strong>{example.title}</strong>
                   <span className="brief-example-meta">{example.meta}</span>
                 </span>
-                <span className="brief-example-action">{example.kind === "sample" ? "Open" : "Use"} <span aria-hidden="true">→</span></span>
+                <span className="brief-example-action">{example.kind === "sample" ? "Open" : "Use"} <Icon name="arrowUpRight" /></span>
               </button>
             ))}
           </div>
         </section>
 
         <footer className="brief-footnote">
-          <span aria-hidden="true">○</span>
           Offline slice · No research providers configured · Missing data stays visible
         </footer>
       </div>

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { Icon } from "../../components/Icon";
 import { StatusBadge } from "../../components/runs/StatusBadge";
 import { runDetailApi } from "./api";
 import type { RunDetailApi } from "./api";
@@ -81,11 +82,11 @@ export function HistoryPage({ runId, onBack, onMarket, onCompetitors, api = runD
 
   return (
     <main className="run-section-page run-history-page">
-      <button className="back-link" type="button" onClick={onBack}>← Back to run</button>
+      <button className="back-link" type="button" onClick={onBack}><Icon name="arrowLeft" /> Back to run</button>
 
       <header className="run-section-header">
         <div>
-          <div className="section-marker section-marker-dark">006 / RUN HISTORY</div>
+          <div className="section-marker section-marker-dark">006 / Run history</div>
           <h1>{detail.productName}</h1>
           <p>State changes, stage activity and the evidence trail behind this run.</p>
         </div>
@@ -138,9 +139,9 @@ export function HistoryPage({ runId, onBack, onMarket, onCompetitors, api = runD
           </div>
 
           <ol className="event-list">
-            {orderedEvents.map((event, index) => (
+            {orderedEvents.map((event) => (
               <li className="event-item" key={event.id}>
-                <div className={`event-marker event-marker-${eventClass(event.type)}`} aria-hidden="true">{index === 0 ? "●" : "○"}</div>
+                <div className={`event-marker event-marker-${eventClass(event.type)}`} aria-hidden="true"><span className="event-dot" /></div>
                 <div className="event-body">
                   <div className="event-topline">
                     <span className={`event-type event-type-${eventClass(event.type)}`}>{eventLabel(event.type)}</span>
@@ -163,7 +164,7 @@ export function HistoryPage({ runId, onBack, onMarket, onCompetitors, api = runD
                       ) : null}
                     </div>
                   ) : null}
-                  {event.budgetExhausted ? <div className="run-warning"><span>!</span><p>Budget exhausted for this stage.</p></div> : null}
+                  {event.budgetExhausted ? <div className="run-warning"><Icon name="alertTriangle" /><p>Budget exhausted for this stage.</p></div> : null}
                 </div>
               </li>
             ))}
@@ -172,7 +173,7 @@ export function HistoryPage({ runId, onBack, onMarket, onCompetitors, api = runD
       )}
 
       <div className="run-section-actions">
-        <button className="button button-dark" type="button" onClick={onMarket}>Market definition <span aria-hidden="true">↗</span></button>
+        <button className="button button-dark" type="button" onClick={onMarket}>Market definition <Icon name="arrowUpRight" /></button>
         <button className="button button-light" type="button" onClick={onCompetitors}>Competitor research</button>
       </div>
     </main>

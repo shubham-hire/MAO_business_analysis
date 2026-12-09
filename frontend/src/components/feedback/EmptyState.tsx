@@ -1,12 +1,13 @@
+import { Icon } from "../Icon";
+
 export function EmptyState({ onStartNewRun }: { onStartNewRun?: () => void }) {
   return (
     <div className="empty-state">
-      <div className="empty-orbit" aria-hidden="true"><span>+</span></div>
       <div>
-        <div className="section-marker section-marker-dark">NO SNAPSHOTS YET</div>
+        <div className="section-marker section-marker-dark">No snapshots yet</div>
         <h3>Start with a product question.</h3>
         <p>Define the product, confirm its market, then review evidence you can open and verify.</p>
-        <button className="button button-dark" type="button" onClick={onStartNewRun}>Start your first run <span aria-hidden="true">↗</span></button>
+        <button className="button button-dark" type="button" onClick={onStartNewRun}>Start your first run <Icon name="arrowUpRight" /></button>
       </div>
       <ol className="empty-steps">
         <li><span>01</span> Define the product</li>

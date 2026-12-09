@@ -1,5 +1,6 @@
 import type { FormEvent } from "react";
 import type { RunDetail, RunEvent } from "../runs/models";
+import { Icon } from "../../components/Icon";
 
 type BriefTraceProps = {
   detail: RunDetail;
@@ -41,7 +42,7 @@ export function BriefTrace({ detail, events, refinements, text, onTextChange, on
     <aside className="brief-trace" aria-label="Agent trace">
       <div className="brief-trace-head">
         <div>
-          <div className="brief-eyebrow">AGENT TRACE</div>
+          <div className="brief-eyebrow">Agent trace</div>
           <h2>Tracer</h2>
         </div>
         <span className={`brief-trace-state ${isLive ? "is-live" : ""}`}>
@@ -59,7 +60,6 @@ export function BriefTrace({ detail, events, refinements, text, onTextChange, on
       <div className="brief-trace-list" role="list">
         {ordered.length === 0 ? (
           <div className="brief-trace-empty">
-            <span aria-hidden="true">◇</span>
             <p>Agent events will appear here as the run moves through its pipeline.</p>
           </div>
         ) : ordered.map((event) => <TraceRow key={event.id} event={event} />)}
@@ -77,7 +77,7 @@ export function BriefTrace({ detail, events, refinements, text, onTextChange, on
           placeholder="Ask Tracer or refine this brief"
           aria-label="Ask Tracer or refine this brief"
         />
-        <button type="submit" disabled={!text.trim()} aria-label="Send refinement">↑</button>
+        <button type="submit" disabled={!text.trim()} aria-label="Send refinement"><Icon name="arrowUp" /></button>
       </form>
       <div className="brief-trace-note">Local prototype · refinements are shown in this session only.</div>
     </aside>
@@ -87,11 +87,10 @@ export function BriefTrace({ detail, events, refinements, text, onTextChange, on
 function TraceRow({ event }: { event: RunEvent }) {
   const typeClass = event.type === "refinement" ? "refinement" : eventClasses[event.type] ?? "other";
   const label = event.type === "refinement" ? "Your refinement" : eventLabels[event.type] ?? event.type.replaceAll(".", " ");
-  const isLatest = event.type !== "refinement" && event.actor === "system";
 
   return (
     <div className={`brief-trace-item ${typeClass}`} role="listitem">
-      <div className="brief-trace-marker" aria-hidden="true">{event.type === "refinement" ? "✎" : isLatest ? "●" : "○"}</div>
+      <div className="brief-trace-marker" aria-hidden="true">{event.type === "refinement" ? <Icon name="pencil" /> : <span className="brief-trace-dot" />}</div>
       <div className="brief-trace-body">
         <div className="brief-trace-topline">
           <span>{label}</span>

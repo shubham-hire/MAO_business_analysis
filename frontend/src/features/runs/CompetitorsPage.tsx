@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { Icon } from "../../components/Icon";
 import { runDetailApi } from "./api";
 import type { RunDetailApi } from "./api";
 import type { CompetitorObservation, RunDetail as RunDetailModel } from "./models";
@@ -51,11 +52,11 @@ export function CompetitorsPage({ runId, onBack, onMarket, onHistory, api = runD
 
   return (
     <main className="run-section-page run-competitors-page">
-      <button className="back-link" type="button" onClick={onBack}>← Back to run</button>
+      <button className="back-link" type="button" onClick={onBack}><Icon name="arrowLeft" /> Back to run</button>
 
       <header className="run-section-header">
         <div>
-          <div className="section-marker section-marker-dark">005 / COMPETITOR RESEARCH</div>
+          <div className="section-marker section-marker-dark">005 / Competitor research</div>
           <h1>{detail.productName}</h1>
           <p>Competitive observations, pricing status and verification state.</p>
         </div>
@@ -79,7 +80,7 @@ export function CompetitorsPage({ runId, onBack, onMarket, onHistory, api = runD
       ) : (
         <>
           <div className="run-warning">
-            <span>!</span>
+            <Icon name="alertTriangle" />
             <p>
               {competitors.length} observation{competitors.length === 1 ? "" : "s"} retained before verification.{" "}
               {publishedPricing === 0
@@ -127,7 +128,7 @@ export function CompetitorsPage({ runId, onBack, onMarket, onHistory, api = runD
           </div>
 
           <div className="run-section-actions">
-            <button className="button button-dark" type="button" onClick={onMarket}>Market definition <span aria-hidden="true">↗</span></button>
+            <button className="button button-dark" type="button" onClick={onMarket}>Market definition <Icon name="arrowUpRight" /></button>
             <button className="button button-light" type="button" onClick={onHistory}>View run history</button>
           </div>
         </>
