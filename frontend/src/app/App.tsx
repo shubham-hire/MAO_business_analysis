@@ -4,10 +4,9 @@ import { RunsDashboard } from "../features/runs/dashboard";
 import { NewRun } from "../features/runs/newRun";
 import { RunDetailPage } from "../features/runs/RunDetailPage";
 import type { RunSummary } from "../features/runs/models";
-import { LandingPage } from "../features/landing/LandingPage";
+import { LandingPage } from "../../landing page/LandingPage";
 import { AuthPage } from "../features/auth/AuthPage";
 import { authEnabled, clearSession, getToken, getUserEmail } from "../features/auth/auth";
-import "../features/landing/landing.css";
 
 type View = "landing" | "auth" | "runs" | "new-run" | "run-detail";
 
