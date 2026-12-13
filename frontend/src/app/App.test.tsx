@@ -1,0 +1,85 @@
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const authMock = vi.hoisted(() => ({
+  authEnabled: false,
+  token: undefined as string | undefined,
+  email: undefined as string | undefined,
+  login: vi.fn(),
+  register: vi.fn(),
+}));
+
+vi.mock("../features/auth/auth", async () => {
+  const actual = await vi.importActual<typeof import("../features/auth/auth")>("../features/auth/auth");
+  return {
+    ...actual,
+    get authEnabled() {
+      return authMock.authEnabled;
+    },
+    get authApi() {
+      return authMock.authEnabled ? { login: authMock.login, register: authMock.register } : undefined;
+    },
+    getToken: () => authMock.token,
+    getUserEmail: () => authMock.email,
+    clearSession: () => {
+      authMock.token = undefined;
+      authMock.email = undefined;
+    },
+  };
+});
+
+import { App } from "./App";
+
+describe("App routing and auth guard", () => {
+  beforeEach(() => {
+    authMock.authEnabled = false;
+    authMock.token = undefined;
+    authMock.email = undefined;
+    authMock.login.mockReset();
+    authMock.register.mockReset();
+    window.history.pushState({}, "", "/");
+  });
+
+  it("opens the briefs workspace from the landing page in fixture mode", async () => {
+    const user = userEvent.setup();
+    render(<App />);
+
+    await user.click(screen.getByRole("button", { name: /start a research run/i }));
+
+    expect(await screen.findByRole("heading", { name: "Welcome to Tracer" })).toBeInTheDocument();
+    expect(window.location.pathname).toBe("/briefs");
+  });
+
+  it("redirects legacy /runs and /runs/new paths to the briefs workspace", async () => {
+    window.history.pushState({}, "", "/runs/new");
+    render(<App />);
+
+    expect(await screen.findByRole("heading", { name: "Welcome to Tracer" })).toBeInTheDocument();
+  });
+
+  it("requires authentication before rendering briefs when auth is enabled", async () => {
+    const user = userEvent.setup();
+    authMock.authEnabled = true;
+    authMock.login.mockImplementation(async (email: string) => {
+      authMock.token = "jwt-token";
+      authMock.email = email;
+    });
+    window.history.pushState({}, "", "/briefs");
+
+    render(<App />);
+
+    expect(screen.getByRole("heading", { name: /welcome back/i })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Welcome to Tracer" })).not.toBeInTheDocument();
+
+    await user.type(screen.getByLabelText(/email/i), "founder@example.com");
+    await user.type(screen.getByLabelText(/password/i), "password123");
+    await user.click(screen.getByRole("button", { name: "Sign in" }));
+
+    expect(await screen.findByRole("heading", { name: "Welcome to Tracer" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Sign out" })).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Sign out" }));
+    expect(screen.getByRole("heading", { name: /find out if your product idea has a market/i })).toBeInTheDocument();
+  });
+});

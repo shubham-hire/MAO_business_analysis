@@ -1,22 +1,31 @@
 import type { ReactNode } from "react";
+import { getUserInitials } from "../../features/auth/auth";
+import { Icon } from "../Icon";
 
 type AppShellProps = {
   children: ReactNode;
-  currentView?: "runs" | "new-run" | "run-detail";
-  onNavigateRuns?: () => void;
-  onNavigateNewRun?: () => void;
+  currentView?: "run-detail" | "run-market" | "run-competitors" | "run-history";
+  onNavigateBriefs?: () => void;
+  onNavigateOverview?: () => void;
+  onNavigateMarket?: () => void;
+  onNavigateCompetitors?: () => void;
+  onNavigateHistory?: () => void;
   userEmail?: string;
   onLogout?: () => void;
 };
 
-export function AppShell({ children, currentView = "runs", onNavigateRuns, onNavigateNewRun, userEmail, onLogout }: AppShellProps) {
-  const initials = (userEmail || "Demo user")
-    .split("@")[0]
-    .split(/[.\-_]/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part[0]?.toUpperCase() ?? "")
-    .join("") || "DU";
+export function AppShell({
+  children,
+  currentView = "run-detail",
+  onNavigateBriefs,
+  onNavigateOverview,
+  onNavigateMarket,
+  onNavigateCompetitors,
+  onNavigateHistory,
+  userEmail,
+  onLogout,
+}: AppShellProps) {
+  const initials = getUserInitials(userEmail);
   return (
     <div className="app-shell">
       <header className="topbar">
@@ -25,13 +34,16 @@ export function AppShell({ children, currentView = "runs", onNavigateRuns, onNav
           <span>Tracer<br /><em>Market evidence</em></span>
         </a>
         <nav className="main-nav" aria-label="Main navigation">
-          <a className={`nav-link ${currentView !== "new-run" ? "nav-link-active" : ""}`} href="/runs" onClick={(event) => { event.preventDefault(); onNavigateRuns?.(); }}>Runs</a>
-          <a className={`nav-link ${currentView === "new-run" ? "nav-link-active" : ""}`} href="/runs/new" onClick={(event) => { event.preventDefault(); onNavigateNewRun?.(); }}>New run</a>
+          <a className="nav-link" href="/briefs" onClick={(event) => { event.preventDefault(); onNavigateBriefs?.(); }}>Briefs</a>
+          <a className={`nav-link ${currentView === "run-detail" ? "nav-link-active" : ""}`} href="#overview" onClick={(event) => { event.preventDefault(); onNavigateOverview?.(); }}>Overview</a>
+          <a className={`nav-link ${currentView === "run-market" ? "nav-link-active" : ""}`} href="#market" onClick={(event) => { event.preventDefault(); onNavigateMarket?.(); }}>Market</a>
+          <a className={`nav-link ${currentView === "run-competitors" ? "nav-link-active" : ""}`} href="#competitors" onClick={(event) => { event.preventDefault(); onNavigateCompetitors?.(); }}>Competitors</a>
+          <a className={`nav-link ${currentView === "run-history" ? "nav-link-active" : ""}`} href="#history" onClick={(event) => { event.preventDefault(); onNavigateHistory?.(); }}>History</a>
         </nav>
         <button className="account-button" type="button" aria-label={userEmail ? "Sign out" : "Open account menu"} title={userEmail ? `Sign out ${userEmail}` : undefined} onClick={onLogout}>
           <span className="avatar" aria-hidden="true">{initials}</span>
           <span className="account-name">{userEmail ? "Sign out" : "Account"}</span>
-          <span className="chevron" aria-hidden="true">⌄</span>
+          <Icon name="chevronDown" />
         </button>
       </header>
       {children}

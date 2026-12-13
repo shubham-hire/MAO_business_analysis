@@ -5,7 +5,7 @@ import { RunDetail } from "./RunDetail";
 import { runDetailApi } from "./api";
 import type { RunDetail as RunDetailModel } from "./models";
 
-export function RunDetailPage({ runId, onBack }: { runId: string; onBack: () => void }) {
+export function RunDetailPage({ runId, onBack, onMarket, onCompetitors, onHistory }: { runId: string; onBack: () => void; onMarket: () => void; onCompetitors: () => void; onHistory: () => void }) {
   const [detail, setDetail] = useState<RunDetailModel>();
   const [error, setError] = useState("");
   const [actionBusy, setActionBusy] = useState(false);
@@ -73,13 +73,18 @@ export function RunDetailPage({ runId, onBack }: { runId: string; onBack: () => 
 
   if (error && !detail) return <main className="run-detail-page"><ErrorState message={error} onRetry={() => void load()} /></main>;
   if (!detail) return <main className="run-detail-page"><LoadingState /></main>;
-  return <RunDetail
-    run={detail}
-    onBack={onBack}
-    retryable={["partial", "failed"].includes(detail.status)}
-    actionBusy={actionBusy}
-    actionError={actionError}
-    onRetry={() => void retryRun()}
-    onExport={() => void exportReport()}
-  />;
+return (
+    <RunDetail
+      run={detail}
+      onBack={onBack}
+      retryable={["partial", "failed"].includes(detail.status)}
+      actionBusy={actionBusy}
+      actionError={actionError}
+      onRetry={() => void retryRun()}
+      onExport={() => void exportReport()}
+      onMarket={onMarket}
+      onCompetitors={onCompetitors}
+      onHistory={onHistory}
+    />
+  );
 }

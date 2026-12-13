@@ -8,7 +8,7 @@ type AuthPageProps = {
   onBack: () => void;
 };
 
-export function AuthPage({ api = authApi, onAuthenticated, onBack }: AuthPageProps) {
+export function AuthPage({ api, onAuthenticated, onBack }: AuthPageProps) {
   const [mode, setMode] = useState<"login" | "register">("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -29,18 +29,18 @@ export function AuthPage({ api = authApi, onAuthenticated, onBack }: AuthPagePro
   }
 
   const submit = async (event: FormEvent) => {
-    event.preventDefault();
-    setError(undefined);
-    setSubmitting(true);
-    try {
-      await api[mode](email, password);
-      onAuthenticated(email);
-    } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Authentication failed.");
-    } finally {
-      setSubmitting(false);
-    }
-  };
+      event.preventDefault();
+      setError(undefined);
+      setSubmitting(true);
+      try {
+        await api[mode](email, password);
+        onAuthenticated(email);
+      } catch (caught) {
+        setError(caught instanceof Error ? caught.message : "Authentication failed.");
+      } finally {
+        setSubmitting(false);
+      }
+    };
 
   return (
     <main className="auth-page">

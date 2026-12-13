@@ -28,6 +28,14 @@ describe("Monochrome Particle LandingPage", () => {
     // Clicking primary magnetic orbital CTA opens the app
     await user.click(screen.getByRole("button", { name: /start a research run/i }));
     expect(onOpenApp).toHaveBeenCalledTimes(1);
+
+    // Top nav CTA, dashboard CTA, and spatial monochrome footer render cleanly
+    expect(screen.getByRole("button", { name: /open app ↗/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /open research workspace ↗/i })).toBeInTheDocument();
+    const footer = screen.getByRole("contentinfo", { name: /site footer/i });
+    expect(footer).toBeInTheDocument();
+    expect(within(footer).getByRole("button", { name: /back to top/i })).toBeInTheDocument();
+    expect(within(footer).getByRole("button", { name: /open workspace ↗/i })).toBeInTheDocument();
   });
 
   it("supports MacBook terminal window minimize/maximize controls and Swarm Rebuild", async () => {

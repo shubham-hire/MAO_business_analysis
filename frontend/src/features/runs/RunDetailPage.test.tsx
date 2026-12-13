@@ -79,7 +79,7 @@ describe("RunDetailPage actions", () => {
   });
 
   it("retries a partial run and reloads it", async () => {
-    render(<RunDetailPage runId="run-partial" onBack={vi.fn()} />);
+    render(<RunDetailPage runId="run-partial" onBack={vi.fn()} onMarket={vi.fn()} onCompetitors={vi.fn()} onHistory={vi.fn()} />);
 
     await userEvent.click(await screen.findByRole("button", { name: /retry research/i }));
 
@@ -88,7 +88,7 @@ describe("RunDetailPage actions", () => {
   });
 
   it("downloads the PDF export", async () => {
-    render(<RunDetailPage runId="run-partial" onBack={vi.fn()} />);
+    render(<RunDetailPage runId="run-partial" onBack={vi.fn()} onMarket={vi.fn()} onCompetitors={vi.fn()} onHistory={vi.fn()} />);
 
     await userEvent.click(await screen.findByRole("button", { name: /download pdf/i }));
 
@@ -98,7 +98,7 @@ describe("RunDetailPage actions", () => {
 
   it("surfaces an action error without losing the run view", async () => {
     retryRun.mockRejectedValue(new Error("The run could not be retried."));
-    render(<RunDetailPage runId="run-partial" onBack={vi.fn()} />);
+    render(<RunDetailPage runId="run-partial" onBack={vi.fn()} onMarket={vi.fn()} onCompetitors={vi.fn()} onHistory={vi.fn()} />);
 
     await userEvent.click(await screen.findByRole("button", { name: /retry research/i }));
 
@@ -109,7 +109,7 @@ describe("RunDetailPage actions", () => {
 
   it("hides both actions for a completed run without hiding loading errors", async () => {
     getRun.mockResolvedValue({ ...partialRun, status: "completed" });
-    render(<RunDetailPage runId="run-partial" onBack={vi.fn()} />);
+    render(<RunDetailPage runId="run-partial" onBack={vi.fn()} onMarket={vi.fn()} onCompetitors={vi.fn()} onHistory={vi.fn()} />);
 
     await screen.findByRole("heading", { name: partialRun.productName });
     expect(screen.queryByRole("button", { name: /retry research/i })).not.toBeInTheDocument();

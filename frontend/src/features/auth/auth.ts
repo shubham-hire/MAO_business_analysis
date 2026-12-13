@@ -14,6 +14,16 @@ export function getUserEmail(): string | undefined {
   return window.localStorage.getItem(EMAIL_KEY) || undefined;
 }
 
+export function getUserInitials(email?: string): string {
+  return (email || "Demo user")
+    .split("@")[0]
+    .split(/[.\-_]/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase() ?? "")
+    .join("") || "DU";
+}
+
 export function storeSession(token: string, email: string): void {
   window.localStorage.setItem(TOKEN_KEY, token);
   window.localStorage.setItem(EMAIL_KEY, email);

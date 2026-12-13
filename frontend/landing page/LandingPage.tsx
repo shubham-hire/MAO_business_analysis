@@ -367,10 +367,63 @@ export function LandingPage({ onOpenApp }: LandingPageProps) {
           conduitLinked={conduit.linked}
           onOpenApp={onOpenApp}
         />
+
+        <footer className="lp-site-footer" aria-label="Site footer">
+          <div className="lp-site-footer-inner">
+            <div className="lp-footer-rule" aria-hidden="true">
+              <span className="lp-footer-node" />
+            </div>
+
+            <div className="lp-footer-main">
+              <div className="lp-footer-brand">
+                <span className="lp-footer-kicker">04 // END OF STREAM</span>
+                <h2 className="lp-footer-headline">
+                  Test your market thesis <span>before building.</span>
+                </h2>
+                <p>
+                  Primary sources linked to every claim. Missing data left visible rather than guessed.
+                </p>
+              </div>
+
+              <div className="lp-footer-cta-group">
+                <button type="button" className="lp-btn-ghost" onClick={() => scrollToPage(1)}>
+                  Back to top ↑
+                </button>
+                <button type="button" className="lp-dash-cta" onClick={onOpenApp}>
+                  Open Workspace ↗
+                </button>
+              </div>
+            </div>
+
+            <div className="lp-footer-nav" aria-label="Footer navigation">
+              <button type="button" onClick={() => scrollToPage(1)}>
+                01 Index
+              </button>
+              <button type="button" onClick={() => scrollToPage(2)}>
+                02 Agents
+              </button>
+              <button type="button" onClick={() => scrollToPage(3)}>
+                03 Telemetry
+              </button>
+              <button type="button" onClick={() => setScatterSeed((s) => s + 1)}>
+                Re-scatter Field
+              </button>
+            </div>
+
+            <div className="lp-footer-bottom">
+              <div className="lp-footer-meta">
+                <span>TRACER</span>
+                <span>Market feasibility only</span>
+                <span>Deterministic verification</span>
+              </div>
+              <span className="lp-footer-copy">2026</span>
+            </div>
+          </div>
+        </footer>
       </main>
 
       {/* Bottom Spatial Telemetry HUD & Field Controls */}
-      <footer className="lp-hud-bottom">
+      <div className="lp-hud-bottom" role="region" aria-label="Telemetry HUD">
         <div className="lp-hud-telemetry" aria-label="Particle tether telemetry">
           <span>
             X <strong>{String(telemetry.x).padStart(4, "0")}</strong> · Y{" "}
@@ -509,7 +562,7 @@ export function LandingPage({ onOpenApp }: LandingPageProps) {
             </div>
           )}
         </div>
-      </footer>
+      </div>
 
       {/* Cmd+K Command Palette */}
       {cmdOpen && (
