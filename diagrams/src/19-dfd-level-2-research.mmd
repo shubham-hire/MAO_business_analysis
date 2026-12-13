@@ -1,0 +1,31 @@
+flowchart TB
+    subgraph P4["4.0 Collect research sources"]
+        P41(("4.1<br/>Plan queries"))
+        P42(("4.2<br/>Collect source<br/>snapshots"))
+        P43(("4.3<br/>Review coverage"))
+        P44{"4.4<br/>Budget, deadline<br/>or iteration left?"}
+        P45(("4.5<br/>Deduplicate<br/>by source id"))
+        P46(("4.6<br/>Derive domain<br/>artifacts"))
+
+        P41 --> P42 --> P43 --> P44
+        P44 -- "yes" --> P41
+        P44 -- "no" --> P45 --> P46
+    end
+
+    NVIDIA["NVIDIA LLM API"]
+    TAVILY["Tavily Search API"]
+
+    P41 -.->|"optional plan request"| NVIDIA
+    NVIDIA -.->|"query list"| P41
+    P43 -.->|"optional coverage request"| NVIDIA
+    NVIDIA -.->|"covered/missing dimensions"| P43
+
+    P42 -->|"search query"| TAVILY
+    TAVILY -->|"results with raw text"| P42
+
+    P46 -->|"market coverage + sources"| D2[("D2 Run snapshots")]
+    P46 -->|"competitor observations"| D2
+    P46 -->|"customer voice themes"| D2
+    P46 -->|"sources for claim extraction"| P5(("5.0<br/>Extract and verify<br/>claims"))
+    P42 -->|"source snapshots"| D4[("D4 Source snapshots<br/>logical")]
+    D4 --> P5

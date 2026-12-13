@@ -1,0 +1,17 @@
+flowchart LR
+    User["User browser"]
+
+    subgraph HOST["Docker Compose host"]
+        FE["frontend container<br/>node:22-alpine<br/>vite preview :4173"]
+        BE["backend container<br/>python:3.11-slim<br/>uvicorn :8000"]
+        VOL[("backend-data volume<br/>/data/runs.db")]
+    end
+
+    TAVILY["Tavily API"]
+    NVIDIA["NVIDIA API"]
+
+    User -->|"HTTP :4173"| FE
+    FE -->|"VITE_API_BASE_URL<br/>http://localhost:8000"| BE
+    BE -->|"SQLAlchemy<br/>sqlite:////data/runs.db"| VOL
+    BE -->|"HTTPS"| TAVILY
+    BE -->|"HTTPS"| NVIDIA

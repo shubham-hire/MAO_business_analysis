@@ -1,0 +1,236 @@
+<template>
+  <style>
+    #root {
+      position: absolute;
+      inset: 0;
+      background-color: #fcfcfb;
+      background-image:
+        linear-gradient(to right, rgba(17, 17, 17, 0.05) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(17, 17, 17, 0.05) 1px, transparent 1px);
+      background-size: 40px 40px;
+      color: #111111;
+      font-family: Inter, sans-serif;
+      overflow: hidden;
+    }
+
+    .ds-wrap {
+      position: absolute;
+      top: 64px;
+      left: 96px;
+      right: 96px;
+      bottom: 64px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 42px;
+    }
+
+    .ds-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      border-bottom: 2px solid #111111;
+      padding-bottom: 20px;
+    }
+
+    .ds-kicker {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 28px;
+      font-weight: 600;
+      color: #43474b;
+      margin-bottom: 8px;
+    }
+
+    .ds-title {
+      font-size: 56px;
+      font-weight: 800;
+      letter-spacing: -0.04em;
+      color: #111111;
+    }
+
+    .ds-badge {
+      background: #e7f3ee;
+      border: 2px solid #1f6a52;
+      color: #1f6a52;
+      padding: 12px 24px;
+      font-family: "JetBrains Mono", monospace;
+      font-size: 28px;
+      font-weight: 700;
+    }
+
+    .ds-card {
+      background: #ffffff;
+      border: 3px solid #111111;
+      box-shadow: 10px 10px 0 #111111;
+      padding: 36px 40px;
+      display: flex;
+      flex-direction: column;
+      gap: 28px;
+    }
+
+    .ds-dims {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 20px;
+    }
+
+    .ds-dim {
+      border: 2px solid #d5d8d4;
+      background: #fbfcfa;
+      padding: 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .ds-dim-label {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 28px;
+      color: #3e4246;
+      font-weight: 600;
+    }
+
+    .ds-dim-val {
+      font-size: 32px;
+      font-weight: 800;
+      color: #1f6a52;
+    }
+
+    .ds-bar-track {
+      width: 100%;
+      height: 12px;
+      background: #e5e7e4;
+      border: 1px solid #c8ccc7;
+      overflow: hidden;
+    }
+
+    .ds-bar-fill {
+      height: 100%;
+      background: #1f6a52;
+      transform-origin: left center;
+    }
+
+    .ds-bottom {
+      display: grid;
+      grid-template-columns: 1.25fr 0.75fr;
+      gap: 24px;
+    }
+
+    .ds-quote-box {
+      background: #f2f2f0;
+      border-left: 6px solid #111111;
+      padding: 24px 28px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .ds-quote-meta {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 28px;
+      font-weight: 700;
+      color: #111111;
+    }
+
+    .ds-quote {
+      font-size: 34px;
+      font-weight: 600;
+      line-height: 1.35;
+      color: #111111;
+    }
+
+    .ds-export-box {
+      background: #e7f3ee;
+      border: 2px solid #1f6a52;
+      padding: 24px 28px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .ds-export-head {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 28px;
+      font-weight: 800;
+      color: #1f6a52;
+    }
+
+    .ds-export-copy {
+      font-size: 28px;
+      font-weight: 600;
+      line-height: 1.4;
+      color: #164b3a;
+    }
+  </style>
+
+  <div id="root" data-composition-id="scene-dossier" data-width="1920" data-height="1080">
+    <div class="ds-wrap" id="ds-wrap">
+      <div class="ds-top" id="ds-top">
+        <div>
+          <div class="ds-kicker">004 / AUDIT DOSSIER SPECIMEN</div>
+          <h2 class="ds-title">Cited feasibility report</h2>
+        </div>
+        <div class="ds-badge">FAVOURABLE · 42 SOURCES</div>
+      </div>
+
+      <div class="ds-card" id="ds-card">
+        <div class="ds-dims">
+          <div class="ds-dim" id="ds-d1">
+            <span class="ds-dim-label">01 Demand</span>
+            <strong class="ds-dim-val">Favourable</strong>
+            <div class="ds-bar-track"><div class="ds-bar-fill" id="ds-b1" style="width: 88%"></div></div>
+          </div>
+          <div class="ds-dim" id="ds-d2">
+            <span class="ds-dim-label">02 Market size</span>
+            <strong class="ds-dim-val">Favourable</strong>
+            <div class="ds-bar-track"><div class="ds-bar-fill" id="ds-b2" style="width: 84%"></div></div>
+          </div>
+          <div class="ds-dim" id="ds-d3">
+            <span class="ds-dim-label">03 Customer pain</span>
+            <strong class="ds-dim-val">Favourable</strong>
+            <div class="ds-bar-track"><div class="ds-bar-fill" id="ds-b3" style="width: 80%"></div></div>
+          </div>
+          <div class="ds-dim" id="ds-d4">
+            <span class="ds-dim-label">04 Competitors</span>
+            <strong class="ds-dim-val">Source-linked</strong>
+            <div class="ds-bar-track"><div class="ds-bar-fill" id="ds-b4" style="width: 90%"></div></div>
+          </div>
+        </div>
+
+        <div class="ds-bottom">
+          <div class="ds-quote-box" id="ds-quote-box">
+            <span class="ds-quote-meta">VERIFIED CLAIM · PRIMARY CITATION</span>
+            <p class="ds-quote">“Every material finding should lead to its source in two clicks or fewer.”</p>
+          </div>
+          <div class="ds-export-box" id="ds-export-box">
+            <span class="ds-export-head">DECISION DOSSIER READY</span>
+            <p class="ds-export-copy">Market sizing, sourced competitor pricing, and PDF export.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    window.__timelines = window.__timelines || {};
+    const tl = gsap.timeline({ paused: true });
+
+    // Beat-locked at 32.74s strong beat
+    tl.fromTo("#ds-top", { opacity: 0.2, y: -14 }, { opacity: 1, y: 0, duration: 0.3, ease: "power3.out" }, 0);
+    tl.fromTo("#ds-card", { opacity: 0.2, y: 20 }, { opacity: 1, y: 0, duration: 0.35, ease: "expo.out" }, 0);
+
+    [0.2, 0.45, 0.7, 0.95].forEach((t, idx) => {
+      const n = idx + 1;
+      tl.fromTo("#ds-d" + n, { opacity: 0, y: 12 }, { opacity: 1, y: 0, duration: 0.28, ease: "power3.out" }, t);
+      tl.fromTo("#ds-b" + n, { scaleX: 0 }, { scaleX: 1, duration: 0.45, ease: "power4.out" }, t + 0.06);
+    });
+
+    tl.fromTo("#ds-quote-box", { opacity: 0, x: -16 }, { opacity: 1, x: 0, duration: 0.3, ease: "power3.out" }, 0.5);
+    tl.fromTo("#ds-export-box", { opacity: 0, x: 16 }, { opacity: 1, x: 0, duration: 0.3, ease: "power3.out" }, 0.75);
+
+    // Subtle zoom drift across the payoff hold so no static stretch > 2.5s
+    tl.fromTo("#ds-card", { scale: 1 }, { scale: 1.022, duration: 4.5, ease: "none" }, 0.8);
+
+    window.__timelines["scene-dossier"] = tl;
+  </script>
+</template>

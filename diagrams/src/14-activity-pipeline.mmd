@@ -1,0 +1,52 @@
+flowchart TD
+    A(["Start"]) --> B["User submits product intake"]
+    B --> C{"Intake valid?"}
+    C -- "No" --> C1["422 validation error"]
+    C1 --> B
+    C -- "Yes" --> D["Create DRAFT snapshot"]
+    D --> E["Propose market definition<br/>category, boundaries, competitors"]
+    E --> F["Transition to AWAITING_MARKET_CONFIRMATION"]
+    F --> G{"User confirms or edits<br/>market definition?"}
+    G -- "No, still editing" --> G
+    G -- "Yes" --> H["Persist confirmed definition"]
+    H --> I["Transition to QUEUED"]
+    I --> J["Background runner starts<br/>QUEUED → RUNNING"]
+    J --> K{{"Run three research agents concurrently"}}
+
+    K --> L["Market statistics agent"]
+    K --> M["Competitor research agent"]
+    K --> N["Customer voice agent"]
+
+    L --> O["Merge and deduplicate sources by source id"]
+    M --> O
+    N --> O
+
+    O --> P{"Any sources retained?"}
+    P -- "No" --> Q["Skip claim extraction<br/>add warning"]
+    P -- "Yes" --> R["Extract structured claims<br/>LLM batches or deterministic fallback"]
+
+    R --> S{"Any claims extracted?"}
+    S -- "No" --> T["Skip evidence verification<br/>add warning"]
+    S -- "Yes" --> U["Verify each claim against stored source text"]
+
+    U --> V["Assign evidence grade A/B/C<br/>set verified or unsupported"]
+    V --> W["Assess seven feasibility dimensions<br/>verified claims only"]
+    Q --> W
+    T --> W
+
+    W --> X{"Assessment artifact produced?"}
+    X -- "No" --> Y["Skip report generation<br/>add warning"]
+    X -- "Yes" --> Z["Assemble report sections + citations"]
+
+    Z --> AA{"All required stages completed<br/>and report available?"}
+    Y --> AB["Run outcome = partial"]
+    AA -- "Yes" --> AC["Run outcome = completed"]
+    AA -- "No" --> AB
+
+    AC --> AD["Persist immutable run snapshot<br/>and stage events"]
+    AB --> AD
+    AD --> AE{"Unhandled exception?"}
+    AE -- "Yes" --> AF["Run status = FAILED<br/>preserve prior artifacts"]
+    AE -- "No" --> AG["Run status = COMPLETED or PARTIAL"]
+    AF --> AH(["End"])
+    AG --> AH

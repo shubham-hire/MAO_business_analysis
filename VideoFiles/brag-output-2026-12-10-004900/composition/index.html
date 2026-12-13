@@ -1,0 +1,268 @@
+<!doctype html>
+<html
+  lang="en"
+  data-composition-variables='[
+    {"id":"color-ground","type":"color","label":"Paper Background","default":"#fcfcfb"},
+    {"id":"color-ink","type":"color","label":"Primary Ink","default":"#111111"},
+    {"id":"color-dark","type":"color","label":"Workspace Dark","default":"#10151b"},
+    {"id":"color-accent","type":"color","label":"Accent Blue","default":"#3c93d2"},
+    {"id":"font-display","type":"string","label":"Display Font","default":"Inter"}
+  ]'
+>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=1920, height=1080" />
+    <title>Tracer — 45s Product Film</title>
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
+    <script src="assets/music/audio-energy.js"></script>
+    <style>
+      :root {
+        --color-ground: #fcfcfb;
+        --color-ink: #111111;
+        --color-dark: #10151b;
+        --color-accent: #3c93d2;
+        --font-display: Inter, sans-serif;
+        --font-mono: "JetBrains Mono", monospace;
+      }
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        margin: 0;
+        width: 1920px;
+        height: 1080px;
+        overflow: hidden;
+        background: var(--color-dark);
+        font-family: var(--font-display);
+      }
+      #root {
+        position: relative;
+        width: 1920px;
+        height: 1080px;
+        overflow: hidden;
+        background: var(--color-dark);
+      }
+    </style>
+  </head>
+  <body>
+    <div
+      id="root"
+      data-composition-id="main"
+      data-start="0"
+      data-duration="45"
+      data-width="1920"
+      data-height="1080"
+    >
+      <!-- Beat 1: Cold Open (0 - 4.39s) -->
+      <div
+        id="scene-cold-open"
+        class="clip"
+        data-composition-id="scene-cold-open"
+        data-composition-src="compositions/scene-cold-open.html"
+        data-start="0"
+        data-duration="4.39"
+        data-track-index="1"
+        data-track-kind="graphics"
+        data-width="1920"
+        data-height="1080"
+        style="z-index: 1"
+      ></div>
+
+      <!-- Beat 2: The Friction (4.39 - 10.93s) -->
+      <div
+        id="scene-friction"
+        class="clip"
+        data-composition-id="scene-friction"
+        data-composition-src="compositions/scene-friction.html"
+        data-start="4.39"
+        data-duration="6.54"
+        data-track-index="1"
+        data-track-kind="graphics"
+        data-width="1920"
+        data-height="1080"
+        style="z-index: 2"
+      ></div>
+
+      <!-- Beat 3A: Scope Lock (10.93 - 15.84s) // beat-locked: 10.93s -->
+      <div
+        id="scene-scope"
+        class="clip"
+        data-composition-id="scene-scope"
+        data-composition-src="compositions/scene-scope.html"
+        data-start="10.93"
+        data-duration="4.91"
+        data-track-index="1"
+        data-track-kind="graphics"
+        data-width="1920"
+        data-height="1080"
+        style="z-index: 3"
+      ></div>
+
+      <!-- Beat 3B: Concurrent Agents (15.84 - 21.84s) // beat-locked: 15.84s -->
+      <div
+        id="scene-agents"
+        class="clip"
+        data-composition-id="scene-agents"
+        data-composition-src="compositions/scene-agents.html"
+        data-start="15.84"
+        data-duration="6.00"
+        data-track-index="1"
+        data-track-kind="graphics"
+        data-width="1920"
+        data-height="1080"
+        style="z-index: 4"
+      ></div>
+
+      <!-- Beat 3C: Verification & Breath (21.84 - 27.30s) -->
+      <div
+        id="scene-verify"
+        class="clip"
+        data-composition-id="scene-verify"
+        data-composition-src="compositions/scene-verify.html"
+        data-start="21.84"
+        data-duration="5.46"
+        data-track-index="1"
+        data-track-kind="graphics"
+        data-width="1920"
+        data-height="1080"
+        style="z-index: 5"
+      ></div>
+
+      <!-- Beat 4A: Receipts (27.30 - 32.74s) // beat-locked: 27.30s -->
+      <div
+        id="scene-receipts"
+        class="clip"
+        data-composition-id="scene-receipts"
+        data-composition-src="compositions/scene-receipts.html"
+        data-start="27.30"
+        data-duration="5.44"
+        data-track-index="1"
+        data-track-kind="graphics"
+        data-width="1920"
+        data-height="1080"
+        style="z-index: 6"
+      ></div>
+
+      <!-- Beat 4B: Dossier Proof (32.74 - 38.20s) // beat-locked: 32.74s -->
+      <div
+        id="scene-dossier"
+        class="clip"
+        data-composition-id="scene-dossier"
+        data-composition-src="compositions/scene-dossier.html"
+        data-start="32.74"
+        data-duration="5.46"
+        data-track-index="1"
+        data-track-kind="graphics"
+        data-width="1920"
+        data-height="1080"
+        style="z-index: 7"
+      ></div>
+
+      <!-- Beat 5: The Closer (38.20 - 45.00s) // beat-locked: 38.20s -->
+      <div
+        id="scene-closer"
+        class="clip"
+        data-composition-id="scene-closer"
+        data-composition-src="compositions/scene-closer.html"
+        data-start="38.20"
+        data-duration="6.80"
+        data-track-index="1"
+        data-track-kind="graphics"
+        data-width="1920"
+        data-height="1080"
+        style="z-index: 8"
+      ></div>
+
+      <!-- Music bed with brief 0.7s tension dip before the 27.30s Payoff drop -->
+      <audio
+        id="bg-music"
+        class="clip"
+        data-start="0"
+        data-duration="45"
+        data-track-index="10"
+        data-volume="1"
+        data-automation='{"version":1,"lanes":[{"target":"volume","points":[{"t":0,"v":0.12},{"t":0.4,"v":0.30},{"t":26.25,"v":0.30},{"t":26.55,"v":0.06},{"t":27.22,"v":0.06},{"t":27.30,"v":0.34},{"t":43.4,"v":0.34},{"t":45.0,"v":0.0}]}]}'
+        src="assets/music/happy-beats-business-moves-vol-12-by-ende-dot-app.mp3"
+      ></audio>
+
+      <!-- Non-overlapping SFX on lane 11 -->
+      <audio
+        id="sfx-cold-flip"
+        class="clip"
+        data-start="2.19"
+        data-duration="0.19"
+        data-track-index="11"
+        data-volume="0.58"
+        src="assets/sfx/impact/impactSoft_medium_001.ogg"
+      ></audio>
+
+      <audio
+        id="sfx-scope-entry"
+        class="clip"
+        data-start="10.93"
+        data-duration="0.11"
+        data-track-index="11"
+        data-volume="0.50"
+        src="assets/sfx/interface/drop_001.ogg"
+      ></audio>
+
+      <audio
+        id="sfx-scope-click"
+        class="clip"
+        data-start="15.29"
+        data-duration="0.01"
+        data-track-index="11"
+        data-volume="0.62"
+        src="assets/sfx/interface/click_003.ogg"
+      ></audio>
+
+      <audio
+        id="sfx-agents-entry"
+        class="clip"
+        data-start="15.84"
+        data-duration="0.15"
+        data-track-index="11"
+        data-volume="0.55"
+        src="assets/sfx/impact/impactSoft_medium_004.ogg"
+      ></audio>
+
+      <audio
+        id="sfx-payoff-drop"
+        class="clip"
+        data-start="27.30"
+        data-duration="0.19"
+        data-track-index="11"
+        data-volume="0.65"
+        src="assets/sfx/impact/impactSoft_medium_001.ogg"
+      ></audio>
+
+      <audio
+        id="sfx-dossier-entry"
+        class="clip"
+        data-start="32.74"
+        data-duration="0.19"
+        data-track-index="11"
+        data-volume="0.52"
+        src="assets/sfx/interface/drop_002.ogg"
+      ></audio>
+
+      <audio
+        id="sfx-closer-lock"
+        class="clip"
+        data-start="41.47"
+        data-duration="0.13"
+        data-track-index="11"
+        data-volume="0.55"
+        src="assets/sfx/interface/bong_001.ogg"
+      ></audio>
+    </div>
+
+    <script>
+      window.__timelines = window.__timelines || {};
+      window.__timelines["main"] = gsap.timeline({ paused: true });
+    </script>
+  </body>
+</html>

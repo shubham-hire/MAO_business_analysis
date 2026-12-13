@@ -1,0 +1,53 @@
+sequenceDiagram
+    autonumber
+    participant Pipe as DeterministicPipeline
+    participant Claim as ClaimExtractionAgent
+    participant LLM as LLMProvider
+    participant Verify as verify_claims
+    participant Assess as assess_feasibility
+    participant Report as generate_report
+    participant Store as RunRepository
+
+    Pipe->>Claim: run(context.sources, claim_budget)
+    alt LLM configured and budget available
+        loop Each chunk of up to 8 sources
+            Claim->>LLM: generate_structured(system prompt, ClaimBatch)
+            LLM-->>Claim: ClaimBatch (verbatim excerpts + metadata)
+        end
+        Note over Claim: Failed chunks fall back to deterministic extraction
+    else No LLM or zero model budget
+        Claim->>Claim: deterministic extract_claims()
+    end
+    Claim-->>Pipe: AgentResult(claims, warnings, usage)
+
+    Pipe->>Verify: claims + sources
+    loop Every claim
+        Verify->>Verify: find first source_id in claim
+        alt Claim text is an exact substring of stored_text or permitted_excerpt
+            Verify->>Verify: create EvidenceRecord (relation=supports, match=exact)
+            Verify->>Verify: evidence_grade_for(source) → A, B or C
+            Verify->>Verify: claim.verification_status = verified
+        else No exact match or missing source
+            Verify->>Verify: claim.verification_status = unsupported
+        end
+    end
+    Verify-->>Pipe: StageOutput(claims, evidence)
+
+    Pipe->>Assess: verified claims + evidence + observations
+    opt LLM configured and verified claims exist
+        Assess->>LLM: classify claims into dimensions (ClaimDimensionBatch)
+        LLM-->>Assess: assignments or failure
+        Note over Assess: On any failure, keyword mapping is used
+    end
+    Assess->>Assess: rate six keyword dimensions from support/contradict relations
+    Assess->>Assess: rate evidence_confidence from verified share
+    Assess->>Assess: roll up overall rating (cap at mixed below 3 scored dimensions)
+    Assess-->>Pipe: AssessmentArtifact
+
+    Pipe->>Report: assessment + claims + evidence + sources + observations + voice themes
+    Report->>Report: build one section per dimension
+    Report->>Report: attach citations (claim → evidence → source URL + grade)
+    Report->>Report: set is_partial from warnings and stage states
+    Report-->>Pipe: ReportArtifact
+
+    Pipe-->>Store: PipelineResult via Runner.finish_pipeline

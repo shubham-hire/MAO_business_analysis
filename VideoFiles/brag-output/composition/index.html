@@ -1,0 +1,203 @@
+<!doctype html>
+<html
+  lang="en"
+  data-composition-variables='[
+    {"id":"color-ground","type":"color","label":"Paper Background","default":"#fcfcfb"},
+    {"id":"color-ink","type":"color","label":"Primary Ink","default":"#111111"},
+    {"id":"color-dark","type":"color","label":"Workspace Dark","default":"#10151b"},
+    {"id":"color-accent","type":"color","label":"Accent Blue","default":"#3c93d2"},
+    {"id":"font-display","type":"string","label":"Display Font","default":"Inter"}
+  ]'
+>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=1920, height=1080" />
+    <title>Tracer — Market Feasibility Intelligence</title>
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
+    <script src="assets/music/audio-energy.js"></script>
+    <style>
+      :root {
+        --color-ground: #fcfcfb;
+        --color-ink: #111111;
+        --color-dark: #10151b;
+        --color-accent: #3c93d2;
+        --font-display: Inter, sans-serif;
+        --font-mono: "JetBrains Mono", monospace;
+      }
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        margin: 0;
+        width: 1920px;
+        height: 1080px;
+        overflow: hidden;
+        background: var(--color-ground);
+        font-family: var(--font-display);
+      }
+      #root {
+        position: relative;
+        width: 1920px;
+        height: 1080px;
+        overflow: hidden;
+        background: var(--color-ground);
+      }
+    </style>
+  </head>
+  <body>
+    <div
+      id="root"
+      data-composition-id="main"
+      data-start="0"
+      data-duration="20"
+      data-width="1920"
+      data-height="1080"
+    >
+      <div
+        id="scene-hook"
+        class="clip"
+        data-composition-id="scene-hook"
+        data-composition-src="compositions/scene-hook.html"
+        data-start="0"
+        data-duration="4.4"
+        data-track-index="1"
+        data-track-kind="graphics"
+        data-width="1920"
+        data-height="1080"
+        style="z-index: 1"
+      ></div>
+
+      <div
+        id="scene-boundary"
+        class="clip"
+        data-composition-id="scene-boundary"
+        data-composition-src="compositions/scene-boundary.html"
+        data-start="4.4"
+        data-duration="4.34"
+        data-track-index="1"
+        data-track-kind="graphics"
+        data-width="1920"
+        data-height="1080"
+        style="z-index: 2"
+      ></div>
+
+      <!-- beat-locked: 8.74s -->
+      <div
+        id="scene-pipeline"
+        class="clip"
+        data-composition-id="scene-pipeline"
+        data-composition-src="compositions/scene-pipeline.html"
+        data-start="8.74"
+        data-duration="4.37"
+        data-track-index="1"
+        data-track-kind="graphics"
+        data-width="1920"
+        data-height="1080"
+        style="z-index: 3"
+      ></div>
+
+      <!-- beat-locked: 13.11s -->
+      <div
+        id="scene-report"
+        class="clip"
+        data-composition-id="scene-report"
+        data-composition-src="compositions/scene-report.html"
+        data-start="13.11"
+        data-duration="4.36"
+        data-track-index="1"
+        data-track-kind="graphics"
+        data-width="1920"
+        data-height="1080"
+        style="z-index: 4"
+      ></div>
+
+      <!-- beat-locked: 17.47s -->
+      <div
+        id="scene-outro"
+        class="clip"
+        data-composition-id="scene-outro"
+        data-composition-src="compositions/scene-outro.html"
+        data-start="17.47"
+        data-duration="2.53"
+        data-track-index="1"
+        data-track-kind="graphics"
+        data-width="1920"
+        data-height="1080"
+        style="z-index: 5"
+      ></div>
+
+      <audio
+        id="bg-music"
+        class="clip"
+        data-start="0"
+        data-duration="20"
+        data-track-index="10"
+        data-volume="0.30"
+        data-fade-in="0.4"
+        data-fade-out="1.2"
+        src="assets/music/happy-beats-business-moves-vol-12-by-ende-dot-app.mp3"
+      ></audio>
+
+      <audio
+        id="sfx-drop"
+        class="clip"
+        data-start="1.78"
+        data-duration="0.11"
+        data-track-index="11"
+        data-volume="0.50"
+        src="assets/sfx/interface/drop_001.ogg"
+      ></audio>
+
+      <audio
+        id="sfx-click"
+        class="clip"
+        data-start="8.19"
+        data-duration="0.01"
+        data-track-index="11"
+        data-volume="0.60"
+        src="assets/sfx/interface/click_003.ogg"
+      ></audio>
+
+      <!-- beat-locked: 8.74s -->
+      <audio
+        id="sfx-pipeline"
+        class="clip"
+        data-start="8.74"
+        data-duration="0.19"
+        data-track-index="11"
+        data-volume="0.55"
+        src="assets/sfx/impact/impactSoft_medium_001.ogg"
+      ></audio>
+
+      <!-- beat-locked: 13.11s -->
+      <audio
+        id="sfx-report"
+        class="clip"
+        data-start="13.11"
+        data-duration="0.15"
+        data-track-index="11"
+        data-volume="0.55"
+        src="assets/sfx/impact/impactSoft_medium_004.ogg"
+      ></audio>
+
+      <!-- beat-locked: 17.47s -->
+      <audio
+        id="sfx-outro"
+        class="clip"
+        data-start="17.47"
+        data-duration="0.13"
+        data-track-index="11"
+        data-volume="0.55"
+        src="assets/sfx/interface/bong_001.ogg"
+      ></audio>
+    </div>
+
+    <script>
+      window.__timelines = window.__timelines || {};
+      window.__timelines["main"] = gsap.timeline({ paused: true });
+    </script>
+  </body>
+</html>

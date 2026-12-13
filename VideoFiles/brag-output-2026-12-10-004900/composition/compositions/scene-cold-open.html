@@ -1,0 +1,107 @@
+<template>
+  <style>
+    #root {
+      position: absolute;
+      inset: 0;
+      background: #10151b;
+      color: #f8fbfa;
+      font-family: Inter, sans-serif;
+      overflow: hidden;
+    }
+
+    .co-dark-stage {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 96px;
+      text-align: center;
+      gap: 28px;
+    }
+
+    .co-kicker {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 28px;
+      color: #68b5eb;
+      letter-spacing: 0.08em;
+    }
+
+    .co-dark-line {
+      font-size: 98px;
+      font-weight: 800;
+      letter-spacing: -0.045em;
+      line-height: 1.02;
+      color: #f8fbfa;
+    }
+
+    .co-paper-stage {
+      position: absolute;
+      inset: 0;
+      background-color: #fcfcfb;
+      background-image:
+        linear-gradient(to right, rgba(17, 17, 17, 0.055) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(17, 17, 17, 0.055) 1px, transparent 1px);
+      background-size: 40px 40px;
+      color: #111111;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 96px;
+      text-align: center;
+      gap: 32px;
+    }
+
+    .co-proof-title {
+      font-size: 118px;
+      font-weight: 800;
+      letter-spacing: -0.045em;
+      line-height: 1;
+      color: #111111;
+    }
+
+    .co-stamp {
+      background: #ffffff;
+      border: 3px solid #111111;
+      box-shadow: 8px 8px 0 #111111;
+      padding: 18px 34px;
+      font-family: "JetBrains Mono", monospace;
+      font-size: 32px;
+      font-weight: 700;
+      color: #1f6a52;
+      letter-spacing: 0.05em;
+    }
+  </style>
+
+  <div id="root" data-composition-id="scene-cold-open" data-width="1920" data-height="1080">
+    <div class="co-dark-stage" id="co-dark">
+      <span class="co-kicker" id="co-kicker">MARKET FEASIBILITY</span>
+      <h1 class="co-dark-line" id="co-dark-line">Most market research guesses.</h1>
+    </div>
+
+    <div class="co-paper-stage" id="co-paper" data-layout-allow-occlusion>
+      <h2 class="co-proof-title" id="co-proof-title">Tracer proves it.</h2>
+      <div class="co-stamp" id="co-stamp">SOURCE-VERIFIED INTELLIGENCE</div>
+    </div>
+  </div>
+
+  <script>
+    window.__timelines = window.__timelines || {};
+    const tl = gsap.timeline({ paused: true });
+
+    // Frame 0 already shows dark cold-open line
+    tl.fromTo("#co-kicker", { opacity: 1 }, { opacity: 1, duration: 0.05 }, 0);
+    tl.fromTo("#co-dark-line", { opacity: 1, scale: 1 }, { opacity: 1, scale: 1.03, duration: 2.15, ease: "none" }, 0);
+
+    // Beat 2.19s: sharp pattern-interrupt reveal of Tracer proves it
+    tl.fromTo("#co-dark", { autoAlpha: 1 }, { autoAlpha: 0, duration: 0.06 }, 2.16);
+    tl.fromTo("#co-paper", { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.06 }, 2.16);
+    tl.fromTo("#co-proof-title", { opacity: 0, filter: "blur(8px)", scale: 0.96 }, { opacity: 1, filter: "blur(0px)", scale: 1, duration: 0.28, ease: "expo.out" }, 2.19);
+    tl.fromTo("#co-stamp", { opacity: 0, y: 18 }, { opacity: 1, y: 0, duration: 0.3, ease: "power4.out" }, 2.45);
+    tl.to("#co-proof-title", { scale: 1.02, duration: 1.6, ease: "none" }, 2.65);
+
+    window.__timelines["scene-cold-open"] = tl;
+  </script>
+</template>

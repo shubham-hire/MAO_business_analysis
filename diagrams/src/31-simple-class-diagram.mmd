@@ -1,0 +1,52 @@
+classDiagram
+    direction LR
+
+    namespace Auth {
+        class AuthService
+        class UserRepository {
+            <<protocol>>
+        }
+    }
+    namespace Run {
+        class RunService
+        class RunRepository {
+            <<protocol>>
+        }
+        class RunRunner
+        class RunSnapshot
+    }
+    namespace Pipeline {
+        class DeterministicPipeline
+        class PipelineResult
+        class AgentTask {
+            <<protocol>>
+        }
+        class SourceProvider {
+            <<protocol>>
+        }
+        class LLMProvider {
+            <<protocol>>
+        }
+    }
+    namespace Artifacts {
+        class Claim
+        class EvidenceRecord
+        class AssessmentArtifact
+        class ReportArtifact
+    }
+
+    AuthService --> UserRepository
+    RunService --> RunRepository
+    RunService --> RunSnapshot : owns lifecycle
+    RunRunner --> RunService : start + finish
+    RunRunner --> DeterministicPipeline : execute
+    DeterministicPipeline --> AgentTask : four agents
+    DeterministicPipeline --> SourceProvider : search
+    DeterministicPipeline --> LLMProvider : optional
+    DeterministicPipeline --> PipelineResult
+    RunService --> PipelineResult : persists
+    RunSnapshot *-- Claim
+    RunSnapshot *-- EvidenceRecord
+    RunSnapshot *-- AssessmentArtifact
+    RunSnapshot *-- ReportArtifact
+    EvidenceRecord --> Claim : claim_id

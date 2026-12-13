@@ -1,0 +1,2 @@
+Stop guessing markets. Ship with proof.
+Tracer runs 3 concurrent research agents, checks 42+ sources, and exports cited PDF & JSON feasibility dossiers.

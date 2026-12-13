@@ -1,0 +1,3 @@
+Most market research guesses. Tracer proves it.
+Three concurrent agents, deterministic Python verification, and cited feasibility dossiers with source excerpts two clicks away.
+Built with React and FastAPI.

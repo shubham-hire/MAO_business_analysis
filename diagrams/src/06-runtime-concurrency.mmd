@@ -1,0 +1,34 @@
+sequenceDiagram
+    autonumber
+    participant API as FastAPI request
+    participant BG as BackgroundTasks
+    participant RUN as RunRunner
+    participant PIPE as DeterministicPipeline
+    participant M as MarketResearchAgent
+    participant C as CompetitorResearchAgent
+    participant V as CustomerVoiceAgent
+    participant CL as ClaimExtractionAgent
+    participant DET as Deterministic stages
+
+    API->>BG: add_task(Runner.run, run_id, owner_id)
+    API-->>API: return 202 to client
+    Note over API,BG: BackgroundTasks run after the response,<br/>inside the same uvicorn process
+    BG->>RUN: run(run_id, owner_id)
+    RUN->>PIPE: run(snapshot)
+    par asyncio.gather(return_exceptions=True)
+        PIPE->>M: run(context, market_budget)
+    and
+        PIPE->>C: run(context, competitor_budget)
+    and
+        PIPE->>V: run(context, customer_budget)
+    end
+    M-->>PIPE: AgentResult
+    C-->>PIPE: AgentResult
+    V-->>PIPE: AgentResult
+    Note over PIPE: A raised exception is converted into a failed<br/>AgentResult for that stage only
+    PIPE->>CL: run(context with merged sources, claim_budget)
+    CL-->>PIPE: claims
+    PIPE->>DET: verify_claims → assess_feasibility → generate_report
+    DET-->>PIPE: StageOutputs + artifacts
+    PIPE-->>RUN: PipelineResult
+    RUN->>RUN: service.finish_pipeline(...)

@@ -1,0 +1,48 @@
+flowchart TB
+    APP["App.tsx<br/>view router + auth gate"]
+
+    LANDING["LandingPage<br/>public marketing page"]
+    AUTH["AuthPage<br/>login / register"]
+    SHELL["AppShell<br/>top bar, nav, account menu"]
+
+    DASH["RunsDashboard<br/>metrics + run list"]
+    NEW["NewRun<br/>intake flow"]
+    DETAILPAGE["RunDetailPage<br/>load, poll, retry, export"]
+
+    FORM["ProductIntakeForm"]
+    CONFIRM["MarketDefinitionConfirmation"]
+    CARD["RunCard + StatusBadge"]
+    FEEDBACK["LoadingState<br/>EmptyState<br/>ErrorState"]
+    DETAIL["RunDetail<br/>Report / Evidence tabs"]
+    REPORTVIEW["ReportView + ReportSectionView"]
+    EVIDENCE["EvidenceView<br/>claims, sources, competitor and voice summaries"]
+    STAGEROW["StageRow"]
+
+    API["API adapters<br/>runsApi, runCreationApi, runDetailApi"]
+    HTTP["http* adapters"]
+    FIXTURE["fixture* adapters"]
+    AUTHSTORE["auth.ts<br/>localStorage token + email"]
+
+    APP --> LANDING
+    APP --> AUTH
+    APP --> SHELL
+    SHELL --> DASH
+    SHELL --> NEW
+    SHELL --> DETAILPAGE
+    NEW --> FORM
+    FORM --> CONFIRM
+    DASH --> CARD
+    DASH --> FEEDBACK
+    DETAILPAGE --> DETAIL
+    DETAIL --> REPORTVIEW
+    DETAIL --> EVIDENCE
+    DETAIL --> STAGEROW
+    DETAIL --> FEEDBACK
+    DASH --> API
+    NEW --> API
+    DETAILPAGE --> API
+    AUTH --> AUTHSTORE
+    API --> HTTP
+    API --> FIXTURE
+    HTTP -->|"VITE_API_BASE_URL set"| BACKEND["FastAPI backend"]
+    FIXTURE -->|"no VITE_API_BASE_URL"| SAMPLES["local fixtures"]

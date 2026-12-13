@@ -1,0 +1,256 @@
+<template>
+  <style>
+    #root {
+      position: absolute;
+      inset: 0;
+      background: #10151b;
+      color: #f8fbfa;
+      font-family: Inter, sans-serif;
+      overflow: hidden;
+    }
+
+    .sc-topbar {
+      height: 88px;
+      padding: 0 96px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.16);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .sc-brand {
+      display: flex;
+      align-items: center;
+      gap: 18px;
+      font-size: 28px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+    }
+
+    .sc-mark {
+      width: 48px;
+      height: 48px;
+      border-radius: 50%;
+      border: 2px solid rgba(255, 255, 255, 0.45);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-family: "JetBrains Mono", monospace;
+      font-size: 20px;
+      font-weight: 600;
+    }
+
+    .sc-steps {
+      display: flex;
+      gap: 28px;
+      font-family: "JetBrains Mono", monospace;
+      font-size: 28px;
+    }
+
+    .sc-step-dim { color: #9aa7ad; }
+    .sc-step-active { color: #68b5eb; font-weight: 700; }
+
+    .sc-canvas {
+      position: absolute;
+      top: 124px;
+      left: 96px;
+      right: 96px;
+      bottom: 72px;
+      background: #fbfcfa;
+      color: #111111;
+      border: 2px solid #d9dfdc;
+      padding: 48px 56px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    .sc-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      border-bottom: 2px solid #d9dfdc;
+      padding-bottom: 22px;
+    }
+
+    .sc-marker {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 28px;
+      font-weight: 600;
+      color: #46535c;
+      margin-bottom: 10px;
+    }
+
+    .sc-title {
+      font-size: 56px;
+      font-weight: 800;
+      letter-spacing: -0.035em;
+      color: #10151b;
+    }
+
+    .sc-pill {
+      background: #e8f3fa;
+      color: #1b5c8a;
+      border-radius: 999px;
+      padding: 12px 24px;
+      font-family: "JetBrains Mono", monospace;
+      font-size: 28px;
+      font-weight: 700;
+    }
+
+    .sc-scope-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      border: 2px solid #d9dfdc;
+      background: #ffffff;
+    }
+
+    .sc-cell {
+      padding: 24px 28px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .sc-cell + .sc-cell { border-left: 2px solid #d9dfdc; }
+    .sc-label { font-family: "JetBrains Mono", monospace; font-size: 28px; color: #46535c; }
+    .sc-val { font-size: 32px; font-weight: 700; color: #172027; }
+
+    .sc-boundary {
+      background: #ffffff;
+      border: 2px solid #172027;
+      padding: 26px 30px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .sc-boundary-label {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 28px;
+      font-weight: 700;
+      color: #30404a;
+    }
+
+    .sc-boundary-text {
+      font-size: 34px;
+      font-weight: 600;
+      color: #10151b;
+    }
+
+    .sc-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 32px;
+    }
+
+    .sc-note {
+      background: #e8f3fa;
+      border: 2px solid #96c7ea;
+      color: #16496e;
+      padding: 18px 24px;
+      font-size: 28px;
+      font-weight: 600;
+      flex: 1;
+    }
+
+    .sc-btn {
+      background: #172027;
+      color: #ffffff;
+      border: 2px solid #172027;
+      border-radius: 8px;
+      padding: 22px 34px;
+      font-size: 30px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .sc-cursor {
+      position: absolute;
+      left: 0;
+      top: 0;
+      width: 44px;
+      height: 44px;
+      pointer-events: none;
+      z-index: 20;
+    }
+  </style>
+
+  <div id="root" data-composition-id="scene-scope" data-width="1920" data-height="1080">
+    <div class="sc-topbar">
+      <div class="sc-brand">
+        <span class="sc-mark" data-layout-ignore>TR</span>
+        <span>TRACER // WORKSPACE</span>
+      </div>
+      <div class="sc-steps">
+        <span class="sc-step-dim">01 DEFINE PRODUCT</span>
+        <span class="sc-step-active">02 CONFIRM MARKET</span>
+        <span class="sc-step-dim">03 REVIEW EVIDENCE</span>
+      </div>
+    </div>
+
+    <div class="sc-canvas" id="sc-canvas">
+      <div class="sc-header">
+        <div>
+          <div class="sc-marker">002 / DEFINE &amp; LOCK SCOPE</div>
+          <h2 class="sc-title">Make the boundary explicit.</h2>
+        </div>
+        <div class="sc-pill" id="sc-pill">SCOPE DEFINED</div>
+      </div>
+
+      <div class="sc-scope-grid">
+        <div class="sc-cell" id="sc-c1">
+          <span class="sc-label">PRODUCT</span>
+          <strong class="sc-val">Sustainable packaging</strong>
+        </div>
+        <div class="sc-cell" id="sc-c2">
+          <span class="sc-label">REGION</span>
+          <strong class="sc-val">India</strong>
+        </div>
+        <div class="sc-cell" id="sc-c3">
+          <span class="sc-label">EXPECTED PRICE</span>
+          <strong class="sc-val">INR 2,500–8,000</strong>
+        </div>
+      </div>
+
+      <div class="sc-boundary" id="sc-boundary">
+        <span class="sc-boundary-label">INCLUDED MARKET BOUNDARY</span>
+        <p class="sc-boundary-text">B2B recurring packaging for small food businesses</p>
+      </div>
+
+      <div class="sc-footer">
+        <div class="sc-note" id="sc-note">
+          Target market locked for multi-agent research &amp; source verification.
+        </div>
+        <div class="sc-btn" id="sc-btn">Confirm market definition ↗</div>
+      </div>
+    </div>
+
+    <svg class="sc-cursor" id="sc-cursor" viewBox="0 0 32 32" data-layout-ignore>
+      <path d="M6 3L26 16L16 18L21 28L17 30L12 20L6 25V3Z" fill="#3c93d2" stroke="#ffffff" stroke-width="2" />
+    </svg>
+  </div>
+
+  <script>
+    window.__timelines = window.__timelines || {};
+    const tl = gsap.timeline({ paused: true });
+
+    // Beat-locked at 10.93s
+    tl.fromTo("#sc-canvas", { opacity: 0.25, y: 24 }, { opacity: 1, y: 0, duration: 0.38, ease: "power4.out" }, 0);
+    tl.fromTo("#sc-c1", { opacity: 0, y: 12 }, { opacity: 1, y: 0, duration: 0.25, ease: "power3.out" }, 0.3);
+    tl.fromTo("#sc-c2", { opacity: 0, y: 12 }, { opacity: 1, y: 0, duration: 0.25, ease: "power3.out" }, 0.55);
+    tl.fromTo("#sc-c3", { opacity: 0, y: 12 }, { opacity: 1, y: 0, duration: 0.25, ease: "power3.out" }, 0.8);
+    tl.fromTo("#sc-boundary", { opacity: 0, y: 12 }, { opacity: 1, y: 0, duration: 0.3, ease: "power3.out" }, 1.1);
+    tl.fromTo("#sc-note", { opacity: 0 }, { opacity: 1, duration: 0.3 }, 1.45);
+
+    // Cursor glides in & clicks at 4.36s local (15.29s global beat)
+    tl.fromTo("#sc-cursor", { opacity: 0, x: 1080, y: 500 }, { opacity: 1, x: 1080, y: 500, duration: 0.2 }, 3.2);
+    tl.to("#sc-cursor", { x: 1520, y: 880, duration: 0.8, ease: "power2.inOut" }, 3.45);
+    tl.to("#sc-btn", { scale: 0.94, backgroundColor: "#3c93d2", borderColor: "#3c93d2", duration: 0.12, ease: "power2.in" }, 4.32);
+    tl.to("#sc-btn", { scale: 1.0, duration: 0.16, ease: "power3.out" }, 4.45);
+    tl.to("#sc-pill", { backgroundColor: "#e7f3ee", color: "#1f6a52", duration: 0.15 }, 4.45);
+
+    window.__timelines["scene-scope"] = tl;
+  </script>
+</template>

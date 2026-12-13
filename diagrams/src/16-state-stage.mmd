@@ -1,0 +1,15 @@
+stateDiagram-v2
+    [*] --> PENDING : run created with seven stage rows
+    PENDING --> RUNNING : start_running() or first stage output
+    PENDING --> SKIPPED : no sources / no claims / no assessment
+    RUNNING --> COMPLETED : stage finished cleanly
+    RUNNING --> PARTIAL : stage finished with warnings or budget exhaustion
+    RUNNING --> FAILED : agent raised or pipeline failed
+    COMPLETED --> [*]
+    PARTIAL --> [*]
+    FAILED --> [*]
+    SKIPPED --> [*]
+    note right of PENDING
+        retry_run() resets every stage
+        back to PENDING and clears counters
+    end note

@@ -1,0 +1,163 @@
+erDiagram
+    RUN ||--o{ SOURCE_SNAPSHOT : stores
+    RUN ||--o{ CLAIM : extracts
+    RUN ||--o{ COMPETITOR_OBSERVATION : observes
+    RUN ||--o{ CUSTOMER_VOICE_THEME : summarises
+    RUN ||--o| ASSESSMENT : produces
+    RUN ||--o| REPORT : produces
+
+    SOURCE_SNAPSHOT ||--o{ EVIDENCE_RECORD : supplies
+    CLAIM ||--o{ EVIDENCE_RECORD : backed_by
+    CLAIM }o--o{ SOURCE_SNAPSHOT : cites
+    COMPETITOR_OBSERVATION }o--o{ SOURCE_SNAPSHOT : cites
+    CUSTOMER_VOICE_THEME }o--o{ SOURCE_SNAPSHOT : cites
+
+    ASSESSMENT ||--o{ ASSESSMENT_ITEM : contains
+    ASSESSMENT_ITEM }o--o{ CLAIM : cites
+    REPORT ||--o{ REPORT_SECTION : contains
+    REPORT_SECTION ||--o{ REPORT_CITATION : cites
+    CLAIM ||--o{ REPORT_CITATION : referenced_by
+    EVIDENCE_RECORD ||--o{ REPORT_CITATION : referenced_by
+    SOURCE_SNAPSHOT ||--o{ REPORT_CITATION : referenced_by
+
+    CUSTOMER_VOICE_THEME ||--o{ VOICE_EXCERPT : contains
+    SOURCE_SNAPSHOT ||--o{ VOICE_EXCERPT : supplies
+
+    RUN {
+        string id PK
+        string owner_id FK
+        string status
+    }
+
+    SOURCE_SNAPSHOT {
+        string id PK
+        string run_id FK
+        string title
+        string url
+        string publisher
+        datetime publication_date
+        datetime retrieval_date
+        string content_hash
+        text stored_text
+        text permitted_excerpt
+        string origin
+        string provider
+    }
+
+    CLAIM {
+        string id PK
+        string run_id FK
+        string stable_key
+        string text
+        string subject
+        string attribute
+        string period
+        int year
+        string region
+        string claim_type
+        json source_ids
+        json evidence_ids
+        string independence_group
+        string verification_status
+        string evidence_grade
+        float value
+        string unit
+        string currency
+    }
+
+    EVIDENCE_RECORD {
+        string id PK
+        string claim_id FK
+        string source_id FK
+        text excerpt
+        int start_offset
+        int end_offset
+        string relation
+        string excerpt_match
+    }
+
+    COMPETITOR_OBSERVATION {
+        string run_id PK
+        string competitor_name PK
+        string source_type
+        string identity
+        string target_customer
+        json features
+        string positioning
+        string published_pricing
+        string pricing_status
+        string billing_period
+        string currency
+        string regional_availability
+        json source_ids
+        string verification_status
+    }
+
+    CUSTOMER_VOICE_THEME {
+        string run_id PK
+        string theme PK
+        string summary
+        int mention_count
+        int sample_size
+        string sentiment
+        json source_ids
+    }
+
+    VOICE_EXCERPT {
+        string run_id PK
+        string theme PK
+        string source_id FK
+        text excerpt
+    }
+
+    ASSESSMENT {
+        string run_id PK
+        string overall_rating
+        text summary
+        text recommendation
+        datetime generated_at
+    }
+
+    ASSESSMENT_ITEM {
+        string run_id PK
+        string dimension PK
+        string rating
+        text explanation
+        json supporting_claim_ids
+        json contradicting_claim_ids
+        json data_gaps
+        string confidence_note
+    }
+
+    REPORT {
+        string run_id PK
+        string title
+        text executive_summary
+        string overall_rating
+        text recommendation
+        text market_summary
+        bool is_partial
+        text disclaimer
+        datetime generated_at
+    }
+
+    REPORT_SECTION {
+        string run_id PK
+        string dimension PK
+        string rating
+        text explanation
+        json data_gaps
+    }
+
+    REPORT_CITATION {
+        string run_id PK
+        string dimension PK
+        string evidence_id PK
+        string claim_id FK
+        string source_id FK
+        string source_title
+        string url
+        text excerpt
+        string relation
+        string evidence_grade
+    }

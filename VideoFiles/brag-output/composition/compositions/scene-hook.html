@@ -1,0 +1,289 @@
+<template>
+  <style>
+    #root {
+      position: absolute;
+      inset: 0;
+      background-color: #fcfcfb;
+      background-image:
+        linear-gradient(to right, rgba(17, 17, 17, 0.055) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(17, 17, 17, 0.055) 1px, transparent 1px);
+      background-size: 40px 40px;
+      color: #111111;
+      font-family: Inter, sans-serif;
+      overflow: hidden;
+    }
+
+    .sh-ticker {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 76px;
+      background: #111111;
+      color: #f5f5f3;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 96px;
+      font-family: "JetBrains Mono", monospace;
+      font-size: 28px;
+      font-weight: 500;
+      letter-spacing: 0.04em;
+    }
+
+    .sh-ticker-brand {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      color: #ffffff;
+    }
+
+    .sh-dot {
+      width: 12px;
+      height: 12px;
+      background: #ffffff;
+      display: inline-block;
+    }
+
+    .sh-ticker-policy {
+      color: #d6dad8;
+    }
+
+    .sh-stage {
+      position: absolute;
+      top: 132px;
+      left: 96px;
+      right: 96px;
+      bottom: 84px;
+      display: grid;
+      grid-template-columns: 1.15fr 0.85fr;
+      gap: 64px;
+      align-items: center;
+    }
+
+    .sh-copy {
+      display: flex;
+      flex-direction: column;
+      gap: 28px;
+    }
+
+    .sh-kicker {
+      align-self: flex-start;
+      background: #ffffff;
+      border: 2px solid #111111;
+      box-shadow: 4px 4px 0 #111111;
+      font-family: "JetBrains Mono", monospace;
+      font-size: 28px;
+      font-weight: 600;
+      padding: 12px 20px;
+      color: #111111;
+      letter-spacing: 0.03em;
+    }
+
+    .sh-headline {
+      font-size: 86px;
+      font-weight: 800;
+      line-height: 1.02;
+      letter-spacing: -0.04em;
+      color: #111111;
+    }
+
+    .sh-word {
+      display: inline-block;
+      margin-right: 16px;
+    }
+
+    .sh-proof {
+      text-decoration: underline;
+      text-decoration-thickness: 5px;
+      text-underline-offset: 12px;
+      color: #111111;
+    }
+
+    .sh-sub {
+      font-size: 32px;
+      line-height: 1.45;
+      color: #3e4246;
+      max-width: 780px;
+      font-weight: 500;
+    }
+
+    .sh-principles {
+      display: flex;
+      gap: 28px;
+      border-top: 2px solid #d5d8d4;
+      padding-top: 24px;
+      font-family: "JetBrains Mono", monospace;
+      font-size: 28px;
+      font-weight: 600;
+      color: #111111;
+    }
+
+    .sh-widget {
+      background: #ffffff;
+      border: 3px solid #111111;
+      box-shadow: 10px 10px 0 #111111;
+    }
+
+    .sh-widget-head {
+      background: #f2f2f0;
+      border-bottom: 2px solid #111111;
+      padding: 24px 28px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-family: "JetBrains Mono", monospace;
+      font-size: 28px;
+      font-weight: 700;
+      color: #111111;
+    }
+
+    .sh-widget-tag {
+      border: 2px solid #111111;
+      padding: 6px 14px;
+      background: #ffffff;
+      color: #111111;
+    }
+
+    .sh-widget-body {
+      padding: 28px;
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+    }
+
+    .sh-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 2px solid #e3e3de;
+      padding-bottom: 20px;
+      font-family: "JetBrains Mono", monospace;
+      font-size: 28px;
+    }
+
+    .sh-row-label {
+      color: #43474b;
+      font-weight: 500;
+    }
+
+    .sh-row-val {
+      color: #111111;
+      font-weight: 700;
+    }
+
+    .sh-row-gap {
+      color: #b03a1e;
+      font-weight: 800;
+    }
+
+    .sh-quote {
+      background: #f2f2f0;
+      border-left: 5px solid #111111;
+      padding: 22px 24px;
+      font-size: 28px;
+      line-height: 1.45;
+      color: #2f3337;
+      font-weight: 500;
+    }
+
+    .sh-wipe {
+      position: absolute;
+      inset: 0;
+      background: #10151b;
+      pointer-events: none;
+    }
+  </style>
+
+  <div id="root" data-composition-id="scene-hook" data-width="1920" data-height="1080">
+    <div class="sh-ticker" id="sh-ticker">
+      <div class="sh-ticker-brand">
+        <span class="sh-dot" data-layout-ignore></span>
+        <span>TRACER // PRIMARY-SOURCE VALIDATOR</span>
+      </div>
+      <span class="sh-ticker-policy">PRIMARY-SOURCE CITATIONS</span>
+    </div>
+
+    <div class="sh-stage">
+      <div class="sh-copy">
+        <div class="sh-kicker" id="sh-kicker">EVIDENCE-FIRST FEASIBILITY</div>
+        <h1 class="sh-headline" id="sh-headline"><span class="sh-word" id="sh-w1">Find out</span><span class="sh-word" id="sh-w2">if your</span><span class="sh-word" id="sh-w3">product idea</span><span class="sh-word" id="sh-w4">has a market,</span><span class="sh-word sh-proof" id="sh-w5">with proof.</span></h1>
+        <p class="sh-sub" id="sh-sub">
+          AI agents research the market and verify every source.
+        </p>
+        <div class="sh-principles" id="sh-principles">
+          <span>SOURCE PARSED</span>
+          <span>•</span>
+          <span>PDF &amp; JSON DOSSIER</span>
+        </div>
+      </div>
+
+      <div class="sh-widget" id="sh-widget">
+        <div class="sh-widget-head">
+          <span>VERIFICATION PROTOCOL</span>
+          <span class="sh-widget-tag">LIVE SPEC</span>
+        </div>
+        <div class="sh-widget-body">
+          <div class="sh-row" id="sh-r1">
+            <span class="sh-row-label">Numeric context</span>
+            <span class="sh-row-val">YEAR · REGION · UNIT</span>
+          </div>
+          <div class="sh-row" id="sh-r2">
+            <span class="sh-row-label">Claim status</span>
+            <span class="sh-row-val">SOURCE-VERIFIED</span>
+          </div>
+          <div class="sh-row" id="sh-r3">
+            <span class="sh-row-label">Report export</span>
+            <span class="sh-row-val" style="color: #1f6a52;">PDF / JSON READY</span>
+          </div>
+          <blockquote class="sh-quote" id="sh-quote">
+            “Every material finding should lead to its source in two clicks or fewer.”
+          </blockquote>
+        </div>
+      </div>
+    </div>
+
+    <div class="sh-wipe" id="sh-wipe" data-layout-allow-occlusion></div>
+  </div>
+
+  <script>
+    window.__timelines = window.__timelines || {};
+    const tl = gsap.timeline({ paused: true });
+
+    // Frame 0 already shows ticker, kicker, and opening words so first frame is never empty
+    tl.fromTo("#sh-w1", { opacity: 1, filter: "blur(0px)" }, { opacity: 1, filter: "blur(0px)", duration: 0.05 }, 0);
+    tl.fromTo("#sh-w2", { opacity: 0.2, filter: "blur(6px)" }, { opacity: 1, filter: "blur(0px)", duration: 0.16, ease: "power4.out" }, 0.12);
+    tl.fromTo("#sh-w3", { opacity: 0.2, filter: "blur(6px)" }, { opacity: 1, filter: "blur(0px)", duration: 0.16, ease: "power4.out" }, 0.26);
+    tl.fromTo("#sh-w4", { opacity: 0.2, filter: "blur(6px)" }, { opacity: 1, filter: "blur(0px)", duration: 0.16, ease: "power4.out" }, 0.42);
+    tl.fromTo("#sh-w5", { opacity: 0, filter: "blur(8px)" }, { opacity: 1, filter: "blur(0px)", duration: 0.22, ease: "expo.out" }, 0.62);
+
+    tl.fromTo("#sh-sub", { opacity: 0, y: 18 }, { opacity: 1, y: 0, duration: 0.3, ease: "power3.out" }, 0.72);
+    tl.fromTo("#sh-principles", { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.28, ease: "power3.out" }, 0.95);
+
+    // Verification widget rows snap in cleanly
+    tl.fromTo("#sh-widget", { opacity: 1, x: 0 }, { opacity: 1, x: 0, duration: 0.1 }, 0);
+    tl.fromTo("#sh-r1", { opacity: 0, x: 24 }, { opacity: 1, x: 0, duration: 0.28, ease: "power4.out" }, 0.32);
+    tl.fromTo("#sh-r2", { opacity: 0, x: 24 }, { opacity: 1, x: 0, duration: 0.28, ease: "power4.out" }, 0.62);
+    tl.fromTo("#sh-r3", { opacity: 0, x: 24 }, { opacity: 1, x: 0, duration: 0.25, ease: "expo.out" }, 0.72);
+    tl.fromTo("#sh-quote", { opacity: 0, y: 12 }, { opacity: 1, y: 0, duration: 0.25, ease: "power3.out" }, 0.94);
+
+    // Subtle audio-reactive shadow presence on the verification widget
+    if (window.__TRACER_AUDIO && window.__TRACER_AUDIO.frames) {
+      const frames = window.__TRACER_AUDIO.frames;
+      for (let t = 2.0; t < 3.8; t += 0.2) {
+        const f = frames[Math.min(Math.floor(t * 30), frames.length - 1)] || { bass: 0 };
+        const spread = Math.round(10 + f.bass * 6);
+        tl.to("#sh-widget", {
+          boxShadow: spread + "px " + spread + "px 0 #111111",
+          duration: 0.18,
+          ease: "power1.out",
+        }, t);
+      }
+    }
+
+    // Architectural dark curtain wipe into Scene 2
+    tl.fromTo("#sh-wipe", { autoAlpha: 0, x: 1920 }, { autoAlpha: 1, x: 0, duration: 0.36, ease: "power3.in" }, 4.02);
+
+    window.__timelines["scene-hook"] = tl;
+  </script>
+</template>

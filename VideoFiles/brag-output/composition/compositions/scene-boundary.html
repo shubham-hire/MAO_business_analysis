@@ -1,0 +1,293 @@
+<template>
+  <style>
+    #root {
+      position: absolute;
+      inset: 0;
+      background: #10151b;
+      color: #f8fbfa;
+      font-family: Inter, sans-serif;
+      overflow: hidden;
+    }
+
+    .sb-topbar {
+      height: 88px;
+      padding: 0 96px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.16);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .sb-brand {
+      display: flex;
+      align-items: center;
+      gap: 18px;
+      font-size: 28px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      color: #f8fbfa;
+    }
+
+    .sb-mark {
+      width: 48px;
+      height: 48px;
+      border-radius: 50%;
+      border: 2px solid rgba(255, 255, 255, 0.45);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-family: "JetBrains Mono", monospace;
+      font-size: 20px;
+      font-weight: 600;
+      color: #f8fbfa;
+    }
+
+    .sb-steps {
+      display: flex;
+      gap: 28px;
+      font-family: "JetBrains Mono", monospace;
+      font-size: 28px;
+    }
+
+    .sb-step-dim {
+      color: #9aa7ad;
+    }
+
+    .sb-step-active {
+      color: #68b5eb;
+      font-weight: 700;
+    }
+
+    .sb-canvas {
+      position: absolute;
+      top: 124px;
+      left: 96px;
+      right: 96px;
+      bottom: 72px;
+      background: #fbfcfa;
+      color: #111111;
+      border: 2px solid #d9dfdc;
+      padding: 48px 56px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    .sb-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      border-bottom: 2px solid #d9dfdc;
+      padding-bottom: 24px;
+    }
+
+    .sb-marker {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 28px;
+      font-weight: 600;
+      color: #46535c;
+      letter-spacing: 0.05em;
+      margin-bottom: 10px;
+    }
+
+    .sb-title {
+      font-size: 56px;
+      font-weight: 800;
+      letter-spacing: -0.035em;
+      color: #10151b;
+    }
+
+    .sb-status-pill {
+      background: #e8f3fa;
+      color: #1b5c8a;
+      border-radius: 999px;
+      padding: 12px 24px;
+      font-family: "JetBrains Mono", monospace;
+      font-size: 28px;
+      font-weight: 700;
+    }
+
+    .sb-scope-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      border: 2px solid #d9dfdc;
+      background: #ffffff;
+    }
+
+    .sb-scope-cell {
+      padding: 24px 28px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .sb-scope-cell + .sb-scope-cell {
+      border-left: 2px solid #d9dfdc;
+    }
+
+    .sb-scope-label {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 28px;
+      color: #46535c;
+    }
+
+    .sb-scope-val {
+      font-size: 32px;
+      font-weight: 700;
+      color: #172027;
+    }
+
+    .sb-boundary-box {
+      background: #ffffff;
+      border: 2px solid #172027;
+      padding: 26px 30px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .sb-boundary-label {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 28px;
+      font-weight: 700;
+      color: #30404a;
+    }
+
+    .sb-boundary-text {
+      font-size: 34px;
+      font-weight: 600;
+      color: #10151b;
+    }
+
+    .sb-footer-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 32px;
+    }
+
+    .sb-gate-note {
+      background: #e8f3fa;
+      border: 2px solid #96c7ea;
+      color: #16496e;
+      padding: 18px 24px;
+      font-size: 28px;
+      font-weight: 600;
+      flex: 1;
+    }
+
+    .sb-confirm-btn {
+      background: #172027;
+      color: #ffffff;
+      border: 2px solid #172027;
+      border-radius: 8px;
+      padding: 22px 34px;
+      font-size: 30px;
+      font-weight: 700;
+      white-space: nowrap;
+      position: relative;
+    }
+
+    .sb-cursor {
+      position: absolute;
+      left: 0;
+      top: 0;
+      width: 44px;
+      height: 44px;
+      pointer-events: none;
+      z-index: 20;
+    }
+
+    .sb-flash {
+      position: absolute;
+      inset: 0;
+      background: #10151b;
+      pointer-events: none;
+      z-index: 30;
+    }
+  </style>
+
+  <div id="root" data-composition-id="scene-boundary" data-width="1920" data-height="1080">
+    <div class="sb-topbar">
+      <div class="sb-brand">
+        <span class="sb-mark" data-layout-ignore>TR</span>
+        <span>TRACER // WORKSPACE</span>
+      </div>
+      <div class="sb-steps">
+        <span class="sb-step-dim">01 DEFINE PRODUCT</span>
+        <span class="sb-step-active" id="sb-step-2">02 CONFIRM MARKET</span>
+        <span class="sb-step-dim">03 REVIEW EVIDENCE</span>
+      </div>
+    </div>
+
+    <div class="sb-canvas" id="sb-canvas">
+      <div class="sb-header">
+        <div>
+          <div class="sb-marker">002 / CONFIRM THE MARKET</div>
+          <h2 class="sb-title" id="sb-title">Make the boundary explicit.</h2>
+        </div>
+        <div class="sb-status-pill" id="sb-pill">SCOPE DEFINED</div>
+      </div>
+
+      <div class="sb-scope-grid" id="sb-scope">
+        <div class="sb-scope-cell" id="sb-c1">
+          <span class="sb-scope-label">PRODUCT</span>
+          <strong class="sb-scope-val">Sustainable packaging</strong>
+        </div>
+        <div class="sb-scope-cell" id="sb-c2">
+          <span class="sb-scope-label">REGION</span>
+          <strong class="sb-scope-val">India</strong>
+        </div>
+        <div class="sb-scope-cell" id="sb-c3">
+          <span class="sb-scope-label">EXPECTED PRICE</span>
+          <strong class="sb-scope-val">INR 2,500–8,000</strong>
+        </div>
+      </div>
+
+      <div class="sb-boundary-box" id="sb-boundary">
+        <span class="sb-boundary-label">INCLUDED MARKET BOUNDARY</span>
+        <p class="sb-boundary-text">B2B recurring packaging for small food businesses</p>
+      </div>
+
+      <div class="sb-footer-row">
+        <div class="sb-gate-note" id="sb-gate">
+          Target market locked for multi-agent research &amp; source verification.
+        </div>
+        <div class="sb-confirm-btn" id="sb-btn">
+          Confirm market definition ↗
+        </div>
+      </div>
+    </div>
+
+    <svg class="sb-cursor" id="sb-cursor" viewBox="0 0 32 32" data-layout-ignore>
+      <path d="M6 3L26 16L16 18L21 28L17 30L12 20L6 25V3Z" fill="#3c93d2" stroke="#ffffff" stroke-width="2" />
+    </svg>
+
+    <div class="sb-flash" id="sb-flash" data-layout-allow-occlusion></div>
+  </div>
+
+  <script>
+    window.__timelines = window.__timelines || {};
+    const tl = gsap.timeline({ paused: true });
+
+    // Clean entrance from right wipe settle
+    tl.fromTo("#sb-canvas", { opacity: 0.25, y: 20 }, { opacity: 1, y: 0, duration: 0.35, ease: "power4.out" }, 0);
+    tl.fromTo("#sb-c1", { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.25, ease: "power3.out" }, 0.22);
+    tl.fromTo("#sb-c2", { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.25, ease: "power3.out" }, 0.38);
+    tl.fromTo("#sb-c3", { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.25, ease: "power3.out" }, 0.54);
+    tl.fromTo("#sb-boundary", { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.3, ease: "power3.out" }, 0.72);
+    tl.fromTo("#sb-gate", { opacity: 0 }, { opacity: 1, duration: 0.28, ease: "power2.out" }, 0.96);
+
+    // Simulated cursor glides to the confirm button & clicks at 3.79s local (8.19s global)
+    tl.fromTo("#sb-cursor", { opacity: 0, x: 1120, y: 540 }, { opacity: 1, x: 1120, y: 540, duration: 0.2 }, 2.65);
+    tl.to("#sb-cursor", { x: 1520, y: 880, duration: 0.72, ease: "power2.inOut" }, 2.85);
+    tl.to("#sb-btn", { scale: 0.95, backgroundColor: "#3c93d2", borderColor: "#3c93d2", duration: 0.12, ease: "power2.in" }, 3.75);
+    tl.to("#sb-btn", { scale: 1.0, duration: 0.16, ease: "power3.out" }, 3.88);
+    tl.to("#sb-pill", { backgroundColor: "#e7f3ee", color: "#1f6a52", duration: 0.15 }, 3.88);
+
+    // Match cut into Scene 3 right on 4.34s end (8.74s global strong beat)
+    tl.fromTo("#sb-flash", { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.22, ease: "power2.in" }, 4.10);
+
+    window.__timelines["scene-boundary"] = tl;
+  </script>
+</template>

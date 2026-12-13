@@ -1,0 +1,2757 @@
+{
+  "ok": false,
+  "strict": false,
+  "browserSkipped": false,
+  "lint": {
+    "ok": true,
+    "errorCount": 0,
+    "warningCount": 0,
+    "infoCount": 0,
+    "findings": [],
+    "filesScanned": 6
+  },
+  "runtime": {
+    "ok": true,
+    "errorCount": 0,
+    "warningCount": 0,
+    "infoCount": 0,
+    "findings": []
+  },
+  "layout": {
+    "ok": false,
+    "errorCount": 11,
+    "warningCount": 0,
+    "infoCount": 0,
+    "findings": [
+      {
+        "code": "content_overlap",
+        "severity": "error",
+        "time": 1.536,
+        "selector": "#dark-kicker",
+        "message": "Two text blocks overlap and may render unreadable.",
+        "rect": {
+          "left": 142,
+          "top": 426.78,
+          "right": 556.41,
+          "bottom": 447.78,
+          "width": 414.41,
+          "height": 21
+        },
+        "containerSelector": "div.kicker-pill",
+        "text": "AUDIT CHECK // UNVERIFIED CHAT OUTPUT",
+        "fixHint": "Give each block its own zone, or put data-layout-allow-overlap on the text or on a container inside the scene. A marker on the scene root does not apply. Decoration nobody needs to read can take data-layout-ignore.",
+        "dataAttributes": {},
+        "sourceFile": "compositions/scene-hook.html",
+        "bbox": {
+          "x": 142,
+          "y": 426.78,
+          "width": 414.41,
+          "height": 21
+        },
+        "firstSeen": 1.536,
+        "lastSeen": 3.492,
+        "occurrences": 15,
+        "heldMs": 1956,
+        "times": [
+          1.536,
+          1.676,
+          1.816,
+          1.955,
+          2.095,
+          2.235,
+          2.374,
+          2.514,
+          2.654,
+          2.793,
+          2.933,
+          3.073,
+          3.212,
+          3.352,
+          3.492
+        ]
+      },
+      {
+        "code": "content_overlap",
+        "severity": "error",
+        "time": 1.536,
+        "selector": "#dark-headline > span:nth-of-type(1)",
+        "message": "Two text blocks overlap and may render unreadable.",
+        "rect": {
+          "left": 120,
+          "top": 468.78,
+          "right": 301,
+          "bottom": 572.78,
+          "width": 181,
+          "height": 104
+        },
+        "containerSelector": "h2.hero-h1",
+        "text": "Your",
+        "fixHint": "Give each block its own zone, or put data-layout-allow-overlap on the text or on a container inside the scene. A marker on the scene root does not apply. Decoration nobody needs to read can take data-layout-ignore.",
+        "dataAttributes": {},
+        "sourceFile": "compositions/scene-hook.html",
+        "bbox": {
+          "x": 120,
+          "y": 468.78,
+          "width": 181,
+          "height": 104
+        },
+        "firstSeen": 1.536,
+        "lastSeen": 3.492,
+        "occurrences": 15,
+        "heldMs": 1956,
+        "times": [
+          1.536,
+          1.676,
+          1.816,
+          1.955,
+          2.095,
+          2.235,
+          2.374,
+          2.514,
+          2.654,
+          2.793,
+          2.933,
+          3.073,
+          3.212,
+          3.352,
+          3.492
+        ]
+      },
+      {
+        "code": "content_overlap",
+        "severity": "error",
+        "time": 1.536,
+        "selector": "#dark-headline > span:nth-of-type(2)",
+        "message": "Two text blocks overlap and may render unreadable.",
+        "rect": {
+          "left": 336.84,
+          "top": 468.78,
+          "right": 475.98,
+          "bottom": 572.78,
+          "width": 139.14,
+          "height": 104
+        },
+        "containerSelector": "h2.hero-h1",
+        "text": "last",
+        "fixHint": "Give each block its own zone, or put data-layout-allow-overlap on the text or on a container inside the scene. A marker on the scene root does not apply. Decoration nobody needs to read can take data-layout-ignore.",
+        "dataAttributes": {},
+        "sourceFile": "compositions/scene-hook.html",
+        "bbox": {
+          "x": 336.84,
+          "y": 468.78,
+          "width": 139.14,
+          "height": 104
+        },
+        "firstSeen": 1.536,
+        "lastSeen": 3.492,
+        "occurrences": 15,
+        "heldMs": 1956,
+        "times": [
+          1.536,
+          1.676,
+          1.816,
+          1.955,
+          2.095,
+          2.235,
+          2.374,
+          2.514,
+          2.654,
+          2.793,
+          2.933,
+          3.073,
+          3.212,
+          3.352,
+          3.492
+        ]
+      },
+      {
+        "code": "content_overlap",
+        "severity": "error",
+        "time": 1.536,
+        "selector": "#dark-headline > span:nth-of-type(3)",
+        "message": "Two text blocks overlap and may render unreadable.",
+        "rect": {
+          "left": 511.83,
+          "top": 468.78,
+          "right": 593.31,
+          "bottom": 572.78,
+          "width": 81.48,
+          "height": 104
+        },
+        "containerSelector": "h2.hero-h1",
+        "text": "AI",
+        "fixHint": "Give each block its own zone, or put data-layout-allow-overlap on the text or on a container inside the scene. A marker on the scene root does not apply. Decoration nobody needs to read can take data-layout-ignore.",
+        "dataAttributes": {},
+        "sourceFile": "compositions/scene-hook.html",
+        "bbox": {
+          "x": 511.83,
+          "y": 468.78,
+          "width": 81.48,
+          "height": 104
+        },
+        "firstSeen": 1.536,
+        "lastSeen": 3.492,
+        "occurrences": 15,
+        "heldMs": 1956,
+        "times": [
+          1.536,
+          1.676,
+          1.816,
+          1.955,
+          2.095,
+          2.235,
+          2.374,
+          2.514,
+          2.654,
+          2.793,
+          2.933,
+          3.073,
+          3.212,
+          3.352,
+          3.492
+        ]
+      },
+      {
+        "code": "content_overlap",
+        "severity": "error",
+        "time": 1.536,
+        "selector": "#dark-headline > span:nth-of-type(4)",
+        "message": "Two text blocks overlap and may render unreadable.",
+        "rect": {
+          "left": 629.16,
+          "top": 468.78,
+          "right": 903.98,
+          "bottom": 572.78,
+          "width": 274.82,
+          "height": 104
+        },
+        "containerSelector": "h2.hero-h1",
+        "text": "market",
+        "fixHint": "Give each block its own zone, or put data-layout-allow-overlap on the text or on a container inside the scene. A marker on the scene root does not apply. Decoration nobody needs to read can take data-layout-ignore.",
+        "dataAttributes": {},
+        "sourceFile": "compositions/scene-hook.html",
+        "bbox": {
+          "x": 629.16,
+          "y": 468.78,
+          "width": 274.82,
+          "height": 104
+        },
+        "firstSeen": 1.536,
+        "lastSeen": 3.492,
+        "occurrences": 15,
+        "heldMs": 1956,
+        "times": [
+          1.536,
+          1.676,
+          1.816,
+          1.955,
+          2.095,
+          2.235,
+          2.374,
+          2.514,
+          2.654,
+          2.793,
+          2.933,
+          3.073,
+          3.212,
+          3.352,
+          3.492
+        ]
+      },
+      {
+        "code": "content_overlap",
+        "severity": "error",
+        "time": 1.536,
+        "selector": "#dark-headline > span:nth-of-type(5)",
+        "message": "Two text blocks overlap and may render unreadable.",
+        "rect": {
+          "left": 939.83,
+          "top": 468.78,
+          "right": 1178.5,
+          "bottom": 572.78,
+          "width": 238.67,
+          "height": 104
+        },
+        "containerSelector": "h2.hero-h1",
+        "text": "report",
+        "fixHint": "Give each block its own zone, or put data-layout-allow-overlap on the text or on a container inside the scene. A marker on the scene root does not apply. Decoration nobody needs to read can take data-layout-ignore.",
+        "dataAttributes": {},
+        "sourceFile": "compositions/scene-hook.html",
+        "bbox": {
+          "x": 939.83,
+          "y": 468.78,
+          "width": 238.67,
+          "height": 104
+        },
+        "firstSeen": 1.536,
+        "lastSeen": 3.492,
+        "occurrences": 15,
+        "heldMs": 1956,
+        "times": [
+          1.536,
+          1.676,
+          1.816,
+          1.955,
+          2.095,
+          2.235,
+          2.374,
+          2.514,
+          2.654,
+          2.793,
+          2.933,
+          3.073,
+          3.212,
+          3.352,
+          3.492
+        ]
+      },
+      {
+        "code": "content_overlap",
+        "severity": "error",
+        "time": 1.536,
+        "selector": "span.word.accent-guess",
+        "message": "Two text blocks overlap and may render unreadable.",
+        "rect": {
+          "left": 120,
+          "top": 556.5,
+          "right": 456.81,
+          "bottom": 660.5,
+          "width": 336.81,
+          "height": 104
+        },
+        "containerSelector": "h2.hero-h1",
+        "text": "guessed",
+        "fixHint": "Give each block its own zone, or put data-layout-allow-overlap on the text or on a container inside the scene. A marker on the scene root does not apply. Decoration nobody needs to read can take data-layout-ignore.",
+        "dataAttributes": {},
+        "sourceFile": "compositions/scene-hook.html",
+        "bbox": {
+          "x": 120,
+          "y": 556.5,
+          "width": 336.81,
+          "height": 104
+        },
+        "firstSeen": 1.536,
+        "lastSeen": 3.492,
+        "occurrences": 15,
+        "heldMs": 1956,
+        "times": [
+          1.536,
+          1.676,
+          1.816,
+          1.955,
+          2.095,
+          2.235,
+          2.374,
+          2.514,
+          2.654,
+          2.793,
+          2.933,
+          3.073,
+          3.212,
+          3.352,
+          3.492
+        ]
+      },
+      {
+        "code": "content_overlap",
+        "severity": "error",
+        "time": 1.536,
+        "selector": "#dark-headline > span:nth-of-type(7)",
+        "message": "Two text blocks overlap and may render unreadable.",
+        "rect": {
+          "left": 492.66,
+          "top": 556.5,
+          "right": 639.91,
+          "bottom": 660.5,
+          "width": 147.25,
+          "height": 104
+        },
+        "containerSelector": "h2.hero-h1",
+        "text": "half",
+        "fixHint": "Give each block its own zone, or put data-layout-allow-overlap on the text or on a container inside the scene. A marker on the scene root does not apply. Decoration nobody needs to read can take data-layout-ignore.",
+        "dataAttributes": {},
+        "sourceFile": "compositions/scene-hook.html",
+        "bbox": {
+          "x": 492.66,
+          "y": 556.5,
+          "width": 147.25,
+          "height": 104
+        },
+        "firstSeen": 1.536,
+        "lastSeen": 3.492,
+        "occurrences": 15,
+        "heldMs": 1956,
+        "times": [
+          1.536,
+          1.676,
+          1.816,
+          1.955,
+          2.095,
+          2.235,
+          2.374,
+          2.514,
+          2.654,
+          2.793,
+          2.933,
+          3.073,
+          3.212,
+          3.352,
+          3.492
+        ]
+      },
+      {
+        "code": "content_overlap",
+        "severity": "error",
+        "time": 1.536,
+        "selector": "#dark-headline > span:nth-of-type(8)",
+        "message": "Two text blocks overlap and may render unreadable.",
+        "rect": {
+          "left": 675.75,
+          "top": 556.5,
+          "right": 767.77,
+          "bottom": 660.5,
+          "width": 92.02,
+          "height": 104
+        },
+        "containerSelector": "h2.hero-h1 > u:nth-of-type(1)",
+        "text": "its",
+        "fixHint": "Give each block its own zone, or put data-layout-allow-overlap on the text or on a container inside the scene. A marker on the scene root does not apply. Decoration nobody needs to read can take data-layout-ignore.",
+        "dataAttributes": {},
+        "sourceFile": "compositions/scene-hook.html",
+        "bbox": {
+          "x": 675.75,
+          "y": 556.5,
+          "width": 92.02,
+          "height": 104
+        },
+        "firstSeen": 1.536,
+        "lastSeen": 3.492,
+        "occurrences": 15,
+        "heldMs": 1956,
+        "times": [
+          1.536,
+          1.676,
+          1.816,
+          1.955,
+          2.095,
+          2.235,
+          2.374,
+          2.514,
+          2.654,
+          2.793,
+          2.933,
+          3.073,
+          3.212,
+          3.352,
+          3.492
+        ]
+      },
+      {
+        "code": "content_overlap",
+        "severity": "error",
+        "time": 1.536,
+        "selector": "#dark-headline > span:nth-of-type(9)",
+        "message": "Two text blocks overlap and may render unreadable.",
+        "rect": {
+          "left": 803.61,
+          "top": 556.5,
+          "right": 1179.02,
+          "bottom": 660.5,
+          "width": 375.41,
+          "height": 104
+        },
+        "containerSelector": "h2.hero-h1 > u:nth-of-type(1)",
+        "text": "numbers.",
+        "fixHint": "Give each block its own zone, or put data-layout-allow-overlap on the text or on a container inside the scene. A marker on the scene root does not apply. Decoration nobody needs to read can take data-layout-ignore.",
+        "dataAttributes": {},
+        "sourceFile": "compositions/scene-hook.html",
+        "bbox": {
+          "x": 803.61,
+          "y": 556.5,
+          "width": 375.41,
+          "height": 104
+        },
+        "firstSeen": 1.536,
+        "lastSeen": 3.492,
+        "occurrences": 15,
+        "heldMs": 1956,
+        "times": [
+          1.536,
+          1.676,
+          1.816,
+          1.955,
+          2.095,
+          2.235,
+          2.374,
+          2.514,
+          2.654,
+          2.793,
+          2.933,
+          3.073,
+          3.212,
+          3.352,
+          3.492
+        ]
+      },
+      {
+        "code": "content_overlap",
+        "severity": "error",
+        "time": 7.402,
+        "selector": "div.boundaries-split > div:nth-of-type(1) > p:nth-of-type(1)",
+        "message": "Two text blocks overlap and may render unreadable.",
+        "rect": {
+          "left": 792.67,
+          "top": 460.17,
+          "right": 1228.86,
+          "bottom": 501.77,
+          "width": 436.19,
+          "height": 41.6
+        },
+        "containerSelector": "span.toast-tag",
+        "text": "Commercial parcel fleets (15–250 vans), route telemetry, dispatch alerts",
+        "fixHint": "Give each block its own zone, or put data-layout-allow-overlap on the text or on a container inside the scene. A marker on the scene root does not apply. Decoration nobody needs to read can take data-layout-ignore.",
+        "dataAttributes": {},
+        "sourceFile": "compositions/scene-boundary.html",
+        "bbox": {
+          "x": 792.67,
+          "y": 460.17,
+          "width": 436.19,
+          "height": 41.6
+        },
+        "firstSeen": 7.402,
+        "lastSeen": 8.38,
+        "occurrences": 8,
+        "heldMs": 978.0000000000007,
+        "times": [
+          7.402,
+          7.542,
+          7.682,
+          7.821,
+          7.961,
+          8.101,
+          8.24,
+          8.38
+        ]
+      }
+    ],
+    "duration": 25,
+    "samples": [
+      1.389,
+      4.167,
+      6.944,
+      9.722,
+      12.5,
+      15.278,
+      18.056,
+      20.833,
+      23.611
+    ],
+    "transitionSamples": [],
+    "transitionSamplesDropped": 0,
+    "tolerance": 2,
+    "totalIssueCount": 11,
+    "truncated": false,
+    "faceCheck": {
+      "ran": true,
+      "candidates": 0,
+      "faces": 0
+    }
+  },
+  "motion": {
+    "ok": true,
+    "errorCount": 0,
+    "warningCount": 0,
+    "infoCount": 0,
+    "findings": [],
+    "enabled": false,
+    "samples": 0
+  },
+  "contrast": {
+    "ok": true,
+    "errorCount": 0,
+    "warningCount": 1,
+    "infoCount": 0,
+    "findings": [
+      {
+        "code": "contrast_aa_failure",
+        "severity": "warning",
+        "message": "Contrast is 4.13:1; WCAG AA requires 4.5:1.",
+        "text": "!",
+        "fg": "rgb(255,255,255)",
+        "bg": "rgb(172,112,27)",
+        "ratio": 4.13,
+        "requiredRatio": 4.5,
+        "suggestedColor": "rgb(19,19,19)",
+        "large": false,
+        "selector": "div > div:nth-of-type(2) > div > div:nth-of-type(1) > div > section:nth-of-type(2) > div:nth-of-type(4) > span",
+        "dataAttributes": {},
+        "sourceFile": "compositions/scene-boundary.html",
+        "bbox": {
+          "x": 796.671875,
+          "y": 552.359375,
+          "width": 24,
+          "height": 24
+        },
+        "time": 6.944,
+        "times": [
+          6.944
+        ]
+      }
+    ],
+    "enabled": true,
+    "samples": [
+      1.389,
+      6.944,
+      12.5,
+      18.056,
+      23.611
+    ],
+    "checked": 111,
+    "passed": 110
+  },
+  "craft": {
+    "ok": true,
+    "errorCount": 0,
+    "warningCount": 15,
+    "infoCount": 0,
+    "findings": [
+      {
+        "code": "first_frame_empty",
+        "severity": "warning",
+        "message": "Frame 0 shows only the background, and the first frame is the thumbnail on social players: have the title or key image already on screen at 0 s instead of entering from nothing; see references/review.md.",
+        "selector": "[data-composition-id]",
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        },
+        "time": 0
+      },
+      {
+        "code": "text_below_floor",
+        "severity": "warning",
+        "message": "Type floor is 28 px (2.6% of the 1080 px short side, what a phone can read) and 30 text elements stay under it for 0.5 s or more, the smallest \"EARLY PROJECT · IN DEVELOPMENT\" at 12 px: set reading text to at least 28 px, or put data-layout-ignore on text that is texture rather than reading; see references/look.md.",
+        "text": "EARLY PROJECT · IN DEVELOPMENT",
+        "selector": "span.ticker-badge",
+        "dataAttributes": {},
+        "sourceFile": "compositions/scene-hook.html",
+        "bbox": {
+          "x": 1573.59,
+          "y": 15,
+          "width": 239.41,
+          "height": 16
+        },
+        "time": 1.5,
+        "times": [
+          0.125,
+          1.5,
+          1.5,
+          1.5,
+          1.5,
+          1.5,
+          1.5,
+          1.5,
+          1.5,
+          1.625,
+          1.625,
+          1.625,
+          1.625,
+          1.625,
+          1.625,
+          1.625,
+          1.625,
+          1.625,
+          1.625,
+          1.625,
+          1.625,
+          1.625,
+          1.625,
+          1.625,
+          1.625,
+          1.625,
+          1.625,
+          1.625,
+          2,
+          2.25
+        ],
+        "fontPx": 12,
+        "floorPx": 28,
+        "seconds": 2,
+        "elements": [
+          {
+            "selector": "span.ticker-badge",
+            "text": "EARLY PROJECT · IN DEVELOPMENT",
+            "fontPx": 12,
+            "time": 1.5,
+            "seconds": 2
+          },
+          {
+            "selector": "header.vw-header > span:nth-of-type(1)",
+            "text": "ILLUSTRATIVE",
+            "fontPx": 12,
+            "time": 1.625,
+            "seconds": 1.875
+          },
+          {
+            "selector": "footer.vw-footer > span:nth-of-type(1)",
+            "text": "PARSER: CONTROLLED WORKFLOW",
+            "fontPx": 12,
+            "time": 1.625,
+            "seconds": 1.875
+          },
+          {
+            "selector": "footer.vw-footer > span:nth-of-type(2)",
+            "text": "STATUS: DESIGN PREVIEW",
+            "fontPx": 12,
+            "time": 1.625,
+            "seconds": 1.875
+          },
+          {
+            "selector": "strong.vw-badge-gap",
+            "text": "SHOWN AS A GAP",
+            "fontPx": 12.78,
+            "time": 2.25,
+            "seconds": 1.25
+          },
+          {
+            "selector": "strong.vw-badge-verified",
+            "text": "VERIFIED / FLAGGED",
+            "fontPx": 12.92,
+            "time": 2,
+            "seconds": 1.5
+          },
+          {
+            "selector": "span.ticker-left",
+            "text": "SYSTEM SPEC 0.9.4 // ALPHA BUILD",
+            "fontPx": 13,
+            "time": 1.5,
+            "seconds": 2
+          },
+          {
+            "selector": "div.paper-ticker > span:nth-of-type(2)",
+            "text": "EVIDENCE POLICY: MISSING AND CONFLICTING DATA STAYS VISIBLE",
+            "fontPx": 13,
+            "time": 1.5,
+            "seconds": 2
+          },
+          {
+            "selector": "div.nav-brand > small:nth-of-type(1)",
+            "text": "v0.9.dossier",
+            "fontPx": 13,
+            "time": 1.5,
+            "seconds": 2
+          },
+          {
+            "selector": "div.nav-tag",
+            "text": "PRIMARY-SOURCE VALIDATOR",
+            "fontPx": 13,
+            "time": 1.5,
+            "seconds": 2
+          },
+          {
+            "selector": "div.coord-bar > span:nth-of-type(1)",
+            "text": "ARCHITECTURAL FRAMEWORK // RADICAL VERIFIABILITY",
+            "fontPx": 13,
+            "time": 1.5,
+            "seconds": 2
+          },
+          {
+            "selector": "div.coord-bar > span:nth-of-type(2)",
+            "text": "[ SECTION: 00 / CORE THESIS ]",
+            "fontPx": 13,
+            "time": 1.5,
+            "seconds": 2
+          },
+          {
+            "selector": "div.kicker-pill",
+            "text": "EARLY PROJECT · IN DEVELOPMENT",
+            "fontPx": 13,
+            "time": 1.625,
+            "seconds": 1.875
+          },
+          {
+            "selector": "div.principles-row > div:nth-of-type(1) > b:nth-of-type(1)",
+            "text": "NO SILENT GUESSES",
+            "fontPx": 13,
+            "time": 1.625,
+            "seconds": 1.875
+          },
+          {
+            "selector": "div.principles-row > div:nth-of-type(1) > span:nth-of-type(1)",
+            "text": "Missing data is labelled",
+            "fontPx": 13,
+            "time": 1.625,
+            "seconds": 1.875
+          },
+          {
+            "selector": "div.principles-row > div:nth-of-type(2) > b:nth-of-type(1)",
+            "text": "SOURCE PARSED",
+            "fontPx": 13,
+            "time": 1.625,
+            "seconds": 1.875
+          },
+          {
+            "selector": "div.principles-row > div:nth-of-type(2) > span:nth-of-type(1)",
+            "text": "Public evidence first",
+            "fontPx": 13,
+            "time": 1.625,
+            "seconds": 1.875
+          },
+          {
+            "selector": "div.principles-row > div:nth-of-type(3) > b:nth-of-type(1)",
+            "text": "REPRODUCIBLE",
+            "fontPx": 13,
+            "time": 1.625,
+            "seconds": 1.875
+          },
+          {
+            "selector": "div.principles-row > div:nth-of-type(3) > span:nth-of-type(1)",
+            "text": "Deterministic audit traces",
+            "fontPx": 13,
+            "time": 1.625,
+            "seconds": 1.875
+          },
+          {
+            "selector": "header.vw-header > b:nth-of-type(1)",
+            "text": "■ VERIFICATION SPEC // PROTOCOL",
+            "fontPx": 13,
+            "time": 1.625,
+            "seconds": 1.875
+          },
+          {
+            "selector": "div.vw-body > div:nth-of-type(1) > span:nth-of-type(1)",
+            "text": "Source coverage",
+            "fontPx": 15,
+            "time": 1.625,
+            "seconds": 1.875
+          },
+          {
+            "selector": "div.vw-body > div:nth-of-type(1) > strong:nth-of-type(1)",
+            "text": "Tracked per run",
+            "fontPx": 15,
+            "time": 1.625,
+            "seconds": 1.875
+          },
+          {
+            "selector": "div.vw-body > div:nth-of-type(2) > span:nth-of-type(1)",
+            "text": "Numeric context",
+            "fontPx": 15,
+            "time": 1.625,
+            "seconds": 1.875
+          },
+          {
+            "selector": "div.vw-bar-wrap > strong:nth-of-type(1)",
+            "text": "YEAR · REGION · UNIT",
+            "fontPx": 15,
+            "time": 1.625,
+            "seconds": 1.875
+          },
+          {
+            "selector": "#vw-claim-row > span:nth-of-type(1)",
+            "text": "Claim status",
+            "fontPx": 15,
+            "time": 1.625,
+            "seconds": 1.875
+          },
+          {
+            "selector": "#vw-gap-row > span:nth-of-type(1)",
+            "text": "Unverified data",
+            "fontPx": 15,
+            "time": 1.625,
+            "seconds": 1.875
+          },
+          {
+            "selector": "blockquote.vw-quote",
+            "text": "“Findings without traceable records are flagged as non-verifiable data gaps.”",
+            "fontPx": 15,
+            "time": 1.625,
+            "seconds": 1.875
+          },
+          {
+            "selector": "#dark-kicker",
+            "text": "AUDIT CHECK // UNVERIFIED CHAT OUTPUT",
+            "fontPx": 16,
+            "time": 0.125,
+            "seconds": 3.375
+          },
+          {
+            "selector": "p.hero-sub",
+            "text": "Describe your product. AI agents research the market, check every source, and give you a report you can verify.",
+            "fontPx": 23,
+            "time": 1.625,
+            "seconds": 1.875
+          },
+          {
+            "selector": "div.nav-brand",
+            "text": "TRACER",
+            "fontPx": 24,
+            "time": 1.5,
+            "seconds": 2
+          }
+        ]
+      },
+      {
+        "code": "line_unread",
+        "severity": "warning",
+        "message": "\"Find out if your product idea has a market, with proof.\" (11 words) is on screen 1.96 s (±0.01 s), under its 2.85 s floor: hold it about 0.5 s + 0.3 s a word (3.80 s here) before it leaves or changes; see references/motion.md.",
+        "text": "Find out if your product idea has a market, with proof.",
+        "selector": "h2.hero-h1",
+        "dataAttributes": {},
+        "sourceFile": "compositions/scene-hook.html",
+        "bbox": {
+          "x": 96,
+          "y": 479.23,
+          "width": 929.03,
+          "height": 166.21000000000004
+        },
+        "time": 1.539,
+        "words": 11,
+        "seconds": 1.961,
+        "floorSeconds": 2.85,
+        "measured": [
+          {
+            "time": 1.25,
+            "opacity": null,
+            "heightPx": null
+          },
+          {
+            "time": 1.375,
+            "opacity": null,
+            "heightPx": null
+          },
+          {
+            "time": 1.5,
+            "opacity": 0.21,
+            "heightPx": 166
+          },
+          {
+            "time": 1.625,
+            "opacity": 0.92,
+            "heightPx": 166
+          },
+          {
+            "time": 1.75,
+            "opacity": 1,
+            "heightPx": 166
+          },
+          {
+            "time": 1.875,
+            "opacity": 1,
+            "heightPx": 166
+          },
+          {
+            "time": 2,
+            "opacity": 1,
+            "heightPx": 166
+          },
+          {
+            "time": 3,
+            "opacity": 1,
+            "heightPx": 166
+          },
+          {
+            "time": 3.125,
+            "opacity": 1,
+            "heightPx": 166
+          },
+          {
+            "time": 3.25,
+            "opacity": 1,
+            "heightPx": 166
+          },
+          {
+            "time": 3.375,
+            "opacity": 1,
+            "heightPx": 166
+          },
+          {
+            "time": 3.5,
+            "opacity": null,
+            "heightPx": null
+          },
+          {
+            "time": 3.625,
+            "opacity": null,
+            "heightPx": null
+          },
+          {
+            "time": 3.75,
+            "opacity": null,
+            "heightPx": null
+          }
+        ]
+      },
+      {
+        "code": "line_unread",
+        "severity": "warning",
+        "message": "\"Describe your product. AI agents research the market, che...\" (19 words) is on screen 1.96 s (±0.01 s), under its 4.65 s floor: hold it about 0.5 s + 0.3 s a word (6.20 s here) before it leaves or changes; see references/motion.md.",
+        "text": "Describe your product. AI agents research the market, check every source, and give you a report you can verify.",
+        "selector": "p.hero-sub",
+        "dataAttributes": {},
+        "sourceFile": "compositions/scene-hook.html",
+        "bbox": {
+          "x": 96,
+          "y": 665.66,
+          "width": 728.98,
+          "height": 62.02999999999997
+        },
+        "time": 1.539,
+        "words": 19,
+        "seconds": 1.961,
+        "floorSeconds": 4.65,
+        "measured": [
+          {
+            "time": 1.25,
+            "opacity": null,
+            "heightPx": null
+          },
+          {
+            "time": 1.375,
+            "opacity": null,
+            "heightPx": null
+          },
+          {
+            "time": 1.5,
+            "opacity": 0.21,
+            "heightPx": 62
+          },
+          {
+            "time": 1.625,
+            "opacity": 0.92,
+            "heightPx": 62
+          },
+          {
+            "time": 1.75,
+            "opacity": 1,
+            "heightPx": 62
+          },
+          {
+            "time": 1.875,
+            "opacity": 1,
+            "heightPx": 62
+          },
+          {
+            "time": 2,
+            "opacity": 1,
+            "heightPx": 62
+          },
+          {
+            "time": 3,
+            "opacity": 1,
+            "heightPx": 62
+          },
+          {
+            "time": 3.125,
+            "opacity": 1,
+            "heightPx": 62
+          },
+          {
+            "time": 3.25,
+            "opacity": 1,
+            "heightPx": 62
+          },
+          {
+            "time": 3.375,
+            "opacity": 1,
+            "heightPx": 62
+          },
+          {
+            "time": 3.5,
+            "opacity": null,
+            "heightPx": null
+          },
+          {
+            "time": 3.625,
+            "opacity": null,
+            "heightPx": null
+          },
+          {
+            "time": 3.75,
+            "opacity": null,
+            "heightPx": null
+          }
+        ]
+      },
+      {
+        "code": "text_below_floor",
+        "severity": "warning",
+        "message": "Type floor is 28 px (2.6% of the 1080 px short side, what a phone can read) and 35 text elements stay under it for 0.5 s or more, the smallest \"Product concept\" at 11 px: set reading text to at least 28 px, or put data-layout-ignore on text that is texture rather than reading; see references/look.md.",
+        "text": "Product concept",
+        "selector": "div.intake-fields > div:nth-of-type(1) > label:nth-of-type(1)",
+        "dataAttributes": {},
+        "sourceFile": "compositions/scene-boundary.html",
+        "bbox": {
+          "x": 138,
+          "y": 255,
+          "width": 108.91,
+          "height": 14
+        },
+        "time": 3.75,
+        "times": [
+          3.625,
+          3.625,
+          3.625,
+          3.625,
+          3.75,
+          3.75,
+          3.75,
+          3.75,
+          3.75,
+          3.75,
+          3.75,
+          3.75,
+          3.75,
+          3.75,
+          3.75,
+          3.75,
+          3.75,
+          3.75,
+          3.75,
+          3.75,
+          3.75,
+          3.75,
+          3.75,
+          3.75,
+          3.75,
+          3.75,
+          3.75,
+          3.75,
+          3.75,
+          3.75,
+          3.75,
+          3.75,
+          7.125,
+          7.375,
+          7.375
+        ],
+        "fontPx": 11,
+        "floorPx": 28,
+        "seconds": 4.75,
+        "elements": [
+          {
+            "selector": "div.intake-fields > div:nth-of-type(1) > label:nth-of-type(1)",
+            "text": "Product concept",
+            "fontPx": 11,
+            "time": 3.75,
+            "seconds": 4.75
+          },
+          {
+            "selector": "div.intake-fields > div:nth-of-type(2) > label:nth-of-type(1)",
+            "text": "Target customer",
+            "fontPx": 11,
+            "time": 3.75,
+            "seconds": 4.75
+          },
+          {
+            "selector": "div.intake-fields > div:nth-of-type(3) > label:nth-of-type(1)",
+            "text": "Geography & ACV price tier",
+            "fontPx": 11,
+            "time": 3.75,
+            "seconds": 4.75
+          },
+          {
+            "selector": "div.intake-fields > div:nth-of-type(4) > label:nth-of-type(1)",
+            "text": "Seeded competitors",
+            "fontPx": 11,
+            "time": 3.75,
+            "seconds": 4.75
+          },
+          {
+            "selector": "div.scope-strip > div:nth-of-type(1) > span:nth-of-type(1)",
+            "text": "Target customer",
+            "fontPx": 11,
+            "time": 3.75,
+            "seconds": 4.75
+          },
+          {
+            "selector": "div.scope-strip > div:nth-of-type(2) > span:nth-of-type(1)",
+            "text": "Region",
+            "fontPx": 11,
+            "time": 3.75,
+            "seconds": 4.75
+          },
+          {
+            "selector": "div.scope-strip > div:nth-of-type(3) > span:nth-of-type(1)",
+            "text": "Expected price",
+            "fontPx": 11,
+            "time": 3.75,
+            "seconds": 4.75
+          },
+          {
+            "selector": "div.boundaries-split > div:nth-of-type(1) > label:nth-of-type(1)",
+            "text": "Included market boundaries *",
+            "fontPx": 11,
+            "time": 3.75,
+            "seconds": 4.75
+          },
+          {
+            "selector": "div.boundaries-split > div:nth-of-type(2) > label:nth-of-type(1)",
+            "text": "Excluded market boundaries",
+            "fontPx": 11,
+            "time": 3.75,
+            "seconds": 4.75
+          },
+          {
+            "selector": "#pill-confirmed",
+            "text": "✓ BOUNDARY LOCKED",
+            "fontPx": 12.85,
+            "time": 7.125,
+            "seconds": 1.375
+          },
+          {
+            "selector": "div.top-note",
+            "text": "NO RESEARCH STARTS UNTIL SCOPE IS LOCKED",
+            "fontPx": 13,
+            "time": 3.625,
+            "seconds": 4.875
+          },
+          {
+            "selector": "#intake-card > div:nth-of-type(1)",
+            "text": "001 / PRODUCT INTAKE FORM",
+            "fontPx": 13,
+            "time": 3.75,
+            "seconds": 4.75
+          },
+          {
+            "selector": "div.intake-footer-note",
+            "text": "STATUS: DRAFT SAVED · NO SILENT SCOPE DRIFT",
+            "fontPx": 13,
+            "time": 3.75,
+            "seconds": 4.75
+          },
+          {
+            "selector": "div.gate-header > div:nth-of-type(1) > div:nth-of-type(1)",
+            "text": "002 / CONFIRM THE MARKET",
+            "fontPx": 13,
+            "time": 3.75,
+            "seconds": 4.75
+          },
+          {
+            "selector": "#pill-awaiting",
+            "text": "● AWAITING CONFIRMATION",
+            "fontPx": 13,
+            "time": 3.75,
+            "seconds": 3.375
+          },
+          {
+            "selector": "span.toast-tag",
+            "text": "✓ MARKET DEFINITION CONFIRMED",
+            "fontPx": 13.87,
+            "time": 7.375,
+            "seconds": 1.125
+          },
+          {
+            "selector": "#step-01",
+            "text": "01 DEFINE PRODUCT ✓",
+            "fontPx": 14,
+            "time": 3.625,
+            "seconds": 4.875
+          },
+          {
+            "selector": "#step-02",
+            "text": "02 CONFIRM MARKET",
+            "fontPx": 14,
+            "time": 3.625,
+            "seconds": 4.875
+          },
+          {
+            "selector": "div.flow-steps > span:nth-of-type(5)",
+            "text": "03 RESEARCH & AUDIT",
+            "fontPx": 14,
+            "time": 3.625,
+            "seconds": 4.875
+          },
+          {
+            "selector": "#confirm-btn > span:nth-of-type(1)",
+            "text": "Confirm market definition",
+            "fontPx": 14.72,
+            "time": 3.75,
+            "seconds": 4.75
+          },
+          {
+            "selector": "div.scope-strip > div:nth-of-type(1) > strong:nth-of-type(1)",
+            "text": "Regional courier fleets",
+            "fontPx": 15,
+            "time": 3.75,
+            "seconds": 4.75
+          },
+          {
+            "selector": "div.scope-strip > div:nth-of-type(2) > strong:nth-of-type(1)",
+            "text": "US-MIDWEST",
+            "fontPx": 15,
+            "time": 3.75,
+            "seconds": 4.75
+          },
+          {
+            "selector": "div.scope-strip > div:nth-of-type(3) > strong:nth-of-type(1)",
+            "text": "USD 10,000–14,000 / YR",
+            "fontPx": 15,
+            "time": 3.75,
+            "seconds": 4.75
+          },
+          {
+            "selector": "div.gate-warning > div:nth-of-type(1)",
+            "text": "Confirming locks the market definition for this run. It never silently expands scope later.",
+            "fontPx": 15,
+            "time": 3.75,
+            "seconds": 4.75
+          },
+          {
+            "selector": "div.gate-warning > div:nth-of-type(1) > strong:nth-of-type(1)",
+            "text": "This is a research gate.",
+            "fontPx": 15,
+            "time": 3.75,
+            "seconds": 4.75
+          },
+          {
+            "selector": "div.intake-fields > div:nth-of-type(1) > p:nth-of-type(1)",
+            "text": "B2B fleet telematics for regional couriers",
+            "fontPx": 16,
+            "time": 3.75,
+            "seconds": 4.75
+          },
+          {
+            "selector": "div.intake-fields > div:nth-of-type(2) > p:nth-of-type(1)",
+            "text": "Regional parcel & last-mile fleet operators",
+            "fontPx": 16,
+            "time": 3.75,
+            "seconds": 4.75
+          },
+          {
+            "selector": "div.intake-fields > div:nth-of-type(3) > p:nth-of-type(1)",
+            "text": "US-MIDWEST · $12,000 / year",
+            "fontPx": 16,
+            "time": 3.75,
+            "seconds": 4.75
+          },
+          {
+            "selector": "div.intake-fields > div:nth-of-type(4) > p:nth-of-type(1)",
+            "text": "Samsara · Motive · Geotab",
+            "fontPx": 16,
+            "time": 3.75,
+            "seconds": 4.75
+          },
+          {
+            "selector": "div.boundaries-split > div:nth-of-type(1) > p:nth-of-type(1)",
+            "text": "Commercial parcel fleets (15–250 vans), route telemetry, dispatch alerts",
+            "fontPx": 16,
+            "time": 3.75,
+            "seconds": 4.75
+          },
+          {
+            "selector": "div.boundaries-split > div:nth-of-type(2) > p:nth-of-type(1)",
+            "text": "Consumer dashcams, long-haul Class-8 freight, hardware-only OEMs",
+            "fontPx": 16,
+            "time": 3.75,
+            "seconds": 4.75
+          },
+          {
+            "selector": "div.check-row > span:nth-of-type(2)",
+            "text": "I confirm this is the market definition for this run.",
+            "fontPx": 16,
+            "time": 3.75,
+            "seconds": 4.75
+          },
+          {
+            "selector": "p.gate-sub",
+            "text": "Statistics and competitor results depend on this definition. Confirm the scope before agents run.",
+            "fontPx": 17,
+            "time": 3.75,
+            "seconds": 4.75
+          },
+          {
+            "selector": "#confirmed-toast > p:nth-of-type(1)",
+            "text": "Launching 3 bounded concurrent research agents against locked scope — max 2 rounds, 4 queries, 10 sources each.",
+            "fontPx": 18.82,
+            "time": 7.375,
+            "seconds": 1.125
+          },
+          {
+            "selector": "#intake-card > h3:nth-of-type(1)",
+            "text": "Specimen hypothesis",
+            "fontPx": 26,
+            "time": 3.75,
+            "seconds": 4.75
+          }
+        ]
+      },
+      {
+        "code": "line_unread",
+        "severity": "warning",
+        "message": "\"The research boundary is set.\" (5 words) is on screen 1.13 s (±0.01 s), under its 1.50 s floor: hold it about 0.5 s + 0.3 s a word (2.00 s here) before it leaves or changes; see references/motion.md.",
+        "text": "The research boundary is set.",
+        "selector": "#confirmed-toast > h3:nth-of-type(1)",
+        "dataAttributes": {},
+        "sourceFile": "compositions/scene-boundary.html",
+        "bbox": {
+          "x": 611.34,
+          "y": 508.59,
+          "width": 617.2999999999998,
+          "height": 55.45999999999998
+        },
+        "time": 7.367,
+        "words": 5,
+        "seconds": 1.133,
+        "floorSeconds": 1.5,
+        "measured": [
+          {
+            "time": 7,
+            "opacity": null,
+            "heightPx": null
+          },
+          {
+            "time": 7.125,
+            "opacity": null,
+            "heightPx": null
+          },
+          {
+            "time": 7.25,
+            "opacity": null,
+            "heightPx": null
+          },
+          {
+            "time": 7.375,
+            "opacity": 0.53,
+            "heightPx": 55
+          },
+          {
+            "time": 7.5,
+            "opacity": 0.99,
+            "heightPx": 56
+          },
+          {
+            "time": 7.625,
+            "opacity": 1,
+            "heightPx": 56
+          },
+          {
+            "time": 7.75,
+            "opacity": 1,
+            "heightPx": 56
+          },
+          {
+            "time": 8,
+            "opacity": 1,
+            "heightPx": 56
+          },
+          {
+            "time": 8.125,
+            "opacity": 1,
+            "heightPx": 56
+          },
+          {
+            "time": 8.25,
+            "opacity": 1,
+            "heightPx": 56
+          },
+          {
+            "time": 8.375,
+            "opacity": 1,
+            "heightPx": 56
+          },
+          {
+            "time": 8.5,
+            "opacity": null,
+            "heightPx": null
+          },
+          {
+            "time": 8.625,
+            "opacity": null,
+            "heightPx": null
+          },
+          {
+            "time": 8.75,
+            "opacity": null,
+            "heightPx": null
+          }
+        ]
+      },
+      {
+        "code": "line_unread",
+        "severity": "warning",
+        "message": "\"Launching 3 bounded concurrent research agents against lo...\" (17 words) is on screen 1.13 s (±0.01 s), under its 4.20 s floor: hold it about 0.5 s + 0.3 s a word (5.60 s here) before it leaves or changes; see references/motion.md.",
+        "text": "Launching 3 bounded concurrent research agents against locked scope — max 2 rounds, 4 queries, 10 sources each.",
+        "selector": "#confirmed-toast > p:nth-of-type(1)",
+        "dataAttributes": {},
+        "sourceFile": "compositions/scene-boundary.html",
+        "bbox": {
+          "x": 611.34,
+          "y": 577.92,
+          "width": 663.2199999999999,
+          "height": 51.00999999999999
+        },
+        "time": 7.367,
+        "words": 17,
+        "seconds": 1.133,
+        "floorSeconds": 4.2,
+        "measured": [
+          {
+            "time": 7,
+            "opacity": null,
+            "heightPx": null
+          },
+          {
+            "time": 7.125,
+            "opacity": null,
+            "heightPx": null
+          },
+          {
+            "time": 7.25,
+            "opacity": null,
+            "heightPx": null
+          },
+          {
+            "time": 7.375,
+            "opacity": 0.53,
+            "heightPx": 51
+          },
+          {
+            "time": 7.5,
+            "opacity": 0.99,
+            "heightPx": 51
+          },
+          {
+            "time": 7.625,
+            "opacity": 1,
+            "heightPx": 52
+          },
+          {
+            "time": 7.75,
+            "opacity": 1,
+            "heightPx": 52
+          },
+          {
+            "time": 8,
+            "opacity": 1,
+            "heightPx": 52
+          },
+          {
+            "time": 8.125,
+            "opacity": 1,
+            "heightPx": 52
+          },
+          {
+            "time": 8.25,
+            "opacity": 1,
+            "heightPx": 52
+          },
+          {
+            "time": 8.375,
+            "opacity": 1,
+            "heightPx": 52
+          },
+          {
+            "time": 8.5,
+            "opacity": null,
+            "heightPx": null
+          },
+          {
+            "time": 8.625,
+            "opacity": null,
+            "heightPx": null
+          },
+          {
+            "time": 8.75,
+            "opacity": null,
+            "heightPx": null
+          }
+        ]
+      },
+      {
+        "code": "text_below_floor",
+        "severity": "warning",
+        "message": "Type floor is 28 px (2.6% of the 1080 px short side, what a phone can read) and 39 text elements stay under it for 0.5 s or more, the smallest \"COMPLETED\" at 11 px: set reading text to at least 28 px, or put data-layout-ignore on text that is texture rather than reading; see references/look.md.",
+        "text": "COMPLETED",
+        "selector": "#agent-1 > div:nth-of-type(1) > span:nth-of-type(2)",
+        "dataAttributes": {},
+        "sourceFile": "compositions/scene-engine.html",
+        "bbox": {
+          "x": 552.11,
+          "y": 266.78,
+          "width": 65.89,
+          "height": 14
+        },
+        "time": 9.375,
+        "times": [
+          8.75,
+          8.75,
+          9.375,
+          9.375,
+          9.375,
+          9.375,
+          9.375,
+          9.375,
+          9.875,
+          9.875,
+          9.875,
+          9.875,
+          9.875,
+          9.875,
+          10.375,
+          10.375,
+          10.375,
+          10.375,
+          10.375,
+          10.375,
+          13,
+          13,
+          13.25,
+          13.25,
+          13.25,
+          13.25,
+          13.25,
+          13.25,
+          13.25,
+          13.25,
+          13.25,
+          13.25,
+          13.25,
+          13.375,
+          13.375,
+          13.375,
+          13.5,
+          13.5,
+          13.5
+        ],
+        "fontPx": 11,
+        "floorPx": 28,
+        "seconds": 6.125,
+        "elements": [
+          {
+            "selector": "#agent-1 > div:nth-of-type(1) > span:nth-of-type(2)",
+            "text": "COMPLETED",
+            "fontPx": 11,
+            "time": 9.375,
+            "seconds": 6.125
+          },
+          {
+            "selector": "#agent-2 > div:nth-of-type(1) > span:nth-of-type(2)",
+            "text": "COMPLETED",
+            "fontPx": 11,
+            "time": 9.875,
+            "seconds": 5.625
+          },
+          {
+            "selector": "span.agent-badge.warn",
+            "text": "PARTIAL · HONEST GAP",
+            "fontPx": 11,
+            "time": 10.375,
+            "seconds": 5.125
+          },
+          {
+            "selector": "#v-rule-1 > div:nth-of-type(1)",
+            "text": "EXCERPT MATCHING",
+            "fontPx": 11,
+            "time": 13.25,
+            "seconds": 2.25
+          },
+          {
+            "selector": "#v-rule-2 > div:nth-of-type(1)",
+            "text": "EVIDENCE GRADING",
+            "fontPx": 11,
+            "time": 13.25,
+            "seconds": 2.25
+          },
+          {
+            "selector": "#v-rule-3 > div:nth-of-type(1)",
+            "text": "THEME REFUSAL GATE",
+            "fontPx": 11,
+            "time": 13.375,
+            "seconds": 2.125
+          },
+          {
+            "selector": "#v-rule-4 > div:nth-of-type(1)",
+            "text": "PARTIAL RUN ISOLATION",
+            "fontPx": 11,
+            "time": 13.5,
+            "seconds": 2
+          },
+          {
+            "selector": "#agent-1 > div:nth-of-type(1) > span:nth-of-type(1)",
+            "text": "AGENT 01 // TAVILY + PYTHON",
+            "fontPx": 12,
+            "time": 9.375,
+            "seconds": 6.125
+          },
+          {
+            "selector": "#agent-1 > div:nth-of-type(3) > span:nth-of-type(1)",
+            "text": "2 ROUNDS · 4 QUERIES",
+            "fontPx": 12,
+            "time": 9.375,
+            "seconds": 6.125
+          },
+          {
+            "selector": "#agent-1 > div:nth-of-type(3) > span:nth-of-type(2)",
+            "text": "10 SOURCES MAX · 120s",
+            "fontPx": 12,
+            "time": 9.375,
+            "seconds": 6.125
+          },
+          {
+            "selector": "#agent-2 > div:nth-of-type(1) > span:nth-of-type(1)",
+            "text": "AGENT 02 // COMPETITORS",
+            "fontPx": 12,
+            "time": 9.875,
+            "seconds": 5.625
+          },
+          {
+            "selector": "#agent-2 > div:nth-of-type(3) > span:nth-of-type(1)",
+            "text": "2 ROUNDS · 4 QUERIES",
+            "fontPx": 12,
+            "time": 9.875,
+            "seconds": 5.625
+          },
+          {
+            "selector": "#agent-2 > div:nth-of-type(3) > span:nth-of-type(2)",
+            "text": "10 SOURCES MAX · 120s",
+            "fontPx": 12,
+            "time": 9.875,
+            "seconds": 5.625
+          },
+          {
+            "selector": "#agent-3 > div:nth-of-type(1) > span:nth-of-type(1)",
+            "text": "AGENT 03 // CUSTOMER VOICE",
+            "fontPx": 12,
+            "time": 10.375,
+            "seconds": 5.125
+          },
+          {
+            "selector": "#agent-3 > div:nth-of-type(3) > span:nth-of-type(1)",
+            "text": "2 ROUNDS · 4 QUERIES",
+            "fontPx": 12,
+            "time": 10.375,
+            "seconds": 5.125
+          },
+          {
+            "selector": "#agent-3 > div:nth-of-type(3) > span:nth-of-type(2)",
+            "text": "10 SOURCES MAX · 120s",
+            "fontPx": 12,
+            "time": 10.375,
+            "seconds": 5.125
+          },
+          {
+            "selector": "div.verifier-title > span:nth-of-type(1)",
+            "text": "ZERO LLM GUESSING",
+            "fontPx": 12,
+            "time": 13,
+            "seconds": 2.5
+          },
+          {
+            "selector": "span.v-chip.chip-exact",
+            "text": "EXACT",
+            "fontPx": 12,
+            "time": 13.25,
+            "seconds": 2.25
+          },
+          {
+            "selector": "span.v-chip.chip-fuzzy",
+            "text": "FUZZY",
+            "fontPx": 12,
+            "time": 13.25,
+            "seconds": 2.25
+          },
+          {
+            "selector": "span.v-chip.chip-missing",
+            "text": "MISSING",
+            "fontPx": 12,
+            "time": 13.25,
+            "seconds": 2.25
+          },
+          {
+            "selector": "#v-rule-2 > div:nth-of-type(2) > span:nth-of-type(1)",
+            "text": "GRADE A",
+            "fontPx": 12,
+            "time": 13.25,
+            "seconds": 2.25
+          },
+          {
+            "selector": "#v-rule-2 > div:nth-of-type(2) > span:nth-of-type(2)",
+            "text": "B",
+            "fontPx": 12,
+            "time": 13.25,
+            "seconds": 2.25
+          },
+          {
+            "selector": "#v-rule-2 > div:nth-of-type(2) > span:nth-of-type(3)",
+            "text": "C",
+            "fontPx": 12,
+            "time": 13.25,
+            "seconds": 2.25
+          },
+          {
+            "selector": "#v-rule-2 > div:nth-of-type(2) > span:nth-of-type(4)",
+            "text": "D",
+            "fontPx": 12,
+            "time": 13.25,
+            "seconds": 2.25
+          },
+          {
+            "selector": "div.header-eyebrow",
+            "text": "003 / CONCURRENT ENGINE · LIKELIHOOD PROOF",
+            "fontPx": 13,
+            "time": 8.75,
+            "seconds": 6.75
+          },
+          {
+            "selector": "div.contrast-chip",
+            "text": "NOT 40 OPEN TABS · 3 BOUNDED AGENTS",
+            "fontPx": 13,
+            "time": 8.75,
+            "seconds": 6.75
+          },
+          {
+            "selector": "div.verifier-subtitle",
+            "text": "EXACT STRING & NUMERIC AUDIT AGAINST STORED SOURCE SNAPSHOTS",
+            "fontPx": 13,
+            "time": 13,
+            "seconds": 2.5
+          },
+          {
+            "selector": "#v-rule-1 > p:nth-of-type(1)",
+            "text": "Every claim excerpt is checked deterministically against retained snapshot text.",
+            "fontPx": 13,
+            "time": 13.25,
+            "seconds": 2.25
+          },
+          {
+            "selector": "#v-rule-2 > p:nth-of-type(1)",
+            "text": "Primary filings, vendor pages, and secondary summaries are graded A through D.",
+            "fontPx": 13,
+            "time": 13.25,
+            "seconds": 2.25
+          },
+          {
+            "selector": "#v-rule-3 > p:nth-of-type(1)",
+            "text": "Unverified feedback themes are rejected instead of padded into consensus.",
+            "fontPx": 13,
+            "time": 13.375,
+            "seconds": 2.125
+          },
+          {
+            "selector": "#v-rule-4 > p:nth-of-type(1)",
+            "text": "Provider timeouts surface a warning and data gap — never synthetic filler.",
+            "fontPx": 13,
+            "time": 13.5,
+            "seconds": 2
+          },
+          {
+            "selector": "#agent-1 > p:nth-of-type(1)",
+            "text": "Captures base year, region, and unit-explicit figures from primary sources.",
+            "fontPx": 15,
+            "time": 9.375,
+            "seconds": 6.125
+          },
+          {
+            "selector": "#agent-2 > p:nth-of-type(1)",
+            "text": "Separates user-listed vs discovered players; keeps unpublished pricing unknown.",
+            "fontPx": 15,
+            "time": 9.875,
+            "seconds": 5.625
+          },
+          {
+            "selector": "#agent-3 > p:nth-of-type(1)",
+            "text": "Groups permitted public feedback; never fabricates themes when sample is thin.",
+            "fontPx": 15,
+            "time": 10.375,
+            "seconds": 5.125
+          },
+          {
+            "selector": "#v-rule-3 > strong:nth-of-type(1)",
+            "text": "Refuses themes <3 sources or <2 verified mentions",
+            "fontPx": 17,
+            "time": 13.375,
+            "seconds": 2.125
+          },
+          {
+            "selector": "#v-rule-4 > strong:nth-of-type(1)",
+            "text": "Explicit gap preserved on partial runs",
+            "fontPx": 17,
+            "time": 13.5,
+            "seconds": 2
+          },
+          {
+            "selector": "#agent-1 > h3:nth-of-type(1)",
+            "text": "Market statistics",
+            "fontPx": 27,
+            "time": 9.375,
+            "seconds": 6.125
+          },
+          {
+            "selector": "#agent-2 > h3:nth-of-type(1)",
+            "text": "Competitor research",
+            "fontPx": 27,
+            "time": 9.875,
+            "seconds": 5.625
+          },
+          {
+            "selector": "#agent-3 > h3:nth-of-type(1)",
+            "text": "Customer voice",
+            "fontPx": 27,
+            "time": 10.375,
+            "seconds": 5.125
+          }
+        ]
+      },
+      {
+        "code": "line_unread",
+        "severity": "warning",
+        "message": "\"Every claim excerpt is checked deterministically against ...\" (10 words) is on screen 2.33 s (±0.01 s), under its 2.63 s floor: hold it about 0.5 s + 0.3 s a word (3.50 s here) before it leaves or changes; see references/motion.md.",
+        "text": "Every claim excerpt is checked deterministically against retained snapshot text.",
+        "selector": "#v-rule-1 > p:nth-of-type(1)",
+        "dataAttributes": {},
+        "sourceFile": "compositions/scene-engine.html",
+        "bbox": {
+          "x": 151,
+          "y": 919.93,
+          "width": 343.13,
+          "height": 34.18999999999994
+        },
+        "time": 13.172,
+        "words": 10,
+        "seconds": 2.328,
+        "floorSeconds": 2.625,
+        "measured": [
+          {
+            "time": 12.875,
+            "opacity": null,
+            "heightPx": null
+          },
+          {
+            "time": 13,
+            "opacity": null,
+            "heightPx": null
+          },
+          {
+            "time": 13.125,
+            "opacity": null,
+            "heightPx": null
+          },
+          {
+            "time": 13.25,
+            "opacity": 0.96,
+            "heightPx": 34
+          },
+          {
+            "time": 13.375,
+            "opacity": 1,
+            "heightPx": 34
+          },
+          {
+            "time": 13.5,
+            "opacity": 1,
+            "heightPx": 34
+          },
+          {
+            "time": 13.625,
+            "opacity": 1,
+            "heightPx": 34
+          },
+          {
+            "time": 15,
+            "opacity": 1,
+            "heightPx": 34
+          },
+          {
+            "time": 15.125,
+            "opacity": 1,
+            "heightPx": 34
+          },
+          {
+            "time": 15.25,
+            "opacity": 1,
+            "heightPx": 34
+          },
+          {
+            "time": 15.375,
+            "opacity": 1,
+            "heightPx": 34
+          },
+          {
+            "time": 15.5,
+            "opacity": null,
+            "heightPx": null
+          },
+          {
+            "time": 15.625,
+            "opacity": null,
+            "heightPx": null
+          },
+          {
+            "time": 15.75,
+            "opacity": null,
+            "heightPx": null
+          }
+        ]
+      },
+      {
+        "code": "line_unread",
+        "severity": "warning",
+        "message": "\"Primary filings, vendor pages, and secondary summaries ar...\" (12 words) is on screen 2.27 s (±0.01 s), under its 3.07 s floor: hold it about 0.5 s + 0.3 s a word (4.10 s here) before it leaves or changes; see references/motion.md.",
+        "text": "Primary filings, vendor pages, and secondary summaries are graded A through D.",
+        "selector": "#v-rule-2 > p:nth-of-type(1)",
+        "dataAttributes": {},
+        "sourceFile": "compositions/scene-engine.html",
+        "bbox": {
+          "x": 570.5,
+          "y": 925.49,
+          "width": 349.72,
+          "height": 34.190000000000055
+        },
+        "time": 13.234,
+        "words": 12,
+        "seconds": 2.266,
+        "floorSeconds": 3.075,
+        "measured": [
+          {
+            "time": 12.875,
+            "opacity": null,
+            "heightPx": null
+          },
+          {
+            "time": 13,
+            "opacity": null,
+            "heightPx": null
+          },
+          {
+            "time": 13.125,
+            "opacity": null,
+            "heightPx": null
+          },
+          {
+            "time": 13.25,
+            "opacity": 0.5,
+            "heightPx": 34
+          },
+          {
+            "time": 13.375,
+            "opacity": 0.99,
+            "heightPx": 34
+          },
+          {
+            "time": 13.5,
+            "opacity": 1,
+            "heightPx": 34
+          },
+          {
+            "time": 13.625,
+            "opacity": 1,
+            "heightPx": 34
+          },
+          {
+            "time": 15,
+            "opacity": 1,
+            "heightPx": 34
+          },
+          {
+            "time": 15.125,
+            "opacity": 1,
+            "heightPx": 34
+          },
+          {
+            "time": 15.25,
+            "opacity": 1,
+            "heightPx": 34
+          },
+          {
+            "time": 15.375,
+            "opacity": 1,
+            "heightPx": 34
+          },
+          {
+            "time": 15.5,
+            "opacity": null,
+            "heightPx": null
+          },
+          {
+            "time": 15.625,
+            "opacity": null,
+            "heightPx": null
+          },
+          {
+            "time": 15.75,
+            "opacity": null,
+            "heightPx": null
+          }
+        ]
+      },
+      {
+        "code": "line_unread",
+        "severity": "warning",
+        "message": "\"Unverified feedback themes are rejected instead of padded...\" (10 words) is on screen 2.16 s (±0.01 s), under its 2.63 s floor: hold it about 0.5 s + 0.3 s a word (3.50 s here) before it leaves or changes; see references/motion.md.",
+        "text": "Unverified feedback themes are rejected instead of padded into consensus.",
+        "selector": "#v-rule-3 > p:nth-of-type(1)",
+        "dataAttributes": {},
+        "sourceFile": "compositions/scene-engine.html",
+        "bbox": {
+          "x": 990,
+          "y": 939.72,
+          "width": 315.28,
+          "height": 34.17999999999995
+        },
+        "time": 13.336,
+        "words": 10,
+        "seconds": 2.164,
+        "floorSeconds": 2.625,
+        "measured": [
+          {
+            "time": 13,
+            "opacity": null,
+            "heightPx": null
+          },
+          {
+            "time": 13.125,
+            "opacity": null,
+            "heightPx": null
+          },
+          {
+            "time": 13.25,
+            "opacity": null,
+            "heightPx": null
+          },
+          {
+            "time": 13.375,
+            "opacity": 0.83,
+            "heightPx": 34
+          },
+          {
+            "time": 13.5,
+            "opacity": 1,
+            "heightPx": 34
+          },
+          {
+            "time": 13.625,
+            "opacity": 1,
+            "heightPx": 34
+          },
+          {
+            "time": 13.75,
+            "opacity": 1,
+            "heightPx": 34
+          },
+          {
+            "time": 15,
+            "opacity": 1,
+            "heightPx": 34
+          },
+          {
+            "time": 15.125,
+            "opacity": 1,
+            "heightPx": 34
+          },
+          {
+            "time": 15.25,
+            "opacity": 1,
+            "heightPx": 34
+          },
+          {
+            "time": 15.375,
+            "opacity": 1,
+            "heightPx": 34
+          },
+          {
+            "time": 15.5,
+            "opacity": null,
+            "heightPx": null
+          },
+          {
+            "time": 15.625,
+            "opacity": null,
+            "heightPx": null
+          },
+          {
+            "time": 15.75,
+            "opacity": null,
+            "heightPx": null
+          }
+        ]
+      },
+      {
+        "code": "line_unread",
+        "severity": "warning",
+        "message": "\"Provider timeouts surface a warning and data gap — never ...\" (11 words) is on screen 2.06 s (±0.01 s), under its 2.85 s floor: hold it about 0.5 s + 0.3 s a word (3.80 s here) before it leaves or changes; see references/motion.md.",
+        "text": "Provider timeouts surface a warning and data gap — never synthetic filler.",
+        "selector": "#v-rule-4 > p:nth-of-type(1)",
+        "dataAttributes": {},
+        "sourceFile": "compositions/scene-engine.html",
+        "bbox": {
+          "x": 1409.5,
+          "y": 916.07,
+          "width": 322.94000000000005,
+          "height": 34.18999999999994
+        },
+        "time": 13.438,
+        "words": 11,
+        "seconds": 2.063,
+        "floorSeconds": 2.85,
+        "measured": [
+          {
+            "time": 13.125,
+            "opacity": null,
+            "heightPx": null
+          },
+          {
+            "time": 13.25,
+            "opacity": null,
+            "heightPx": null
+          },
+          {
+            "time": 13.375,
+            "opacity": null,
+            "heightPx": null
+          },
+          {
+            "time": 13.5,
+            "opacity": 0.95,
+            "heightPx": 34
+          },
+          {
+            "time": 13.625,
+            "opacity": 1,
+            "heightPx": 34
+          },
+          {
+            "time": 13.75,
+            "opacity": 1,
+            "heightPx": 34
+          },
+          {
+            "time": 13.875,
+            "opacity": 1,
+            "heightPx": 34
+          },
+          {
+            "time": 15,
+            "opacity": 1,
+            "heightPx": 34
+          },
+          {
+            "time": 15.125,
+            "opacity": 1,
+            "heightPx": 34
+          },
+          {
+            "time": 15.25,
+            "opacity": 1,
+            "heightPx": 34
+          },
+          {
+            "time": 15.375,
+            "opacity": 1,
+            "heightPx": 34
+          },
+          {
+            "time": 15.5,
+            "opacity": null,
+            "heightPx": null
+          },
+          {
+            "time": 15.625,
+            "opacity": null,
+            "heightPx": null
+          },
+          {
+            "time": 15.75,
+            "opacity": null,
+            "heightPx": null
+          }
+        ]
+      },
+      {
+        "code": "text_below_floor",
+        "severity": "warning",
+        "message": "Type floor is 28 px (2.6% of the 1080 px short side, what a phone can read) and 36 text elements stay under it for 0.5 s or more, the smallest \"DOSSIER #TR-9042 · TARGET HYPOTHESIS\" at 12 px: set reading text to at least 28 px, or put data-layout-ignore on text that is texture rather than reading; see references/look.md.",
+        "text": "DOSSIER #TR-9042 · TARGET HYPOTHESIS",
+        "selector": "div.dossier-kicker",
+        "dataAttributes": {},
+        "sourceFile": "compositions/scene-dossier.html",
+        "bbox": {
+          "x": 142,
+          "y": 269.2,
+          "width": 280.81,
+          "height": 16
+        },
+        "time": 15.625,
+        "times": [
+          15.625,
+          15.625,
+          15.625,
+          15.625,
+          15.625,
+          15.625,
+          16,
+          16,
+          16,
+          16,
+          16,
+          16,
+          16.125,
+          16.125,
+          16.125,
+          16.25,
+          16.25,
+          16.25,
+          16.25,
+          16.25,
+          16.25,
+          16.375,
+          16.375,
+          16.375,
+          16.375,
+          16.375,
+          16.375,
+          17.625,
+          17.625,
+          17.625,
+          17.625,
+          18.625,
+          18.625,
+          19.25,
+          19.25,
+          19.25
+        ],
+        "fontPx": 12,
+        "floorPx": 28,
+        "seconds": 5.875,
+        "elements": [
+          {
+            "selector": "div.dossier-kicker",
+            "text": "DOSSIER #TR-9042 · TARGET HYPOTHESIS",
+            "fontPx": 12,
+            "time": 15.625,
+            "seconds": 5.875
+          },
+          {
+            "selector": "div.dossier-tags > span:nth-of-type(1)",
+            "text": "GEOGRAPHY: US-MIDWEST",
+            "fontPx": 12,
+            "time": 15.625,
+            "seconds": 5.875
+          },
+          {
+            "selector": "div.dossier-tags > span:nth-of-type(2)",
+            "text": "ACV TIER: $12K/YR",
+            "fontPx": 12,
+            "time": 15.625,
+            "seconds": 5.875
+          },
+          {
+            "selector": "div.dossier-tags > strong:nth-of-type(1)",
+            "text": "ILLUSTRATIVE",
+            "fontPx": 12,
+            "time": 15.625,
+            "seconds": 5.875
+          },
+          {
+            "selector": "footer.dossier-footer > span:nth-of-type(1)",
+            "text": "IMMUTABLE RUN SNAPSHOT · SHA-256: 8f9b402e1c9447...",
+            "fontPx": 12,
+            "time": 15.625,
+            "seconds": 5.875
+          },
+          {
+            "selector": "footer.dossier-footer > span:nth-of-type(2)",
+            "text": "SPECIMEN DOSSIER · v0.9 ILLUSTRATIVE PREVIEW",
+            "fontPx": 12,
+            "time": 15.625,
+            "seconds": 5.875
+          },
+          {
+            "selector": "#dim-1 > span:nth-of-type(1)",
+            "text": "01",
+            "fontPx": 12,
+            "time": 16,
+            "seconds": 5.5
+          },
+          {
+            "selector": "#dim-1 > span:nth-of-type(2)",
+            "text": "Favourable",
+            "fontPx": 12,
+            "time": 16,
+            "seconds": 5.5
+          },
+          {
+            "selector": "#dim-2 > span:nth-of-type(1)",
+            "text": "02",
+            "fontPx": 12,
+            "time": 16,
+            "seconds": 5.5
+          },
+          {
+            "selector": "#dim-2 > span:nth-of-type(2)",
+            "text": "Mixed",
+            "fontPx": 12,
+            "time": 16,
+            "seconds": 5.5
+          },
+          {
+            "selector": "#dim-3 > span:nth-of-type(1)",
+            "text": "03",
+            "fontPx": 12,
+            "time": 16.125,
+            "seconds": 5.375
+          },
+          {
+            "selector": "#dim-3 > span:nth-of-type(2)",
+            "text": "Favourable",
+            "fontPx": 12,
+            "time": 16.125,
+            "seconds": 5.375
+          },
+          {
+            "selector": "#dim-4 > span:nth-of-type(1)",
+            "text": "04",
+            "fontPx": 12,
+            "time": 16.25,
+            "seconds": 5.25
+          },
+          {
+            "selector": "#dim-4 > span:nth-of-type(2)",
+            "text": "Mixed",
+            "fontPx": 12,
+            "time": 16.25,
+            "seconds": 5.25
+          },
+          {
+            "selector": "#dim-5 > span:nth-of-type(1)",
+            "text": "05",
+            "fontPx": 12,
+            "time": 16.25,
+            "seconds": 5.25
+          },
+          {
+            "selector": "#dim-5 > span:nth-of-type(2)",
+            "text": "Favourable",
+            "fontPx": 12,
+            "time": 16.25,
+            "seconds": 5.25
+          },
+          {
+            "selector": "#dim-6 > span:nth-of-type(1)",
+            "text": "06",
+            "fontPx": 12,
+            "time": 16.375,
+            "seconds": 5.125
+          },
+          {
+            "selector": "span.dim-rating.rate-gap",
+            "text": "DATA GAP",
+            "fontPx": 12,
+            "time": 16.375,
+            "seconds": 5.125
+          },
+          {
+            "selector": "#dim-7 > span:nth-of-type(1)",
+            "text": "07",
+            "fontPx": 12,
+            "time": 16.375,
+            "seconds": 5.125
+          },
+          {
+            "selector": "#dim-7 > span:nth-of-type(2)",
+            "text": "Mixed",
+            "fontPx": 12,
+            "time": 16.375,
+            "seconds": 5.125
+          },
+          {
+            "selector": "div.claim-meta > b:nth-of-type(1)",
+            "text": "■ VERIFIED CLAIM #42-B · EXACT EXCERPT MATCH",
+            "fontPx": 12,
+            "time": 17.625,
+            "seconds": 3.875
+          },
+          {
+            "selector": "span.claim-grade",
+            "text": "GRADE A · PRIMARY CITATION",
+            "fontPx": 12,
+            "time": 17.625,
+            "seconds": 3.875
+          },
+          {
+            "selector": "span.gap-badge",
+            "text": "HONEST DATA GAP · 06",
+            "fontPx": 12,
+            "time": 18.625,
+            "seconds": 2.875
+          },
+          {
+            "selector": "span.export-label",
+            "text": "SHAREABLE DOSSIER",
+            "fontPx": 12,
+            "time": 19.25,
+            "seconds": 2.25
+          },
+          {
+            "selector": "div.claim-source-link",
+            "text": "↗ 2-click source excerpt, publication date & evidence metadata",
+            "fontPx": 13,
+            "time": 17.625,
+            "seconds": 3.875
+          },
+          {
+            "selector": "#pill-pdf",
+            "text": "EXPORT: PDF (ReportLab)",
+            "fontPx": 13,
+            "time": 19.25,
+            "seconds": 2.25
+          },
+          {
+            "selector": "#pill-json",
+            "text": "JSON",
+            "fontPx": 13,
+            "time": 19.25,
+            "seconds": 2.25
+          },
+          {
+            "selector": "#gap-callout > p:nth-of-type(1)",
+            "text": "Distribution ease: Insufficient verified sources retained — flagged as a gap, never guessed.",
+            "fontPx": 15,
+            "time": 18.625,
+            "seconds": 2.875
+          },
+          {
+            "selector": "#dim-1 > div:nth-of-type(1)",
+            "text": "Demand urgency",
+            "fontPx": 17,
+            "time": 16,
+            "seconds": 5.5
+          },
+          {
+            "selector": "#dim-2 > div:nth-of-type(1)",
+            "text": "Willingness to pay",
+            "fontPx": 17,
+            "time": 16,
+            "seconds": 5.5
+          },
+          {
+            "selector": "#dim-3 > div:nth-of-type(1)",
+            "text": "Market size",
+            "fontPx": 17,
+            "time": 16.125,
+            "seconds": 5.375
+          },
+          {
+            "selector": "#dim-4 > div:nth-of-type(1)",
+            "text": "Competitor saturation",
+            "fontPx": 17,
+            "time": 16.25,
+            "seconds": 5.25
+          },
+          {
+            "selector": "#dim-5 > div:nth-of-type(1)",
+            "text": "Customer pain",
+            "fontPx": 17,
+            "time": 16.25,
+            "seconds": 5.25
+          },
+          {
+            "selector": "#dim-6 > div:nth-of-type(1)",
+            "text": "Distribution ease",
+            "fontPx": 17,
+            "time": 16.375,
+            "seconds": 5.125
+          },
+          {
+            "selector": "#dim-7 > div:nth-of-type(1)",
+            "text": "Regulatory",
+            "fontPx": 17,
+            "time": 16.375,
+            "seconds": 5.125
+          },
+          {
+            "selector": "#claim-box > blockquote:nth-of-type(1)",
+            "text": "“Every material finding should lead to its source in two clicks or fewer.”",
+            "fontPx": 27,
+            "time": 17.625,
+            "seconds": 3.875
+          }
+        ]
+      },
+      {
+        "code": "line_unread",
+        "severity": "warning",
+        "message": "\"Distribution ease: Insufficient verified sources retained...\" (12 words) is on screen 2.90 s (±0.01 s), under its 3.07 s floor: hold it about 0.5 s + 0.3 s a word (4.10 s here) before it leaves or changes; see references/motion.md.",
+        "text": "Distribution ease: Insufficient verified sources retained — flagged as a gap, never guessed.",
+        "selector": "#gap-callout > p:nth-of-type(1)",
+        "dataAttributes": {},
+        "sourceFile": "compositions/scene-dossier.html",
+        "bbox": {
+          "x": 1288.8,
+          "y": 629.25,
+          "width": 475.79999999999995,
+          "height": 40.75
+        },
+        "time": 18.602,
+        "words": 12,
+        "seconds": 2.898,
+        "floorSeconds": 3.075,
+        "measured": [
+          {
+            "time": 18.25,
+            "opacity": null,
+            "heightPx": null
+          },
+          {
+            "time": 18.375,
+            "opacity": null,
+            "heightPx": null
+          },
+          {
+            "time": 18.5,
+            "opacity": null,
+            "heightPx": null
+          },
+          {
+            "time": 18.625,
+            "opacity": 0.6,
+            "heightPx": 41
+          },
+          {
+            "time": 18.75,
+            "opacity": 0.99,
+            "heightPx": 41
+          },
+          {
+            "time": 18.875,
+            "opacity": 1,
+            "heightPx": 41
+          },
+          {
+            "time": 19,
+            "opacity": 1,
+            "heightPx": 41
+          },
+          {
+            "time": 21,
+            "opacity": 1,
+            "heightPx": 41
+          },
+          {
+            "time": 21.125,
+            "opacity": 1,
+            "heightPx": 41
+          },
+          {
+            "time": 21.25,
+            "opacity": 1,
+            "heightPx": 41
+          },
+          {
+            "time": 21.375,
+            "opacity": 1,
+            "heightPx": 41
+          },
+          {
+            "time": 21.5,
+            "opacity": null,
+            "heightPx": null
+          },
+          {
+            "time": 21.625,
+            "opacity": null,
+            "heightPx": null
+          },
+          {
+            "time": 21.75,
+            "opacity": null,
+            "heightPx": null
+          }
+        ]
+      },
+      {
+        "code": "text_below_floor",
+        "severity": "warning",
+        "message": "Type floor is 28 px (2.6% of the 1080 px short side, what a phone can read) and 6 text elements stay under it for 0.5 s or more, the smallest \"v0.9 // EARLY PROJECT · IN DEVELOPMENT\" at 13 px: set reading text to at least 28 px, or put data-layout-ignore on text that is texture rather than reading; see references/look.md.",
+        "text": "v0.9 // EARLY PROJECT · IN DEVELOPMENT",
+        "selector": "#outro-top > span:nth-of-type(1)",
+        "dataAttributes": {},
+        "sourceFile": "compositions/scene-outro.html",
+        "bbox": {
+          "x": 120,
+          "y": 72,
+          "width": 335.92,
+          "height": 17
+        },
+        "time": 21.75,
+        "times": [
+          21.75,
+          21.75,
+          21.75,
+          23,
+          23,
+          23
+        ],
+        "fontPx": 13,
+        "floorPx": 28,
+        "seconds": 3.25,
+        "elements": [
+          {
+            "selector": "#outro-top > span:nth-of-type(1)",
+            "text": "v0.9 // EARLY PROJECT · IN DEVELOPMENT",
+            "fontPx": 13,
+            "time": 21.75,
+            "seconds": 3.25
+          },
+          {
+            "selector": "#outro-top > span:nth-of-type(2)",
+            "text": "MARKET FEASIBILITY INTELLIGENCE",
+            "fontPx": 13,
+            "time": 21.75,
+            "seconds": 3.25
+          },
+          {
+            "selector": "#outro-footer > span:nth-of-type(1)",
+            "text": "MARKET FEASIBILITY ONLY · NO PREDICTIVE GUARANTEES",
+            "fontPx": 13,
+            "time": 23,
+            "seconds": 2
+          },
+          {
+            "selector": "#outro-footer > span:nth-of-type(2)",
+            "text": "IMMUTABLE RUN SNAPSHOTS · VERIFIED EVIDENCE OR EXPLICIT GAPS",
+            "fontPx": 13,
+            "time": 23,
+            "seconds": 2
+          },
+          {
+            "selector": "span.brand-mark",
+            "text": "TR",
+            "fontPx": 16,
+            "time": 21.75,
+            "seconds": 3.25
+          },
+          {
+            "selector": "#outro-cta > span:nth-of-type(1)",
+            "text": "Open the research workspace",
+            "fontPx": 16,
+            "time": 23,
+            "seconds": 2
+          }
+        ]
+      }
+    ],
+    "enabled": true,
+    "step": 0.125,
+    "samples": 200
+  },
+  "audio": {
+    "ok": true,
+    "errorCount": 0,
+    "warningCount": 0,
+    "infoCount": 0,
+    "findings": []
+  },
+  "hdr": {
+    "autoPromotion": null,
+    "inspection": "available"
+  },
+  "snapshots": {
+    "enabled": false,
+    "files": [],
+    "times": [],
+    "findingFiles": []
+  }
+}

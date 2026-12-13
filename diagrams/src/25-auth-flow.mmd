@@ -1,0 +1,8 @@
+flowchart LR
+    REQ["Incoming request"] --> HDR{"Authorization:<br/>Bearer token?"}
+    HDR -- "No" --> E401["401 invalid_credentials"]
+    HDR -- "Yes" --> VER["AuthService.verify_token<br/>HS256 + exp check"]
+    VER -- "Invalid" --> E401
+    VER -- "Valid" --> SUB["owner_id = JWT sub"]
+    SUB --> QUERY["Repository query<br/>WHERE owner_id = :owner_id"]
+    QUERY --> OK["200 / 201 / 202"]

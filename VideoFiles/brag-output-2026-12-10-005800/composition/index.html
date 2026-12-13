@@ -1,0 +1,212 @@
+<!doctype html>
+<html
+  lang="en"
+  data-composition-variables='[
+    {"id":"color-ground","type":"color","label":"Paper Background","default":"#fcfcfb"},
+    {"id":"color-ink","type":"color","label":"Primary Ink","default":"#111111"},
+    {"id":"color-dark","type":"color","label":"Workspace Dark","default":"#10151b"},
+    {"id":"color-accent","type":"color","label":"Accent Blue","default":"#3c93d2"},
+    {"id":"font-display","type":"string","label":"Display Font","default":"Inter"}
+  ]'
+>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=1080, height=1920" />
+    <title>Tracer — Fast Portrait Reel</title>
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
+    <script src="assets/music/audio-energy.js"></script>
+    <style>
+      * { margin: 0; padding: 0; box-sizing: border-box; }
+      html, body {
+        width: 1080px;
+        height: 1920px;
+        overflow: hidden;
+        background: #10151b;
+        font-family: Inter, sans-serif;
+      }
+      #root {
+        position: relative;
+        width: 1080px;
+        height: 1920px;
+        overflow: hidden;
+        background: #10151b;
+      }
+    </style>
+  </head>
+  <body>
+    <div
+      id="root"
+      data-composition-id="main"
+      data-start="0"
+      data-duration="16.5"
+      data-width="1080"
+      data-height="1920"
+    >
+      <div
+        id="reel-hook"
+        class="clip"
+        data-composition-id="reel-hook"
+        data-composition-src="compositions/reel-hook.html"
+        data-start="0"
+        data-duration="2.46"
+        data-track-index="1"
+        data-track-kind="graphics"
+        data-width="1080"
+        data-height="1920"
+        style="z-index: 1"
+      ></div>
+
+      <!-- beat-locked: 2.46s -->
+      <div
+        id="reel-scope"
+        class="clip"
+        data-composition-id="reel-scope"
+        data-composition-src="compositions/reel-scope.html"
+        data-start="2.46"
+        data-duration="2.73"
+        data-track-index="1"
+        data-track-kind="graphics"
+        data-width="1080"
+        data-height="1920"
+        style="z-index: 2"
+      ></div>
+
+      <!-- beat-locked: 5.19s -->
+      <div
+        id="reel-agents"
+        class="clip"
+        data-composition-id="reel-agents"
+        data-composition-src="compositions/reel-agents.html"
+        data-start="5.19"
+        data-duration="3.03"
+        data-track-index="1"
+        data-track-kind="graphics"
+        data-width="1080"
+        data-height="1920"
+        style="z-index: 3"
+      ></div>
+
+      <!-- beat-locked: 8.22s -->
+      <div
+        id="reel-numbers"
+        class="clip"
+        data-composition-id="reel-numbers"
+        data-composition-src="compositions/reel-numbers.html"
+        data-start="8.22"
+        data-duration="2.71"
+        data-track-index="1"
+        data-track-kind="graphics"
+        data-width="1080"
+        data-height="1920"
+        style="z-index: 4"
+      ></div>
+
+      <!-- beat-locked: 10.93s -->
+      <div
+        id="reel-dossier"
+        class="clip"
+        data-composition-id="reel-dossier"
+        data-composition-src="compositions/reel-dossier.html"
+        data-start="10.93"
+        data-duration="2.71"
+        data-track-index="1"
+        data-track-kind="graphics"
+        data-width="1080"
+        data-height="1920"
+        style="z-index: 5"
+      ></div>
+
+      <!-- beat-locked: 13.64s -->
+      <div
+        id="reel-closer"
+        class="clip"
+        data-composition-id="reel-closer"
+        data-composition-src="compositions/reel-closer.html"
+        data-start="13.64"
+        data-duration="2.86"
+        data-track-index="1"
+        data-track-kind="graphics"
+        data-width="1080"
+        data-height="1920"
+        style="z-index: 6"
+      ></div>
+
+      <audio
+        id="bg-music"
+        class="clip"
+        data-start="0"
+        data-duration="16.5"
+        data-track-index="10"
+        data-volume="0.34"
+        data-fade-in="0.2"
+        data-fade-out="0.9"
+        src="assets/music/happy-beats-business-moves-vol-10-by-ende-dot-app.mp3"
+      ></audio>
+
+      <audio
+        id="sfx-hook"
+        class="clip"
+        data-start="0.82"
+        data-duration="0.19"
+        data-track-index="11"
+        data-volume="0.60"
+        src="assets/sfx/impact/impactSoft_medium_001.ogg"
+      ></audio>
+
+      <audio
+        id="sfx-scope"
+        class="clip"
+        data-start="2.46"
+        data-duration="0.11"
+        data-track-index="11"
+        data-volume="0.52"
+        src="assets/sfx/interface/drop_001.ogg"
+      ></audio>
+
+      <audio
+        id="sfx-click"
+        class="clip"
+        data-start="4.64"
+        data-duration="0.01"
+        data-track-index="11"
+        data-volume="0.65"
+        src="assets/sfx/interface/click_003.ogg"
+      ></audio>
+
+      <audio
+        id="sfx-agents"
+        class="clip"
+        data-start="5.19"
+        data-duration="0.15"
+        data-track-index="11"
+        data-volume="0.58"
+        src="assets/sfx/impact/impactSoft_medium_004.ogg"
+      ></audio>
+
+      <audio
+        id="sfx-numbers"
+        class="clip"
+        data-start="8.22"
+        data-duration="0.19"
+        data-track-index="11"
+        data-volume="0.62"
+        src="assets/sfx/impact/impactSoft_medium_001.ogg"
+      ></audio>
+
+      <audio
+        id="sfx-closer"
+        class="clip"
+        data-start="13.64"
+        data-duration="0.13"
+        data-track-index="11"
+        data-volume="0.58"
+        src="assets/sfx/interface/bong_001.ogg"
+      ></audio>
+    </div>
+
+    <script>
+      window.__timelines = window.__timelines || {};
+      window.__timelines["main"] = gsap.timeline({ paused: true });
+    </script>
+  </body>
+</html>

@@ -1,0 +1,135 @@
+<template>
+  <style>
+    #root {
+      position: absolute;
+      inset: 0;
+      background: #10151b;
+      color: #f8fbfa;
+      font-family: Inter, sans-serif;
+      overflow: hidden;
+    }
+
+    .cl-statement-stage {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 96px;
+      gap: 24px;
+    }
+
+    .cl-statement {
+      font-size: 86px;
+      font-weight: 800;
+      letter-spacing: -0.04em;
+      line-height: 1.05;
+      color: #f8fbfa;
+    }
+
+    .cl-statement-accent {
+      color: #68b5eb;
+    }
+
+    .cl-identity-stage {
+      position: absolute;
+      inset: 0;
+      background: #10151b;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 64px 96px;
+      gap: 32px;
+      z-index: 10;
+    }
+
+    .cl-brand-row {
+      display: flex;
+      align-items: center;
+      gap: 34px;
+    }
+
+    .cl-mark {
+      width: 116px;
+      height: 116px;
+      border-radius: 50%;
+      border: 3px solid #68b5eb;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-family: "JetBrains Mono", monospace;
+      font-size: 42px;
+      font-weight: 700;
+      color: #f8fbfa;
+    }
+
+    .cl-wordmark {
+      font-size: 124px;
+      font-weight: 800;
+      letter-spacing: -0.05em;
+      line-height: 1;
+      color: #f8fbfa;
+    }
+
+    .cl-tagline {
+      font-size: 38px;
+      font-weight: 500;
+      color: #d6e0e4;
+      letter-spacing: -0.02em;
+    }
+
+    .cl-stack {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 28px;
+      color: #68b5eb;
+      letter-spacing: 0.08em;
+      border-top: 1px solid rgba(255, 255, 255, 0.2);
+      padding-top: 24px;
+    }
+  </style>
+
+  <div id="root" data-composition-id="scene-closer" data-width="1920" data-height="1080">
+    <div class="cl-statement-stage" id="cl-statement-stage">
+      <h2 class="cl-statement" id="cl-statement">
+        Every claim cited.<br />Every decision <span class="cl-statement-accent">backed.</span>
+      </h2>
+    </div>
+
+    <div class="cl-identity-stage" id="cl-identity-stage" data-layout-allow-occlusion>
+      <div class="cl-brand-row">
+        <span class="cl-mark" id="cl-mark">TR</span>
+        <h1 class="cl-wordmark" id="cl-wordmark">TRACER</h1>
+      </div>
+      <p class="cl-tagline" id="cl-tagline">Market Feasibility Intelligence</p>
+      <div class="cl-stack" id="cl-stack">REACT · FASTAPI · DETERMINISTIC PYTHON</div>
+    </div>
+  </div>
+
+  <script>
+    window.__timelines = window.__timelines || {};
+    const tl = gsap.timeline({ paused: true });
+
+    // 38.20s -> 41.47s (local 0 -> 3.27s): Closing statement
+    tl.fromTo("#cl-statement", { opacity: 0, filter: "blur(8px)", scale: 0.97 }, { opacity: 1, filter: "blur(0px)", scale: 1, duration: 0.4, ease: "expo.out" }, 0);
+    tl.to("#cl-statement", { scale: 1.02, duration: 2.8, ease: "none" }, 0.4);
+
+    // 41.47s strong beat (local 3.27s): Identity lockup holds cleanly to 45.00s
+    tl.fromTo("#cl-statement-stage", { autoAlpha: 1 }, { autoAlpha: 0, duration: 0.14 }, 3.22);
+    tl.fromTo("#cl-identity-stage", { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.14 }, 3.24);
+    tl.fromTo("#cl-mark", { opacity: 0, scale: 0.9, filter: "blur(6px)" }, { opacity: 1, scale: 1, filter: "blur(0px)", duration: 0.35, ease: "expo.out" }, 3.27);
+    tl.fromTo("#cl-wordmark", { opacity: 0, filter: "blur(10px)" }, { opacity: 1, filter: "blur(0px)", duration: 0.34, ease: "expo.out" }, 3.30);
+    tl.fromTo("#cl-tagline", { opacity: 0, y: 10 }, { opacity: 1, y: 0, duration: 0.26, ease: "power3.out" }, 3.38);
+    tl.fromTo("#cl-stack", { opacity: 0 }, { opacity: 1, duration: 0.25 }, 3.48);
+
+    if (window.__TRACER_AUDIO && window.__TRACER_AUDIO.frames) {
+      const f = window.__TRACER_AUDIO.frames[Math.min(Math.floor(41.5 * 30), window.__TRACER_AUDIO.frames.length - 1)] || { treble: 0.5 };
+      tl.fromTo("#cl-mark", { boxShadow: "0 0 36px rgba(104, 181, 235, " + (0.25 + f.treble * 0.35).toFixed(2) + ")" }, { boxShadow: "0 0 0px rgba(104, 181, 235, 0)", duration: 0.9, ease: "power2.out" }, 3.3);
+    }
+
+    window.__timelines["scene-closer"] = tl;
+  </script>
+</template>
