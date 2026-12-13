@@ -1,0 +1,104 @@
+flowchart TB
+    subgraph PRESENTATION["Presentation tier"]
+        SPA["React SPA<br/>landing, auth, dashboard, intake, run detail"]
+    end
+
+    subgraph INTERFACE["Interface tier — FastAPI"]
+        ROUTES["REST routes<br/>/auth, /runs, /report, /export, /retry, /events"]
+        AUTH_DEP["current_user_id dependency<br/>HTTP Bearer + JWT verification"]
+        HANDLERS["Exception handlers<br/>404, 401, 409, 422"]
+        CORS["CORS middleware"]
+    end
+
+    subgraph APPLICATION["Application tier"]
+        SERVICE["RunService<br/>intake, ownership, state transitions, summaries"]
+        RUNNER["RunRunner<br/>background execution"]
+        STATE["run_state.transition()<br/>allowed-transition table"]
+        SNAPSHOT["RunSnapshot<br/>mutable aggregate root"]
+        AUTHSVC["AuthService<br/>bcrypt + HS256 JWT"]
+    end
+
+    subgraph ORCHESTRATION["Orchestration tier"]
+        PIPELINE["DeterministicPipeline<br/>fixed stage order"]
+        STAGES["stages.py<br/>collect_sources, extract_claims, verify_claims"]
+        ASSESS["assessment.py<br/>seven-dimension rules"]
+        REPORT["report.py<br/>citations and partial flag"]
+        PDF["pdf_report.py<br/>ReportLab renderer"]
+    end
+
+    subgraph AGENTS["Agent tier"]
+        MARKET["MarketResearchAgent"]
+        COMPETITOR["CompetitorResearchAgent"]
+        VOICE["CustomerVoiceAgent"]
+        CLAIMS["ClaimExtractionAgent"]
+        BASE["ResearchAgentBase<br/>shared LLM/collection loop"]
+        CONTRACTS["AgentBudget, AgentContext,<br/>AgentResult, AgentTask protocol"]
+    end
+
+    subgraph PROVIDERS["Provider abstraction"]
+        SRC_PROTOCOL["SourceProvider protocol"]
+        LLM_PROTOCOL["LLMProvider protocol"]
+        TAVILY["TavilySourceProvider"]
+        NVIDIA["NvidiaLLMProvider"]
+        OFFLINE["UnavailableSourceProvider<br/>StaticFixtureSourceProvider"]
+    end
+
+    subgraph INFRA["Infrastructure tier"]
+        REPO_PROTOCOL["RunRepository protocol"]
+        MEMORY["MemoryRunRepository"]
+        SQLITE["SqliteRunRepository"]
+        USER_REPO["UserRepository protocol<br/>MemoryUserRepository / SqliteUserRepository"]
+    end
+
+    subgraph DATA["Data tier"]
+        USERS[("users")]
+        RUNS[("runs<br/>JSON snapshot")]
+        EVENTS[("events<br/>RunEvent JSON")]
+    end
+
+    SPA -->|"REST + JWT"| ROUTES
+    ROUTES --> AUTH_DEP
+    ROUTES --> HANDLERS
+    ROUTES --> CORS
+    ROUTES --> SERVICE
+    ROUTES --> RUNNER
+    ROUTES --> AUTHSVC
+    AUTHSVC --> USER_REPO
+    SERVICE --> STATE
+    SERVICE --> SNAPSHOT
+    SERVICE --> REPO_PROTOCOL
+    RUNNER --> SERVICE
+    RUNNER --> PIPELINE
+    PIPELINE --> MARKET
+    PIPELINE --> COMPETITOR
+    PIPELINE --> VOICE
+    PIPELINE --> CLAIMS
+    PIPELINE --> STAGES
+    PIPELINE --> ASSESS
+    PIPELINE --> REPORT
+    ROUTES -->|"GET /runs/{id}/export"| PDF
+    MARKET --> BASE
+    COMPETITOR --> BASE
+    VOICE --> BASE
+    MARKET --> CONTRACTS
+    COMPETITOR --> CONTRACTS
+    VOICE --> CONTRACTS
+    CLAIMS --> CONTRACTS
+    MARKET --> SRC_PROTOCOL
+    COMPETITOR --> SRC_PROTOCOL
+    VOICE --> SRC_PROTOCOL
+    MARKET --> LLM_PROTOCOL
+    COMPETITOR --> LLM_PROTOCOL
+    VOICE --> LLM_PROTOCOL
+    CLAIMS --> LLM_PROTOCOL
+    ASSESS -.->|"optional classification"| LLM_PROTOCOL
+    SRC_PROTOCOL --> TAVILY
+    SRC_PROTOCOL --> OFFLINE
+    LLM_PROTOCOL --> NVIDIA
+    REPO_PROTOCOL --> MEMORY
+    REPO_PROTOCOL --> SQLITE
+    USER_REPO --> MEMORY
+    USER_REPO --> SQLITE
+    SQLITE --> USERS
+    SQLITE --> RUNS
+    SQLITE --> EVENTS

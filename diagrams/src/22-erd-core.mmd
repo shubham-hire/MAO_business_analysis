@@ -1,0 +1,89 @@
+erDiagram
+    USER ||--o{ RUN : owns
+    RUN ||--|| INTAKE : has
+    RUN ||--o{ MARKET_DEFINITION : "proposes and confirms"
+    RUN ||--o{ STAGE_RESULT : records
+    RUN ||--o{ RUN_EVENT : emits
+    RUN ||--o{ RUN_WARNING : warns
+
+    USER {
+        string id PK
+        string email UK
+        string password_hash
+    }
+
+    RUN {
+        string id PK
+        string owner_id FK
+        string status
+        datetime created_at
+        datetime updated_at
+        string market_definition
+        int evidence_count
+        bool report_available
+    }
+
+    INTAKE {
+        string run_id PK
+        string product_name
+        string product_description
+        string target_customer
+        string region
+        float price_minimum
+        float price_maximum
+        string currency
+        json competitors
+        string additional_context
+    }
+
+    MARKET_DEFINITION {
+        string run_id PK
+        string kind "proposed or confirmed"
+        string category
+        string included_boundaries
+        string excluded_boundaries
+        json competitors
+        json competitor_reasons
+    }
+
+    STAGE_RESULT {
+        string run_id PK
+        string name PK
+        string state
+        int attempt
+        datetime started_at
+        datetime completed_at
+        string provider
+        int source_count
+        int claim_count
+        int evidence_count
+        string warning
+        string error_code
+        int iterations
+        int query_count
+        int model_call_count
+        bool budget_exhausted
+    }
+
+    RUN_EVENT {
+        string id PK
+        string run_id FK
+        string type
+        datetime timestamp
+        string message
+        string status
+        string actor
+        string stage
+        int iteration
+        int query_count
+        int model_call_count
+        int source_count
+        bool budget_exhausted
+    }
+
+    RUN_WARNING {
+        string run_id PK
+        string stage
+        string source
+        string message
+    }

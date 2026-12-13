@@ -1,0 +1,23 @@
+flowchart LR
+    User["Founder / Product Manager / Analyst"]
+
+    subgraph SYSTEM["Market Feasibility Intelligence (Tracer)"]
+        SPA["React + Vite SPA"]
+        API["FastAPI API server"]
+        RUNNER["In-process async runner"]
+        DB[("Run + user store<br/>memory or SQLite")]
+    end
+
+    TAVILY["Tavily Search API"]
+    NVIDIA["NVIDIA NIM API"]
+
+    User -->|"HTTPS<br/>browser session"| SPA
+    SPA -->|"REST JSON + Bearer JWT"| API
+    API -->|"create, read, update runs"| DB
+    API -->|"BackgroundTasks"| RUNNER
+    RUNNER -->|"read run, write artifacts + events"| DB
+    RUNNER -->|"bounded search queries"| TAVILY
+    TAVILY -->|"source snapshots<br/>URL, text, metadata"| RUNNER
+    RUNNER -->|"structured prompts"| NVIDIA
+    NVIDIA -->|"typed JSON output"| RUNNER
+    API -->|"run status, report JSON, PDF"| SPA

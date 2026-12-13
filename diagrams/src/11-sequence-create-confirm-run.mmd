@@ -1,0 +1,80 @@
+sequenceDiagram
+    autonumber
+    actor User
+    participant UI as React SPA
+    participant API as FastAPI
+    participant Auth as AuthService
+    participant Svc as RunService
+    participant Repo as RunRepository
+    participant BG as BackgroundTasks
+    participant Runner as RunRunner
+    participant Pipe as DeterministicPipeline
+    participant Agents as Research agents
+    participant Search as SourceProvider
+    participant LLM as LLMProvider
+
+    User->>UI: Fill product intake
+    UI->>API: POST /runs (Bearer JWT)
+    API->>Auth: verify_token(token)
+    Auth-->>API: owner_id
+    API->>Svc: create_run(intake, owner_id)
+    Svc->>Svc: _propose_market(intake)
+    Svc->>Repo: create(RunSnapshot status=DRAFT)
+    Svc->>Repo: save(status=AWAITING_MARKET_CONFIRMATION, run.status_changed)
+    Svc-->>API: RunSummary + proposed definition
+    API-->>UI: 201 RunSummary
+    UI-->>User: Show market-definition confirmation form
+
+    User->>UI: Edit or accept definition
+    UI->>API: POST /runs/{id}/market-definition
+    API->>Svc: confirm_market_definition(run_id, owner_id, definition)
+    Svc->>Svc: require status AWAITING_MARKET_CONFIRMATION
+    Svc->>Repo: save(status=QUEUED, run.status_changed)
+    API->>BG: add_task(Runner.run, run_id, owner_id)
+    API-->>UI: 202 RunSummary
+
+    Note over API,BG: BackgroundTasks execute after the HTTP response,<br/>in the same process. There is no external queue
+    BG->>Runner: run(run_id, owner_id)
+    Runner->>Svc: start_running(run_id, owner_id)
+    Svc->>Repo: save(status=RUNNING, stage.started)
+    Runner->>Pipe: run(snapshot)
+
+    par Market statistics
+        Pipe->>Agents: MarketResearchAgent.run(context, budget)
+        Agents->>Search: collect_queries(...)
+        Search-->>Agents: SourceSnapshot[]
+        Agents->>LLM: plan queries + review coverage
+        LLM-->>Agents: structured JSON
+    and Competitor research
+        Pipe->>Agents: CompetitorResearchAgent.run(context, budget)
+        Agents->>Search: collect_queries(...)
+        Search-->>Agents: SourceSnapshot[]
+        Agents->>LLM: plan queries + extract observations
+        LLM-->>Agents: structured JSON
+    and Customer voice
+        Pipe->>Agents: CustomerVoiceAgent.run(context, budget)
+        Agents->>Search: collect_queries(...)
+        Search-->>Agents: SourceSnapshot[]
+        Agents->>LLM: plan queries + propose themes
+        LLM-->>Agents: structured JSON
+    end
+
+    Pipe->>Agents: ClaimExtractionAgent.run(context with merged sources)
+    Agents->>LLM: batched structured claim extraction
+    LLM-->>Agents: ClaimBatch
+    Pipe->>Pipe: verify_claims()
+    Pipe->>Pipe: assess_feasibility()
+    Pipe->>Pipe: generate_report()
+    Pipe-->>Runner: PipelineResult
+    Runner->>Svc: finish_pipeline(run_id, owner_id, result)
+    Svc->>Repo: save(final snapshot + stage/assessment/report events)
+
+    loop While status is queued or running
+        UI->>API: GET /runs/{id}
+        API->>Svc: get_run(run_id, owner_id)
+        Svc->>Repo: get(run_id, owner_id)
+        Repo-->>Svc: RunSnapshot
+        Svc-->>API: RunDetail
+        API-->>UI: RunDetail
+    end
+    UI-->>User: Show completed or partial report

@@ -1,0 +1,51 @@
+sequenceDiagram
+    autonumber
+    actor User
+    participant UI as RunDetailPage
+    participant API as FastAPI
+    participant Svc as RunService
+    participant Repo as RunRepository
+    participant Runner as RunRunner
+    participant PDF as render_report_pdf
+
+    User->>UI: Open /runs/{id}
+    UI->>API: GET /runs/{id}
+    API->>Svc: get_run(run_id, owner_id)
+    Svc->>Repo: get(run_id, owner_id)
+    Repo-->>Svc: RunSnapshot
+    Svc-->>API: RunDetail
+    API-->>UI: RunDetail
+
+    loop Every 3 seconds while status is queued or running
+        UI->>API: GET /runs/{id}
+        API-->>UI: updated RunDetail
+    end
+
+    UI->>API: GET /runs/{id}/events?after={lastEventId}
+    API->>Repo: events(run_id, owner_id, after)
+    Repo-->>API: RunEvent[]
+    API-->>UI: EventPage
+
+    alt Run is partial or failed
+        User->>UI: Click Retry research
+        UI->>API: POST /runs/{id}/retry
+        API->>Svc: retry_run(run_id, owner_id)
+        Svc->>Svc: require status PARTIAL or FAILED
+        Svc->>Svc: reset every stage to PENDING and clear counters
+        Svc->>Repo: save(status=QUEUED, run.status_changed)
+        API->>Runner: BackgroundTasks.add_task(run)
+        API-->>UI: 202 RunSummary
+        UI->>UI: resume 3-second polling
+    end
+
+    alt Report exists
+        User->>UI: Click Download PDF
+        UI->>API: GET /runs/{id}/export
+        API->>Svc: get_report(run_id, owner_id)
+        Svc->>Repo: get(run_id, owner_id)
+        Repo-->>Svc: RunSnapshot
+        Svc-->>API: ReportArtifact
+        API->>PDF: render_report_pdf(report)
+        PDF-->>API: PDF bytes
+        API-->>UI: application/pdf attachment
+    end

@@ -1,0 +1,58 @@
+flowchart LR
+    MAIN["app.main"]
+    CONFIG["app.config"]
+    AUTH["app.auth"]
+    SCHEMAS["app.schemas"]
+
+    SERVICE["domain.run_service"]
+    STATE["domain.run_state"]
+    SNAPSHOT["domain.run_snapshot"]
+
+    RUNNER["orchestration.runner"]
+    PIPELINE["orchestration.pipeline"]
+    STAGES["orchestration.stages"]
+    ASSESS["orchestration.assessment"]
+    REPORT["orchestration.report"]
+    PDF["orchestration.pdf_report"]
+
+    AGENTS["agents.*"]
+    CONTRACTS["agents.contracts"]
+    SUPPORT["agents.agent_support"]
+    PROVIDERS["providers.*"]
+
+    REPO["infrastructure.repository"]
+    MEMORY["infrastructure.memory_repository"]
+    SQLITE["infrastructure.sqlite_repository"]
+
+    MAIN --> CONFIG
+    MAIN --> AUTH
+    MAIN --> SERVICE
+    MAIN --> RUNNER
+    MAIN --> SCHEMAS
+    MAIN --> REPO
+    SERVICE --> STATE
+    SERVICE --> SNAPSHOT
+    SERVICE --> REPO
+    SERVICE --> PIPELINE
+    RUNNER --> SERVICE
+    RUNNER --> PIPELINE
+    PIPELINE --> AGENTS
+    PIPELINE --> STAGES
+    PIPELINE --> ASSESS
+    PIPELINE --> REPORT
+    PIPELINE --> PROVIDERS
+    AGENTS --> CONTRACTS
+    AGENTS --> SUPPORT
+    AGENTS --> PROVIDERS
+    AGENTS --> STAGES
+    ASSESS --> STAGES
+    REPORT --> STAGES
+    PDF --> SCHEMAS
+    STAGES --> SNAPSHOT
+    STAGES --> PROVIDERS
+    SNAPSHOT --> SCHEMAS
+    REPO --> SNAPSHOT
+    REPO --> SCHEMAS
+    MEMORY -.->|"implements"| REPO
+    SQLITE -.->|"implements"| REPO
+    CONFIG --> PROVIDERS

@@ -1,0 +1,11 @@
+flowchart LR
+    URL["Source URL"] --> PARSE["urlparse(url).netloc"]
+    PARSE --> A{"Domain label is gov, edu,<br/>ac, int or mil?<br/>or allowlisted official domain?"}
+    A -- "Yes" --> GA["Grade A"]
+    A -- "No" --> B{"Established research firm<br/>or major publisher?"}
+    B -- "Yes" --> GB["Grade B"]
+    B -- "No" --> GC["Grade C"]
+    GA --> VER["Verified claim"]
+    GB --> VER
+    GC --> VER
+    VER --> REP["Report citation"]

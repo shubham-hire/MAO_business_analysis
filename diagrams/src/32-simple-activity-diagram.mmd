@@ -1,0 +1,22 @@
+flowchart TD
+    S(["Start"]) --> A["Register or sign in"]
+    A --> B["Submit product intake"]
+    B --> C["Create DRAFT<br/>propose market definition"]
+    C --> D{"Definition confirmed?"}
+    D -- "Edit" --> E["Update definition"]
+    E --> D
+    D -- "Confirm" --> F["Queue run<br/>start background task"]
+    F --> H["Market research"]
+    F --> I["Competitor research"]
+    F --> J["Customer voice"]
+    H --> K["Merge + dedupe sources"]
+    I --> K
+    J --> K
+    K --> L{"Any sources?"}
+    L -- "Yes" --> M["Extract claims"]
+    M --> N["Verify claims<br/>grade A / B / C"]
+    L -- "No" --> O["Assess seven dimensions"]
+    N --> O
+    O --> P["Generate report<br/>citations + gaps"]
+    P --> Q["Persist snapshot + events"]
+    Q --> R(["End"])

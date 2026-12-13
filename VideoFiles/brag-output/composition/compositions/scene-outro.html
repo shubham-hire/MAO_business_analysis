@@ -1,0 +1,99 @@
+<template>
+  <style>
+    #root {
+      position: absolute;
+      inset: 0;
+      background: #10151b;
+      color: #f8fbfa;
+      font-family: Inter, sans-serif;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+
+    .so-lockup {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      gap: 32px;
+      padding: 64px 96px;
+    }
+
+    .so-brand-row {
+      display: flex;
+      align-items: center;
+      gap: 34px;
+    }
+
+    .so-mark {
+      width: 112px;
+      height: 112px;
+      border-radius: 50%;
+      border: 3px solid #68b5eb;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-family: "JetBrains Mono", monospace;
+      font-size: 42px;
+      font-weight: 700;
+      color: #f8fbfa;
+      letter-spacing: -0.05em;
+    }
+
+    .so-wordmark {
+      font-size: 118px;
+      font-weight: 800;
+      letter-spacing: -0.05em;
+      color: #f8fbfa;
+      line-height: 1;
+    }
+
+    .so-tagline {
+      font-size: 38px;
+      font-weight: 500;
+      color: #d6e0e4;
+      letter-spacing: -0.02em;
+    }
+
+    .so-sub {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 28px;
+      color: #68b5eb;
+      letter-spacing: 0.08em;
+      border-top: 1px solid rgba(255, 255, 255, 0.2);
+      padding-top: 24px;
+    }
+  </style>
+
+  <div id="root" data-composition-id="scene-outro" data-width="1920" data-height="1080">
+    <div class="so-lockup" id="so-lockup">
+      <div class="so-brand-row">
+        <span class="so-mark" id="so-mark">TR</span>
+        <h1 class="so-wordmark" id="so-wordmark">TRACER</h1>
+      </div>
+      <p class="so-tagline" id="so-tagline">Evidence-first market research for founders and product teams.</p>
+      <div class="so-sub" id="so-sub">MARKET FEASIBILITY INTELLIGENCE</div>
+    </div>
+  </div>
+
+  <script>
+    window.__timelines = window.__timelines || {};
+    const tl = gsap.timeline({ paused: true });
+
+    // Beat-locked at 17.47s; settles in 0.36s then holds dead-still for >2.1s
+    tl.fromTo("#so-mark", { opacity: 0, scale: 0.88, filter: "blur(6px)" }, { opacity: 1, scale: 1, filter: "blur(0px)", duration: 0.36, ease: "expo.out" }, 0);
+    tl.fromTo("#so-wordmark", { opacity: 0, filter: "blur(10px)" }, { opacity: 1, filter: "blur(0px)", duration: 0.34, ease: "expo.out" }, 0.04);
+    tl.fromTo("#so-tagline", { opacity: 0, y: 12 }, { opacity: 1, y: 0, duration: 0.24, ease: "power3.out" }, 0.02);
+    tl.fromTo("#so-sub", { opacity: 0 }, { opacity: 1, duration: 0.25, ease: "power2.out" }, 0.22);
+
+    // Subtle treble halo on the TR emblem at the final chime
+    if (window.__TRACER_AUDIO && window.__TRACER_AUDIO.frames) {
+      const f = window.__TRACER_AUDIO.frames[Math.min(Math.floor(17.5 * 30), window.__TRACER_AUDIO.frames.length - 1)] || { treble: 0.5 };
+      tl.fromTo("#so-mark", { boxShadow: "0 0 36px rgba(104, 181, 235, " + (0.25 + f.treble * 0.35).toFixed(2) + ")" }, { boxShadow: "0 0 0px rgba(104, 181, 235, 0)", duration: 0.8, ease: "power2.out" }, 0.05);
+    }
+
+    window.__timelines["scene-outro"] = tl;
+  </script>
+</template>

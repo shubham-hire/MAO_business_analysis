@@ -1,0 +1,43 @@
+sequenceDiagram
+    autonumber
+    actor User
+    participant UI as AuthPage
+    participant Store as auth.ts (localStorage)
+    participant API as FastAPI
+    participant Auth as AuthService
+    participant Users as UserRepository
+
+    User->>UI: Enter email and password
+    alt Register
+        UI->>API: POST /auth/register
+        API->>Auth: register(email, password)
+        Auth->>Auth: validate email format and password length >= 8
+        Auth->>Auth: bcrypt.hashpw(password)
+        Auth->>Users: create(email, password_hash)
+        alt email already exists
+            Users-->>Auth: EmailAlreadyRegistered
+            Auth-->>API: 409 email_already_registered
+            API-->>UI: Error envelope
+        else new user
+            Users-->>Auth: user_id
+            Auth->>Auth: issue HS256 JWT (sub=user_id, exp=now+24h)
+            Auth-->>API: AuthSession(user_id, email, token)
+            API-->>UI: 201 {userId, email, token}
+            UI->>Store: save token and email
+        end
+    else Login
+        UI->>API: POST /auth/login
+        API->>Auth: login(email, password)
+        Auth->>Users: find_by_email(email)
+        Users-->>Auth: (user_id, password_hash) or None
+        alt missing user or bad password
+            Auth-->>API: InvalidCredentials
+            API-->>UI: 401 invalid_credentials
+        else valid
+            Auth->>Auth: verify bcrypt + issue JWT
+            Auth-->>API: AuthSession
+            API-->>UI: 200 {userId, email, token}
+            UI->>Store: save token and email
+        end
+    end
+    UI-->>User: Navigate to /runs

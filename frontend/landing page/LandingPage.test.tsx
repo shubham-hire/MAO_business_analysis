@@ -12,7 +12,7 @@ describe("Monochrome Particle LandingPage", () => {
 
     // Page 01: Spatial Monochrome Hero
     expect(screen.getByRole("heading", { name: /find out if your product idea has a market/i })).toBeInTheDocument();
-    expect(screen.getByText("MARKET SIZING")).toBeInTheDocument();
+    expect(screen.getByText("MARKET FEASIBILITY")).toBeInTheDocument();
 
     // Page 02: Unstructured Scattered MacBook Agent Windows + Orchestrator
     expect(screen.getByText("ORCHESTRATOR")).toBeInTheDocument();
@@ -64,8 +64,8 @@ describe("Monochrome Particle LandingPage", () => {
     await user.click(freezeBtn);
     expect(screen.getByRole("button", { name: /resume stream/i })).toBeInTheDocument();
 
-    // Command palette open & action
-    await user.click(screen.getByRole("button", { name: /open command palette/i }));
+    // Command palette open & action via keyboard shortcut
+    await user.keyboard("{Control>}k{/Control}");
     const cmdDialog = screen.getByRole("dialog", { name: /command palette/i });
     expect(cmdDialog).toBeInTheDocument();
     await user.click(within(cmdDialog).getByRole("button", { name: /open research workspace/i }));

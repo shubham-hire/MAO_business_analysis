@@ -1,0 +1,53 @@
+flowchart LR
+    subgraph CLIENT["Client — browser"]
+        SPA["React 19 + Vite SPA<br/>landing · auth · dashboard · intake · run detail<br/>JWT store · http* or fixture* adapters"]
+    end
+
+    subgraph API["API — FastAPI · uvicorn :8000"]
+        ROUTES["REST API + JWT dependency<br/>/auth · /runs · /events · /report · /export<br/>BackgroundTasks · PDF export"]
+    end
+
+    subgraph DOMAIN["Application and domain"]
+        AUTHSVC["AuthService<br/>bcrypt · HS256 JWT"]
+        CONTROL["RunService · RunRunner<br/>ownership · run_state · snapshots<br/>retry · background execution"]
+    end
+
+    subgraph ORCH["Deterministic orchestration"]
+        COLLECT["DeterministicPipeline · stages 1–4<br/>fixed order · budgets<br/>concurrent market · competitor · customer voice<br/>claim extraction"]
+        DET["Stages 5–7 · deterministic outputs<br/>verify claims — exact match, grade A/B/C<br/>assess seven dimensions<br/>report with citations and partial flag"]
+        COLLECT --> DET
+    end
+
+    subgraph PROVIDERS["Provider ports"]
+        SRC["SourceProvider<br/>Tavily · offline fallback"]
+        LLM["LLMProvider<br/>NVIDIA · optional"]
+    end
+
+    subgraph DATA["Persistence"]
+        REPO["RunRepository · UserRepository<br/>memory or SQLAlchemy"]
+        DB[("users<br/>runs — JSON snapshot<br/>events — replay cursor")]
+        REPO --> DB
+    end
+
+    subgraph EXTERNAL["External systems"]
+        TAVILY["Tavily Search API"]
+        NVIDIA["NVIDIA NIM API"]
+    end
+
+    CFG["Settings.from_env()<br/>providers · DATABASE_URL<br/>AUTH_SECRET · budgets"]
+
+    SPA -->|"REST + Bearer JWT"| ROUTES
+    ROUTES -->|"auth"| AUTHSVC
+    ROUTES -->|"run commands and reads"| CONTROL
+    CONTROL -->|"execute"| COLLECT
+    CONTROL -->|"snapshots + events"| REPO
+    AUTHSVC -->|"user records"| REPO
+
+    COLLECT -->|"search"| SRC
+    COLLECT -.->|"planning · claim extraction"| LLM
+    DET -.->|"optional classification"| LLM
+
+    SRC -->|"HTTPS"| TAVILY
+    LLM -->|"HTTPS structured output"| NVIDIA
+
+    CFG -.->|"startup wiring"| ROUTES

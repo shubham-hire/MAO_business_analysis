@@ -1,0 +1,244 @@
+<!doctype html>
+<html
+  lang="en"
+  data-composition-variables='[
+    {"id":"brand-title","type":"string","label":"Product Title","default":"TRACER"},
+    {"id":"brand-sub","type":"string","label":"Subtitle","default":"Market Feasibility Intelligence"},
+    {"id":"color-ink-dark","type":"color","label":"Dark Surface","default":"#10151b"},
+    {"id":"color-paper","type":"color","label":"Paper Surface","default":"#fcfcfb"},
+    {"id":"color-blue","type":"color","label":"Workspace Blue","default":"#3c93d2"},
+    {"id":"color-green","type":"color","label":"Verified Green","default":"#318066"},
+    {"id":"color-amber","type":"color","label":"Mixed Amber","default":"#ac701b"},
+    {"id":"color-terracotta","type":"color","label":"Data Gap Terracotta","default":"#b8554f"}
+  ]'
+>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=1920, height=1080" />
+    <title>TRACER — Market Feasibility Intelligence</title>
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
+    <style>
+      :root {
+        --color-ink-dark: #10151b;
+        --color-paper: #fcfcfb;
+        --color-blue: #3c93d2;
+        --color-green: #318066;
+        --color-amber: #ac701b;
+        --color-terracotta: #b8554f;
+      }
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        width: 1920px;
+        height: 1080px;
+        overflow: hidden;
+        background: var(--color-ink-dark);
+        font-family: "Inter", sans-serif;
+      }
+      #root {
+        position: relative;
+        width: 1920px;
+        height: 1080px;
+        overflow: hidden;
+      }
+    </style>
+  </head>
+  <body>
+    <div
+      id="root"
+      data-composition-id="main"
+      data-start="0"
+      data-duration="25"
+      data-width="1920"
+      data-height="1080"
+    >
+      <div
+        id="scene-hook"
+        class="clip"
+        data-composition-id="scene-hook"
+        data-composition-src="compositions/scene-hook.html"
+        data-track-kind="graphics"
+        data-start="0"
+        data-duration="3.5"
+        data-track-index="0"
+        data-width="1920"
+        data-height="1080"
+      ></div>
+
+      <div
+        id="scene-boundary"
+        class="clip"
+        data-composition-id="scene-boundary"
+        data-composition-src="compositions/scene-boundary.html"
+        data-track-kind="graphics"
+        data-start="3.5"
+        data-duration="5"
+        data-track-index="0"
+        data-width="1920"
+        data-height="1080"
+      ></div>
+
+      <div
+        id="scene-engine"
+        class="clip"
+        data-composition-id="scene-engine"
+        data-composition-src="compositions/scene-engine.html"
+        data-track-kind="graphics"
+        data-start="8.5"
+        data-duration="7"
+        data-track-index="0"
+        data-width="1920"
+        data-height="1080"
+      ></div>
+
+      <div
+        id="scene-dossier"
+        class="clip"
+        data-composition-id="scene-dossier"
+        data-composition-src="compositions/scene-dossier.html"
+        data-track-kind="graphics"
+        data-start="15.5"
+        data-duration="6"
+        data-track-index="0"
+        data-width="1920"
+        data-height="1080"
+      ></div>
+
+      <div
+        id="scene-outro"
+        class="clip"
+        data-composition-id="scene-outro"
+        data-composition-src="compositions/scene-outro.html"
+        data-track-kind="graphics"
+        data-start="21.5"
+        data-duration="3.5"
+        data-track-index="0"
+        data-width="1920"
+        data-height="1080"
+      ></div>
+
+      <!-- Music Bed (109.96 BPM) -->
+      <audio
+        id="bg-music"
+        class="clip"
+        data-start="0"
+        data-duration="25"
+        data-track-index="10"
+        data-volume="0.32"
+        data-fade-in="0.25"
+        data-fade-out="1.2"
+        src="assets/music/happy-beats-business-moves-vol-12-by-ende-dot-app.mp3"
+      ></audio>
+
+      <!-- Tasteful UI & Impact Accents (non-overlapping, Track 11) -->
+      <audio
+        id="sfx-paper-cut"
+        class="clip"
+        data-start="1.18"
+        data-duration="0.19"
+        data-track-index="11"
+        data-volume="0.55"
+        src="assets/sfx/impact/impactSoft_medium_001.ogg"
+      ></audio>
+
+      <audio
+        id="sfx-checkbox-tick"
+        class="clip"
+        data-start="5.32"
+        data-duration="0.02"
+        data-track-index="11"
+        data-volume="0.52"
+        src="assets/sfx/interface/click_002.ogg"
+      ></audio>
+
+      <audio
+        id="sfx-confirm-click"
+        class="clip"
+        data-start="6.22"
+        data-duration="0.02"
+        data-track-index="11"
+        data-volume="0.60"
+        src="assets/sfx/interface/click_003.ogg"
+      ></audio>
+
+      <audio
+        id="sfx-boundary-lock"
+        class="clip"
+        data-start="6.40"
+        data-duration="0.15"
+        data-track-index="11"
+        data-volume="0.50"
+        src="assets/sfx/impact/impactSoft_medium_004.ogg"
+      ></audio>
+
+      <audio
+        id="sfx-engine-arrive"
+        class="clip"
+        data-start="8.74"
+        data-duration="0.19"
+        data-track-index="11"
+        data-volume="0.58"
+        src="assets/sfx/impact/impactSoft_medium_001.ogg"
+      ></audio>
+
+      <audio
+        id="sfx-verifier-lock"
+        class="clip"
+        data-start="13.11"
+        data-duration="0.13"
+        data-track-index="11"
+        data-volume="0.52"
+        src="assets/sfx/interface/bong_001.ogg"
+      ></audio>
+
+      <audio
+        id="sfx-dossier-cut"
+        class="clip"
+        data-start="15.53"
+        data-duration="0.15"
+        data-track-index="11"
+        data-volume="0.52"
+        src="assets/sfx/impact/impactSoft_medium_004.ogg"
+      ></audio>
+
+      <audio
+        id="sfx-gap-badge"
+        class="clip"
+        data-start="18.56"
+        data-duration="0.13"
+        data-track-index="11"
+        data-volume="0.48"
+        src="assets/sfx/interface/bong_001.ogg"
+      ></audio>
+
+      <audio
+        id="sfx-export-click"
+        class="clip"
+        data-start="19.68"
+        data-duration="0.02"
+        data-track-index="11"
+        data-volume="0.55"
+        src="assets/sfx/interface/click_003.ogg"
+      ></audio>
+
+      <audio
+        id="sfx-outro-bell"
+        class="clip"
+        data-start="22.93"
+        data-duration="1.48"
+        data-track-index="11"
+        data-volume="0.55"
+        src="assets/sfx/impact/impactBell_heavy_000.ogg"
+      ></audio>
+    </div>
+
+    <script>
+      window.__timelines = window.__timelines || {};
+      window.__timelines["main"] = gsap.timeline({ paused: true });
+    </script>
+  </body>
+</html>

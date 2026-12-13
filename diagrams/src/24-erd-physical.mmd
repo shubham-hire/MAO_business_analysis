@@ -1,0 +1,22 @@
+erDiagram
+    USERS ||--o{ RUNS : "owner_id (logical, no DB FK)"
+    RUNS ||--o{ EVENTS : "run_id (logical, no DB FK)"
+
+    USERS {
+        string id PK
+        string email UK "indexed, lower-cased"
+        string password_hash "bcrypt"
+    }
+
+    RUNS {
+        string id PK "run-xxxxxxxxxxxx"
+        string owner_id FK "indexed"
+        text snapshot "RunSnapshot JSON"
+    }
+
+    EVENTS {
+        int seq PK "autoincrement"
+        string id "event id, indexed"
+        string run_id FK "indexed"
+        text payload "RunEvent JSON"
+    }

@@ -1,0 +1,16 @@
+flowchart TB
+    PIPE["DeterministicPipeline.run"]
+    PIPE --> G["asyncio.gather(return_exceptions=True)"]
+    G --> M["Market agent"]
+    G --> C["Competitor agent"]
+    G --> V["Voice agent"]
+    M -- "exception" --> FM["failed AgentResult<br/>market_statistics_failed"]
+    C -- "exception" --> FC["failed AgentResult<br/>competitor_research_failed"]
+    V -- "exception" --> FV["failed AgentResult<br/>customer_voice_failed"]
+    M -- "success/partial" --> MERGE["Merge sources by id"]
+    C -- "success/partial" --> MERGE
+    V -- "success/partial" --> MERGE
+    FM --> MERGE
+    FC --> MERGE
+    FV --> MERGE
+    MERGE --> NEXT["Continue with available artifacts"]

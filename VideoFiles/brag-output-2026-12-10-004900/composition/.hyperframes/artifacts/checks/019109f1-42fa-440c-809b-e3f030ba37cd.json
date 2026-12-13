@@ -1,0 +1,120 @@
+{
+  "ok": true,
+  "strict": false,
+  "browserSkipped": false,
+  "lint": {
+    "ok": true,
+    "errorCount": 0,
+    "warningCount": 0,
+    "infoCount": 0,
+    "findings": [],
+    "filesScanned": 9
+  },
+  "runtime": {
+    "ok": true,
+    "errorCount": 0,
+    "warningCount": 0,
+    "infoCount": 0,
+    "findings": []
+  },
+  "layout": {
+    "ok": true,
+    "errorCount": 0,
+    "warningCount": 0,
+    "infoCount": 0,
+    "findings": [],
+    "duration": 45,
+    "samples": [
+      1.5,
+      4.5,
+      7.5,
+      10.5,
+      13.5,
+      16.5,
+      19.5,
+      22.5,
+      25.5,
+      28.5,
+      31.5,
+      34.5,
+      37.5,
+      40.5,
+      43.5
+    ],
+    "transitionSamples": [],
+    "transitionSamplesDropped": 0,
+    "tolerance": 2,
+    "totalIssueCount": 0,
+    "truncated": false,
+    "faceCheck": {
+      "ran": true,
+      "candidates": 0,
+      "faces": 0
+    }
+  },
+  "motion": {
+    "ok": true,
+    "errorCount": 0,
+    "warningCount": 0,
+    "infoCount": 0,
+    "findings": [],
+    "enabled": false,
+    "samples": 0
+  },
+  "contrast": {
+    "ok": true,
+    "errorCount": 0,
+    "warningCount": 0,
+    "infoCount": 0,
+    "findings": [],
+    "enabled": true,
+    "samples": [
+      1.5,
+      10.5,
+      22.5,
+      31.5,
+      43.5
+    ],
+    "checked": 59,
+    "passed": 59
+  },
+  "craft": {
+    "ok": true,
+    "errorCount": 0,
+    "warningCount": 0,
+    "infoCount": 0,
+    "findings": [],
+    "enabled": true,
+    "step": 0.125,
+    "samples": 360
+  },
+  "audio": {
+    "ok": true,
+    "errorCount": 0,
+    "warningCount": 0,
+    "infoCount": 0,
+    "findings": []
+  },
+  "hdr": {
+    "autoPromotion": null,
+    "inspection": "available"
+  },
+  "snapshots": {
+    "enabled": true,
+    "files": [
+      ".hyperframes/artifacts/snapshots/b64c4f75-9b5a-4861-8d06-c8bfafb8edaf/frame-00-at-1.5s.png",
+      ".hyperframes/artifacts/snapshots/b64c4f75-9b5a-4861-8d06-c8bfafb8edaf/frame-01-at-10.5s.png",
+      ".hyperframes/artifacts/snapshots/b64c4f75-9b5a-4861-8d06-c8bfafb8edaf/frame-02-at-22.5s.png",
+      ".hyperframes/artifacts/snapshots/b64c4f75-9b5a-4861-8d06-c8bfafb8edaf/frame-03-at-31.5s.png",
+      ".hyperframes/artifacts/snapshots/b64c4f75-9b5a-4861-8d06-c8bfafb8edaf/frame-04-at-43.5s.png"
+    ],
+    "times": [
+      1.5,
+      10.5,
+      22.5,
+      31.5,
+      43.5
+    ],
+    "findingFiles": []
+  }
+}

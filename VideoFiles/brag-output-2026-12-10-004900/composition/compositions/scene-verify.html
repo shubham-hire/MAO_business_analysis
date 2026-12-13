@@ -1,0 +1,256 @@
+<template>
+  <style>
+    #root {
+      position: absolute;
+      inset: 0;
+      background: #10151b;
+      color: #f8fbfa;
+      font-family: Inter, sans-serif;
+      overflow: hidden;
+    }
+
+    .vf-wrap {
+      position: absolute;
+      inset: 0;
+      padding: 72px 96px;
+      display: grid;
+      grid-template-columns: 1.25fr 0.75fr;
+      gap: 44px;
+      align-items: stretch;
+    }
+
+    .vf-panel {
+      background: #172027;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      padding: 40px 44px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    .vf-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.16);
+      padding-bottom: 20px;
+    }
+
+    .vf-title {
+      font-size: 40px;
+      font-weight: 800;
+      color: #f8fbfa;
+    }
+
+    .vf-meta {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 28px;
+      color: #68b5eb;
+      font-weight: 700;
+    }
+
+    .vf-list {
+      display: flex;
+      flex-direction: column;
+      gap: 22px;
+    }
+
+    .vf-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 22px 26px;
+      background: #10151b;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+    }
+
+    .vf-row-left {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+    }
+
+    .vf-badge {
+      width: 48px;
+      height: 48px;
+      border: 2px solid #52626d;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-family: "JetBrains Mono", monospace;
+      font-size: 28px;
+      font-weight: 700;
+      color: #d6e0e4;
+    }
+
+    .vf-name {
+      font-size: 34px;
+      font-weight: 700;
+      color: #f8fbfa;
+    }
+
+    .vf-state {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 28px;
+      font-weight: 700;
+      color: #68b5eb;
+    }
+
+    .vf-count-label {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 28px;
+      color: #b8c4c9;
+      margin-top: 24px;
+    }
+
+    .vf-count {
+      font-size: 136px;
+      font-weight: 800;
+      line-height: 1;
+      letter-spacing: -0.05em;
+      color: #f8fbfa;
+      margin: 12px 0 24px;
+    }
+
+    .vf-pills {
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+      border-top: 1px solid rgba(255, 255, 255, 0.16);
+      padding-top: 24px;
+    }
+
+    .vf-stat {
+      display: flex;
+      justify-content: space-between;
+      font-family: "JetBrains Mono", monospace;
+      font-size: 28px;
+    }
+
+    .vf-stat-k { color: #b8c4c9; }
+    .vf-stat-v { color: #7ee2b8; font-weight: 700; }
+
+    .vf-breath {
+      position: absolute;
+      inset: 0;
+      background: #10151b;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 20;
+    }
+
+    .vf-breath-text {
+      font-size: 88px;
+      font-weight: 800;
+      letter-spacing: -0.04em;
+      color: #f8fbfa;
+    }
+  </style>
+
+  <div id="root" data-composition-id="scene-verify" data-width="1920" data-height="1080">
+    <div class="vf-wrap" id="vf-wrap">
+      <div class="vf-panel" id="vf-left">
+        <div class="vf-head">
+          <span class="vf-title">Verification pipeline</span>
+          <span class="vf-meta" id="vf-stage-count">0 / 4</span>
+        </div>
+        <div class="vf-list">
+          <div class="vf-row" id="vf-r1">
+            <div class="vf-row-left">
+              <span class="vf-badge" id="vf-b1">01</span>
+              <span class="vf-name">Claim extraction</span>
+            </div>
+            <span class="vf-state" id="vf-s1">RUNNING</span>
+          </div>
+          <div class="vf-row" id="vf-r2">
+            <div class="vf-row-left">
+              <span class="vf-badge" id="vf-b2">02</span>
+              <span class="vf-name">Evidence verification</span>
+            </div>
+            <span class="vf-state" id="vf-s2">QUEUED</span>
+          </div>
+          <div class="vf-row" id="vf-r3">
+            <div class="vf-row-left">
+              <span class="vf-badge" id="vf-b3">03</span>
+              <span class="vf-name">Feasibility assessment</span>
+            </div>
+            <span class="vf-state" id="vf-s3">QUEUED</span>
+          </div>
+          <div class="vf-row" id="vf-r4">
+            <div class="vf-row-left">
+              <span class="vf-badge" id="vf-b4">04</span>
+              <span class="vf-name">Report generation</span>
+            </div>
+            <span class="vf-state" id="vf-s4">QUEUED</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="vf-panel" id="vf-right">
+        <div>
+          <div class="vf-head">
+            <span class="vf-title">Evidence audit</span>
+            <span class="vf-meta">VERIFIED</span>
+          </div>
+          <div class="vf-count-label">VERIFIED RECORDS</div>
+          <div class="vf-count" id="vf-count">00</div>
+        </div>
+        <div class="vf-pills">
+          <div class="vf-stat"><span class="vf-stat-k">Excerpts</span><span class="vf-stat-v">MATCHED</span></div>
+          <div class="vf-stat"><span class="vf-stat-k">Citations</span><span class="vf-stat-v">SOURCE-LINKED</span></div>
+          <div class="vf-stat"><span class="vf-stat-k">Snapshots</span><span class="vf-stat-v">RETAINED</span></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="vf-breath" id="vf-breath" data-layout-allow-occlusion>
+      <h2 class="vf-breath-text" id="vf-breath-text">Every claim checked.</h2>
+    </div>
+  </div>
+
+  <script>
+    window.__timelines = window.__timelines || {};
+    const tl = gsap.timeline({ paused: true });
+
+    tl.fromTo("#vf-left", { opacity: 0.25, x: -20 }, { opacity: 1, x: 0, duration: 0.35, ease: "power4.out" }, 0);
+    tl.fromTo("#vf-right", { opacity: 0.25, x: 20 }, { opacity: 1, x: 0, duration: 0.35, ease: "power4.out" }, 0.06);
+
+    // Beat-grid stage completions: 22.37s, 23.46s, 24.56s, 25.65s (local: 0.53, 1.62, 2.72, 3.81)
+    const times = [0.53, 1.62, 2.72, 3.81]; // beat-grid: 22.37s, 23.46s, 24.56s, 25.65s
+    times.forEach((t, idx) => {
+      const n = idx + 1;
+      tl.to("#vf-b" + n, { backgroundColor: "#318066", borderColor: "#318066", color: "#ffffff", duration: 0.18 }, t);
+      tl.to("#vf-s" + n, { color: "#7ee2b8", duration: 0.18 }, t);
+      tl.fromTo("#vf-r" + n, { borderColor: "#68b5eb" }, { borderColor: "rgba(255,255,255,0.22)", duration: 0.4 }, t);
+    });
+
+    const state = { count: 0 };
+    tl.fromTo(state, { count: 0 }, {
+      count: 42,
+      duration: 3.4,
+      ease: "none",
+      onUpdate: function () {
+        const c = document.getElementById("vf-count");
+        const sc = document.getElementById("vf-stage-count");
+        if (c) c.textContent = Math.round(state.count).toString().padStart(2, "0");
+        const done = times.filter((st) => tl.time() >= st).length;
+        if (sc) sc.textContent = done + " / 4";
+        for (let i = 1; i <= 4; i++) {
+          const b = document.getElementById("vf-b" + i);
+          const s = document.getElementById("vf-s" + i);
+          const ok = tl.time() >= times[i - 1];
+          if (b) b.textContent = ok ? "✓" : "0" + i;
+          if (s) s.textContent = ok ? "COMPLETED" : (i === done + 1 ? "RUNNING" : "QUEUED");
+        }
+      },
+    }, 0.53);
+
+    // Deliberate tension breath before 27.30s payoff (local 4.25s..5.46s = 1.21s > 1.05s floor)
+    tl.fromTo("#vf-wrap", { autoAlpha: 1 }, { autoAlpha: 0, duration: 0.12 }, 4.25);
+    tl.fromTo("#vf-breath", { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.12 }, 4.25);
+    tl.fromTo("#vf-breath-text", { opacity: 0, filter: "blur(6px)" }, { opacity: 1, filter: "blur(0px)", duration: 0.25, ease: "expo.out" }, 4.30);
+
+    window.__timelines["scene-verify"] = tl;
+  </script>
+</template>

@@ -1,0 +1,51 @@
+sequenceDiagram
+    autonumber
+    actor User
+    participant SPA as React SPA
+    participant API as FastAPI
+    participant Svc as RunService
+    participant Runner as RunRunner
+    participant Pipe as DeterministicPipeline
+    participant Ext as Tavily / NVIDIA
+    participant Store as Repository
+
+    User->>SPA: Register or sign in
+    SPA->>API: POST /auth/register or /auth/login
+    API->>Store: AuthService creates or finds user
+    API-->>SPA: JWT bearer token
+
+    User->>SPA: Submit product idea
+    SPA->>API: POST /runs with Bearer JWT
+    API->>Svc: create_run(intake, owner_id)
+    Svc->>Store: save DRAFT + proposed market definition
+    API-->>SPA: RunSummary + proposed definition
+
+    User->>SPA: Confirm or edit market definition
+    SPA->>API: POST /runs/{id}/market-definition
+    API->>Svc: confirm_market_definition(...)
+    Svc->>Store: status = QUEUED
+    API->>Runner: BackgroundTasks.add_task(run_id)
+    API-->>SPA: 202 accepted
+
+    par Research execution
+        Runner->>Svc: start_running(run_id, owner_id)
+        Svc->>Store: status = RUNNING
+        Runner->>Pipe: run(snapshot)
+        Note over Pipe: Stages 1–3 run concurrently<br/>Stages 4–7 are sequential
+        Pipe->>Ext: stages 1–3 — searches + LLM planning
+        Pipe->>Ext: stage 4 — batched claim extraction
+        Pipe->>Pipe: stages 5–7 — verify, assess, report
+        Pipe-->>Runner: PipelineResult
+        Runner->>Svc: finish_pipeline(result)
+        Svc->>Store: terminal status + events
+    and Progress polling
+        loop Every 3 s while queued or running
+            SPA->>API: GET /runs/{id} and /events?after=
+            API->>Store: load snapshot and event page
+            API-->>SPA: RunDetail + new events
+        end
+    end
+
+    User->>SPA: Open report or export PDF
+    SPA->>API: GET /runs/{id}/report or /export
+    API-->>SPA: report JSON or PDF bytes

@@ -1,0 +1,201 @@
+classDiagram
+    direction LR
+
+    class AuthService {
+        -str _secret
+        -int _token_hours
+        -UserRepository repository
+        +register(email, password) AuthSession
+        +login(email, password) AuthSession
+        +issue_token(user_id) str
+        +verify_token(token) str
+        -_validate(email, password) None
+    }
+
+    class UserRepository {
+        <<protocol>>
+        +create(email, password_hash) str
+        +find_by_email(email) tuple
+    }
+
+    class MemoryUserRepository {
+        -dict _users
+        -Lock _lock
+        +create(email, password_hash) str
+        +find_by_email(email) tuple
+    }
+
+    class SqliteUserRepository {
+        -Engine _engine
+        -Table _users_table
+        -Lock _lock
+        +create(email, password_hash) str
+        +find_by_email(email) tuple
+    }
+
+    class RunService {
+        +RunRepository repository
+        +create_run(intake, owner_id) RunSummary
+        +list_runs(owner_id) list
+        +get_run(run_id, owner_id) RunDetail
+        +get_report(run_id, owner_id) ReportArtifact
+        +confirm_market_definition(run_id, owner_id, definition) RunSummary
+        +append_warning(run_id, owner_id, warning) None
+        +retry_run(run_id, owner_id) RunSummary
+        +start_running(run_id, owner_id) RunSnapshot
+        +fail_pipeline(run_id, owner_id, message, error_code) RunSummary
+        +finish_pipeline(run_id, owner_id, result) RunSummary
+        -_change_status(run, target, actor, message) None
+        -_propose_market(intake) MarketDefinitionProposal
+        -_summary(run) RunSummary
+        -_detail(run) RunDetail
+    }
+
+    class RunRunner {
+        -RunService service
+        -DeterministicPipeline pipeline
+        +run(run_id, owner_id) None
+    }
+
+    class DeterministicPipeline {
+        -SourceProvider source_provider
+        -LLMProvider llm_provider
+        -AgentBudget market_budget
+        -AgentBudget competitor_budget
+        -AgentBudget customer_budget
+        -AgentBudget claim_budget
+        +run(run) PipelineResult
+    }
+
+    class RunRepository {
+        <<protocol>>
+        +create(run) None
+        +get(run_id, owner_id) RunSnapshot
+        +list(owner_id) list
+        +save(run) None
+        +events(run_id, owner_id, after) list
+    }
+
+    class MemoryRunRepository {
+        -dict _runs
+        -Lock _lock
+        +create(run) None
+        +get(run_id, owner_id) RunSnapshot
+        +list(owner_id) list
+        +save(run) None
+        +events(run_id, owner_id, after) list
+    }
+
+    class SqliteRunRepository {
+        -Engine _engine
+        -Table _runs_table
+        -Table _events_table
+        -Lock _lock
+        +create(run) None
+        +get(run_id, owner_id) RunSnapshot
+        +list(owner_id) list
+        +save(run) None
+        +events(run_id, owner_id, after) list
+    }
+
+    class RunSnapshot {
+        +str id
+        +str owner_id
+        +ProductIntake intake
+        +datetime created_at
+        +datetime updated_at
+        +RunStatus status
+        +str market_definition
+        +MarketDefinitionProposal proposed_market_definition
+        +MarketDefinitionProposal confirmed_market_definition
+        +int evidence_count
+        +bool report_available
+        +list~RunWarning~ warnings
+        +list~StageResult~ stages
+        +list~RunEvent~ events
+        +list~SourceSnapshot~ sources
+        +list~Claim~ claims
+        +list~EvidenceRecord~ evidence
+        +list~CompetitorObservation~ competitor_observations
+        +list~CustomerVoiceTheme~ voice_themes
+        +AssessmentArtifact assessment
+        +ReportArtifact report
+    }
+
+    class PipelineResult {
+        +str outcome
+        +list~StageOutput~ stage_results
+        +list~SourceSnapshot~ sources
+        +list~Claim~ claims
+        +list~EvidenceRecord~ evidence
+        +list~CompetitorObservation~ observations
+        +list~CustomerVoiceTheme~ voice_themes
+        +AssessmentArtifact assessment
+        +ReportArtifact report
+        +list~str~ warnings
+        +bool report_available
+        +completed() bool
+        +warning() str
+    }
+
+    class StageResult {
+        +str name
+        +StageState state
+        +int attempt
+        +datetime started_at
+        +datetime completed_at
+        +str provider
+        +list~str~ source_ids
+        +list~str~ claim_ids
+        +list~str~ evidence_ids
+        +int source_count
+        +int claim_count
+        +int evidence_count
+        +str warning
+        +str error_code
+        +int iterations
+        +int query_count
+        +int model_call_count
+        +dict usage
+        +CoverageSnapshot coverage
+        +bool budget_exhausted
+        +list~CompetitorObservation~ observations
+    }
+
+    class StageOutput {
+        +str name
+        +str state
+        +datetime started_at
+        +datetime completed_at
+        +str provider
+        +list~SourceSnapshot~ sources
+        +list~Claim~ claims
+        +list~EvidenceRecord~ evidence
+        +str warning
+        +str error_code
+        +int iterations
+        +int query_count
+        +int model_call_count
+        +CoverageSnapshot coverage
+        +bool budget_exhausted
+        +list~CompetitorObservation~ observations
+        +list~CustomerVoiceTheme~ themes
+        +AssessmentArtifact assessment
+        +ReportArtifact report
+    }
+
+    AuthService --> UserRepository
+    MemoryUserRepository ..|> UserRepository
+    SqliteUserRepository ..|> UserRepository
+
+    RunService --> RunRepository
+    RunService --> RunSnapshot
+    RunService --> PipelineResult
+    RunRunner --> RunService
+    RunRunner --> DeterministicPipeline
+    DeterministicPipeline --> PipelineResult
+    DeterministicPipeline --> StageOutput
+
+    MemoryRunRepository ..|> RunRepository
+    SqliteRunRepository ..|> RunRepository
+    RunSnapshot --> "0..*" StageResult : contains

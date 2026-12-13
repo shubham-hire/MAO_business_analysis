@@ -1,0 +1,26 @@
+flowchart TB
+    subgraph P5["5.0 Extract and verify claims"]
+        P51(("5.1<br/>Extract claims"))
+        P52(("5.2<br/>Validate claim<br/>schema and numeric<br/>context"))
+        P53(("5.3<br/>Exact excerpt match<br/>against stored text"))
+        P54(("5.4<br/>Assign evidence grade<br/>from source domain tier"))
+        P55(("5.5<br/>Set verification status"))
+        P56(("5.6<br/>Persist claims<br/>and evidence"))
+
+        P51 --> P52 --> P53
+        P53 -- "match" --> P54 --> P55
+        P53 -- "no match" --> P55
+        P55 --> P56
+    end
+
+    NVIDIA["NVIDIA LLM API"]
+    D4[("D4 Source snapshots")]
+    D5[("D5 Claims and evidence")]
+    P6(("6.0<br/>Assess and report"))
+
+    P51 -.->|"batched prompt"| NVIDIA
+    NVIDIA -.->|"ClaimBatch"| P51
+    D4 -->|"stored_text / permitted_excerpt"| P53
+    P56 -->|"claims + evidence"| D5
+    P56 -->|"verified claims + evidence"| P6
+    D5 --> P6

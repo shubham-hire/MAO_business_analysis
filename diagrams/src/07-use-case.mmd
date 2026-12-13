@@ -1,0 +1,38 @@
+flowchart LR
+    Founder(["Founder / Product Manager / Analyst"])
+    Tavily(["Tavily Search API"])
+    NVIDIA(["NVIDIA LLM API"])
+
+    subgraph BOUNDARY["Market Feasibility Intelligence"]
+        UC1(["Register / sign in"])
+        UC2(["Create research run"])
+        UC3(["Validate product intake"])
+        UC4(["Propose market definition"])
+        UC5(["Review and confirm market definition"])
+        UC6(["Monitor run progress"])
+        UC7(["Replay run events"])
+        UC8(["View report, claims and evidence"])
+        UC9(["Retry partial or failed run"])
+        UC10(["Export report as PDF"])
+        UC11(["Collect public research sources"])
+        UC12(["Extract and classify structured claims"])
+    end
+
+    Founder --> UC1
+    Founder --> UC2
+    Founder --> UC5
+    Founder --> UC6
+    Founder --> UC8
+    Founder --> UC9
+    Founder --> UC10
+
+    UC2 -.->|"include"| UC3
+    UC2 -.->|"include"| UC4
+    UC6 -.->|"include"| UC7
+
+    UC2 --> UC11
+    UC8 --> UC12
+    UC11 --> Tavily
+    UC12 --> NVIDIA
+    UC4 --> NVIDIA
+    UC11 -.->|"uses"| NVIDIA

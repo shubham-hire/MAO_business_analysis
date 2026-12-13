@@ -1,0 +1,29 @@
+flowchart TB
+    subgraph P6["6.0 Assess feasibility and generate report"]
+        P61(("6.1<br/>Classify verified claims<br/>to dimensions"))
+        P62(("6.2<br/>Rate six evidence<br/>dimensions"))
+        P63(("6.3<br/>Rate evidence<br/>confidence"))
+        P64(("6.4<br/>Roll up overall<br/>rating"))
+        P65(("6.5<br/>Build report sections<br/>and citations"))
+        P66(("6.6<br/>Render PDF<br/>on demand"))
+        P67(("6.7<br/>Persist assessment<br/>and report"))
+
+        P61 --> P62 --> P64
+        P63 --> P64
+        P64 --> P65 --> P67
+        P65 --> P66
+    end
+
+    NVIDIA["NVIDIA LLM API"]
+    D5[("D5 Claims and evidence")]
+    D2[("D2 Run snapshots")]
+    P7(("7.0<br/>Serve artifacts"))
+    User["User"]
+
+    D5 -->|"verified claims + relations"| P61
+    D2 -->|"run intake + market definition"| P61
+    P61 -.->|"optional classification prompt"| NVIDIA
+    NVIDIA -.->|"dimension assignments"| P61
+    P67 -->|"assessment + report artifact"| D2
+    P67 -->|"ready signal"| P7
+    P66 -->|"PDF bytes"| User

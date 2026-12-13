@@ -1,0 +1,197 @@
+classDiagram
+    direction LR
+
+    class AgentTask {
+        <<protocol>>
+        +str name
+        +run(context, budget) AgentResult
+    }
+
+    class ResearchAgentBase {
+        +str name
+        #_call_llm(context, system_prompt, user_content, output_model, ledger) ProviderResponse
+        #_collect(context, queries, ledger) ProviderResponse
+        #_with_deadline(awaitable, ledger) Any
+        #_merge_usage(target, values) None
+        #_unique_warnings(warnings) list
+    }
+
+    class MarketResearchAgent {
+        +str name = "market_statistics"
+        +run(context, budget) AgentResult
+        -_plan_queries(context, fallback_queries, iteration, ledger)
+        -_decide_coverage(context, sources, queries, iteration, ledger)
+        -_deterministic_coverage(sources) CoverageSnapshot
+        -_result(...) AgentResult
+    }
+
+    class CompetitorResearchAgent {
+        +str name = "competitor_research"
+        +run(context, budget) AgentResult
+        -_plan_queries(...)
+        -_decide_coverage(...)
+        -_merge_observations(...)
+        -_normalize_pricing(...)
+        -_price_is_supported(pricing, source_text) bool
+        -_deterministic_coverage(sources) CoverageSnapshot
+        -_result(...) AgentResult
+    }
+
+    class CustomerVoiceAgent {
+        +str name = "customer_voice"
+        +run(context, budget) AgentResult
+        -_plan_queries(...)
+        -_decide_coverage(...)
+        -_extract_themes(...)
+        -_deterministic_themes(sources) list
+        -_deterministic_coverage(sources) CoverageSnapshot
+        -_result(...) AgentResult
+    }
+
+    class ClaimExtractionAgent {
+        +str name = "claim_extraction"
+        +int sources_per_call = 8
+        +int source_text_limit = 2500
+        +run(context, budget) AgentResult
+        -_deterministic_fallback(context, started_at, warning, usage) AgentResult
+        -_claims_from_batch(context, batch) tuple
+        -_unique_warnings(warnings) list
+        -_merge_usage(target, values) None
+    }
+
+    class AgentBudget {
+        +int max_iterations
+        +int max_queries
+        +int max_model_calls
+        +int max_sources
+        +float timeout_seconds
+    }
+
+    class AgentBudgetLedger {
+        +AgentBudget budget
+        +float started_monotonic
+        +int query_count
+        +int model_call_count
+        +int source_count
+        +remaining_queries() int
+        +remaining_model_calls() int
+        +remaining_sources() int
+        +remaining_seconds() float
+        +deadline() float
+        +expired() bool
+        +record_queries(count) None
+        +record_model_calls(count) None
+        +record_sources(count) None
+    }
+
+    class AgentContext {
+        +RunSnapshot run
+        +SourceProvider source_provider
+        +LLMProvider llm_provider
+        +list~SourceSnapshot~ sources
+        +list~Claim~ claims
+    }
+
+    class AgentResult {
+        +str status
+        +list~SourceSnapshot~ sources
+        +list~Claim~ claims
+        +list~CompetitorObservation~ observations
+        +list~CustomerVoiceTheme~ themes
+        +list~RunWarning~ warnings
+        +dict usage
+        +str error_code
+        +int iterations
+        +datetime started_at
+        +datetime completed_at
+        +int query_count
+        +int model_call_count
+        +int source_count
+        +CoverageSnapshot coverage
+        +bool budget_exhausted
+        +competitor_observations() list
+    }
+
+    class SourceProvider {
+        <<protocol>>
+        +collect(run, stage) ProviderResponse
+    }
+
+    class LLMProvider {
+        <<protocol>>
+        +generate_structured(system_prompt, user_content, output_model, max_attempts) ProviderResponse
+    }
+
+    class ProviderResponse~T~ {
+        +str status
+        +str provider
+        +T value
+        +str warning
+        +str error_code
+        +int attempts
+        +dict usage
+    }
+
+    class TavilySourceProvider {
+        -Settings settings
+        -TavilySearchClient client
+        +collect(run, stage) ProviderResponse
+        +collect_queries(run, stage, queries, max_queries, max_sources, deadline) ProviderResponse
+        -_search(query, max_results, deadline) dict
+        -_warning_for_exception(error) str
+        -_error_code(warnings) str
+    }
+
+    class NvidiaLLMProvider {
+        -Settings settings
+        -Any client
+        +generate_structured(system_prompt, user_content, output_model, max_attempts) ProviderResponse
+        -_request(system_prompt, user_content, output_model, retry) dict
+        -_parse_payload(payload, output_model) BaseModel
+        -_usage(payload) dict
+    }
+
+    class UnavailableSourceProvider {
+        +collect(run, stage) ProviderResponse
+    }
+
+    class StaticFixtureSourceProvider {
+        -list~SourceSnapshot~ sources
+        +collect(run, stage) ProviderResponse
+    }
+
+    AgentTask <|.. MarketResearchAgent
+    AgentTask <|.. CompetitorResearchAgent
+    AgentTask <|.. CustomerVoiceAgent
+    AgentTask <|.. ClaimExtractionAgent
+
+    ResearchAgentBase <|-- MarketResearchAgent
+    ResearchAgentBase <|-- CompetitorResearchAgent
+    ResearchAgentBase <|-- CustomerVoiceAgent
+
+    MarketResearchAgent --> AgentContext
+    CompetitorResearchAgent --> AgentContext
+    CustomerVoiceAgent --> AgentContext
+    ClaimExtractionAgent --> AgentContext
+    MarketResearchAgent --> AgentBudget
+    CompetitorResearchAgent --> AgentBudget
+    CustomerVoiceAgent --> AgentBudget
+    ClaimExtractionAgent --> AgentBudget
+    MarketResearchAgent --> AgentResult
+    CompetitorResearchAgent --> AgentResult
+    CustomerVoiceAgent --> AgentResult
+    ClaimExtractionAgent --> AgentResult
+
+    SourceProvider <|.. TavilySourceProvider
+    SourceProvider <|.. UnavailableSourceProvider
+    SourceProvider <|.. StaticFixtureSourceProvider
+    LLMProvider <|.. NvidiaLLMProvider
+    SourceProvider --> ProviderResponse
+    LLMProvider --> ProviderResponse
+    MarketResearchAgent --> SourceProvider
+    CompetitorResearchAgent --> SourceProvider
+    CustomerVoiceAgent --> SourceProvider
+    MarketResearchAgent --> LLMProvider
+    CompetitorResearchAgent --> LLMProvider
+    CustomerVoiceAgent --> LLMProvider
+    ClaimExtractionAgent --> LLMProvider

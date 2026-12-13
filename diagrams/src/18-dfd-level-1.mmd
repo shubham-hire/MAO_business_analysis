@@ -1,0 +1,52 @@
+flowchart TB
+    User["User"]
+    Admin["Administrator<br/>(not implemented)"]
+
+    P1(("1.0<br/>Authenticate and<br/>authorize"))
+    P2(("2.0<br/>Manage intake and<br/>market definition"))
+    P3(("3.0<br/>Orchestrate research<br/>pipeline"))
+    P4(("4.0<br/>Collect research<br/>sources"))
+    P5(("5.0<br/>Extract and verify<br/>claims"))
+    P6(("6.0<br/>Assess feasibility<br/>and generate report"))
+    P7(("7.0<br/>Serve progress,<br/>events and artifacts"))
+
+    D1[("D1 Users")]
+    D2[("D2 Run snapshots<br/>intake, definition, sources,<br/>claims, evidence, assessment, report")]
+    D3[("D3 Run events")]
+
+    TAVILY["Tavily Search API"]
+    NVIDIA["NVIDIA LLM API"]
+
+    User -->|"email, password"| P1
+    P1 -->|"user record"| D1
+    D1 -->|"user id + password hash"| P1
+    P1 -->|"JWT bearer token"| User
+
+    User -->|"product intake"| P2
+    User -->|"confirmed market definition"| P2
+    P2 -->|"draft/final snapshot"| D2
+    P2 -->|"queued run"| P3
+
+    P3 -->|"stage tasks + budgets"| P4
+    P4 -->|"queries"| TAVILY
+    TAVILY -->|"source snapshots"| P4
+    P4 -->|"prompts"| NVIDIA
+    NVIDIA -->|"structured plans/observations"| P4
+    P4 -->|"sources, observations, themes"| D2
+    P4 -->|"sources"| P5
+
+    P5 -->|"prompts"| NVIDIA
+    NVIDIA -->|"claim batches"| P5
+    P5 -->|"claims + evidence"| D2
+    P5 -->|"verified claims + evidence"| P6
+
+    P6 -->|"prompts for optional<br/>dimension classification"| NVIDIA
+    NVIDIA -->|"dimension assignments"| P6
+    P6 -->|"assessment + report"| D2
+    P6 -->|"artifact-ready signal"| P7
+
+    P3 -->|"stage events"| D3
+    D2 -->|"run detail"| P7
+    D3 -->|"replayable events"| P7
+    P7 -->|"status, report JSON, PDF"| User
+    P7 -->|"usage data (not implemented)"| Admin

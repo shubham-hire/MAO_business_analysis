@@ -1,0 +1,22 @@
+flowchart TD
+    A(["User action in the SPA"]) --> B{"Authenticated?"}
+    B -- "No" --> C["Register or log in → JWT"]
+    C --> D["Create run<br/>DRAFT + proposed definition"]
+    B -- "Yes" --> D
+    D --> E{"Definition confirmed?"}
+    E -- "Edit" --> F["Save confirmed definition"]
+    F --> G["QUEUED<br/>background task scheduled"]
+    E -- "Confirm" --> G
+    G --> H["RUNNING<br/>stages 1–3: concurrent research"]
+    H --> I["Stage 4<br/>claim extraction"]
+    I --> J["Stages 5–7<br/>verify → assess → report"]
+    J --> K{"Outcome"}
+    K -- "Clean" --> L["COMPLETED"]
+    K -- "Warnings or budget" --> M["PARTIAL"]
+    K -- "Exception" --> N["FAILED"]
+    L --> O["Poll run + events"]
+    M --> O
+    N --> O
+    O --> P{"User action"}
+    P -- "View or export" --> Q["Report JSON or PDF"]
+    P -- "Retry" --> G

@@ -1,0 +1,12 @@
+flowchart LR
+    User["User"]
+    P0(("0<br/>Market Feasibility<br/>Intelligence"))
+
+    User -->|"intake, market confirmation,<br/>retry, export requests"| P0
+    P0 -->|"run status, events, report,<br/>citations, PDF"| User
+
+    P0 -->|"bounded search queries"| Tavily["Tavily Search API"]
+    Tavily -->|"source snapshots:<br/>URL, title, text, metadata"| P0
+
+    P0 -->|"structured prompts<br/>and schemas"| NVIDIA["NVIDIA LLM API"]
+    NVIDIA -->|"typed JSON:<br/>plans, claims, themes, assignments"| P0

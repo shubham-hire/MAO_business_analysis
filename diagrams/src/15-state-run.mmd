@@ -1,0 +1,13 @@
+stateDiagram-v2
+    [*] --> DRAFT : create_run() creates snapshot
+    DRAFT --> AWAITING_MARKET_CONFIRMATION : propose market definition
+    AWAITING_MARKET_CONFIRMATION --> QUEUED : user confirms definition
+    QUEUED --> RUNNING : RunRunner.start_running()
+    RUNNING --> COMPLETED : all stages completed/skipped + report available
+    RUNNING --> PARTIAL : warnings, partial/failed stage, or missing artifact
+    RUNNING --> FAILED : unhandled pipeline exception
+    RUNNING --> CANCELLED : reserved — no API route sets this
+    PARTIAL --> QUEUED : retry_run()
+    FAILED --> QUEUED : retry_run()
+    COMPLETED --> [*]
+    CANCELLED --> [*]
