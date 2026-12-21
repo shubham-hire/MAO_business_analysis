@@ -400,6 +400,18 @@ class EventPage(ApiModel):
     events: list[RunEvent]
 
 
+class RefinementRequest(ApiModel):
+    message: str = Field(min_length=1, max_length=2000)
+
+    @field_validator("message")
+    @classmethod
+    def _require_text(cls, value: str) -> str:
+        cleaned = value.strip()
+        if not cleaned:
+            raise ValueError("Refinement message must not be blank.")
+        return cleaned
+
+
 class ErrorBody(ApiModel):
     code: str
     message: str

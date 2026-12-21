@@ -1,2 +1,0 @@
-Introducing Tracer: evidence-first market research for founders, product managers, and analysts — turning multi-agent discovery into cited feasibility dossiers.
-Built with React, FastAPI, and deterministic Python verification.

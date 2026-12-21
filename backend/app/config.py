@@ -1,11 +1,20 @@
 from __future__ import annotations
 
+import logging
 import os
-from dataclasses import dataclass
+import secrets
+from dataclasses import dataclass, field
 from typing import Mapping
 
 from app.providers.offline import UnavailableSourceProvider
 from app.providers.protocols import LLMProvider, SourceProvider
+
+_logger = logging.getLogger(__name__)
+
+
+def _ephemeral_auth_secret() -> str:
+    """Return a random signing secret so no well-known default can be used."""
+    return secrets.token_urlsafe(32)
 
 
 def _positive_int(value: str | None, default: int, maximum: int) -> int:
@@ -61,7 +70,7 @@ class Settings:
     nvidia_timeout_seconds: float = 60.0
     nvidia_max_retries: int = 2
     database_url: str = "memory"
-    auth_secret: str = "dev-only-secret-change-me"
+    auth_secret: str = field(default_factory=_ephemeral_auth_secret)
     auth_token_hours: int = 24
 
     @classmethod
@@ -70,6 +79,13 @@ class Settings:
         depth = env.get("TAVILY_SEARCH_DEPTH", "advanced").strip().lower()
         if depth not in {"ultra-fast", "fast", "basic", "advanced"}:
             depth = "advanced"
+        auth_secret = (env.get("AUTH_SECRET") or "").strip()
+        if not auth_secret:
+            auth_secret = _ephemeral_auth_secret()
+            _logger.warning(
+                "AUTH_SECRET is not set; using an ephemeral signing secret. "
+                "Sessions will not survive a restart or be shared across workers."
+            )
         return cls(
             source_provider=env.get("SOURCE_PROVIDER", "offline").strip().lower() or "offline",
             llm_provider=env.get("LLM_PROVIDER", "offline").strip().lower() or "offline",
@@ -98,7 +114,7 @@ class Settings:
             nvidia_timeout_seconds=_positive_float(env.get("NVIDIA_TIMEOUT_SECONDS"), 60.0, 180.0),
             nvidia_max_retries=_positive_int(env.get("NVIDIA_MAX_RETRIES"), 2, 5),
             database_url=(env.get("DATABASE_URL") or "memory").strip(),
-            auth_secret=(env.get("AUTH_SECRET") or "dev-only-secret-change-me").strip(),
+            auth_secret=auth_secret,
             auth_token_hours=_positive_int(env.get("AUTH_TOKEN_HOURS"), 24, 720),
         )
 

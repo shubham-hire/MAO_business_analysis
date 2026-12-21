@@ -2,22 +2,26 @@ import { useMemo } from "react";
 import { Icon } from "../../components/Icon";
 import { StatusBadge } from "../../components/runs/StatusBadge";
 import { BriefTrace } from "./BriefTrace";
-import type { CompetitorObservation, RunDetail, RunEvent, RunSummary } from "../runs/models";
+import type { CompetitorObservation, MarketDefinitionProposal, RunDetail, RunEvent, RunSummary } from "../runs/models";
 import type { TabId } from "./briefsTypes";
 
 type BriefCanvasProps = {
   detail: RunDetail;
   events: RunEvent[];
-  refinements: RunEvent[];
   activeTab: TabId;
   onTabChange: (tab: TabId) => void;
   onBack: () => void;
   onOpenExistingRun: (runId: string) => void;
   onOpenRunHistory: (runId: string) => void;
   onOpenBriefs: () => void;
+  confirming: boolean;
+  confirmError: string;
+  onConfirmDefinition: (definition: MarketDefinitionProposal) => void;
   refinementText: string;
   onRefinementTextChange: (value: string) => void;
   onRefine: (message: string) => void;
+  refining: boolean;
+  refinementError: string;
   runs: RunSummary[];
 };
 
@@ -32,16 +36,20 @@ const tabs: Array<{ id: TabId; label: string }> = [
 export function BriefCanvas({
   detail,
   events,
-  refinements,
   activeTab,
   onTabChange,
   onBack,
   onOpenExistingRun,
   onOpenRunHistory,
   onOpenBriefs,
+  confirming,
+  confirmError,
+  onConfirmDefinition,
   refinementText,
   onRefinementTextChange,
   onRefine,
+  refining,
+  refinementError,
   runs,
 }: BriefCanvasProps) {
   const definition = detail.confirmedMarketDefinition ?? detail.proposedMarketDefinition;
@@ -89,7 +97,19 @@ export function BriefCanvas({
           </div>
 
           <div className="brief-panel" role="tabpanel">
-            {activeTab === "market" ? <MarketPanel detail={detail} definition={definition} isConfirmed={isConfirmed} marketStage={marketStage} covered={covered} missing={missing} /> : null}
+            {activeTab === "market" ? (
+              <MarketPanel
+                detail={detail}
+                definition={definition}
+                isConfirmed={isConfirmed}
+                marketStage={marketStage}
+                covered={covered}
+                missing={missing}
+                confirming={confirming}
+                confirmError={confirmError}
+                onConfirmDefinition={onConfirmDefinition}
+              />
+            ) : null}
             {activeTab === "demand" ? <DemandPanel covered={covered} missing={missing} /> : null}
             {activeTab === "competitors" ? <CompetitorsPanel detail={detail} competitors={competitors} /> : null}
             {activeTab === "evidence" ? <EvidencePanel detail={detail} hasEvidence={hasEvidence} /> : null}
@@ -100,14 +120,15 @@ export function BriefCanvas({
         <BriefTrace
           detail={detail}
           events={events}
-          refinements={refinements}
           text={refinementText}
           onTextChange={onRefinementTextChange}
           onSubmit={(event) => {
             event.preventDefault();
-            if (!refinementText.trim()) return;
+            if (!refinementText.trim() || refining) return;
             onRefine(refinementText.trim());
           }}
+          refining={refining}
+          refinementError={refinementError}
           onOpenHistory={() => onOpenRunHistory(detail.id)}
         />
       </div>
@@ -115,20 +136,24 @@ export function BriefCanvas({
       <div className="brief-canvas-foot">
         <span>{detail.stages.filter((stage) => ["completed", "partial", "failed", "skipped"].includes(stage.state)).length} / {detail.stages.length} stages resolved</span>
         <span>{runs.length} briefs in workspace</span>
-        <span>Offline slice · No research providers configured</span>
+        <span>Evidence-first research workspace</span>
       </div>
     </div>
   );
 }
 
-function MarketPanel({ detail, definition, isConfirmed, marketStage, covered, missing }: {
+function MarketPanel({ detail, definition, isConfirmed, marketStage, covered, missing, confirming, confirmError, onConfirmDefinition }: {
   detail: RunDetail;
   definition: RunDetail["confirmedMarketDefinition"];
   isConfirmed: boolean;
   marketStage?: RunDetail["stages"][number];
   covered: string[];
   missing: string[];
+  confirming: boolean;
+  confirmError: string;
+  onConfirmDefinition: (definition: MarketDefinitionProposal) => void;
 }) {
+  const awaitingConfirmation = detail.status === "awaiting_market_confirmation" && Boolean(detail.proposedMarketDefinition);
   return (
     <div className="brief-panel-stack">
       <div className="brief-grid two">
@@ -148,6 +173,20 @@ function MarketPanel({ detail, definition, isConfirmed, marketStage, covered, mi
               <div className="brief-chips">
                 {definition.competitors.length > 0 ? definition.competitors.map((name) => <span className="brief-chip" key={name}>{name}</span>) : <span className="field-help">No competitors were listed.</span>}
               </div>
+              {awaitingConfirmation ? (
+                <div className="brief-confirm-row">
+                  <p className="field-help">Research starts only after you review and confirm this proposed market definition.</p>
+                  <button
+                    className="brief-dark-button"
+                    type="button"
+                    disabled={confirming}
+                    onClick={() => onConfirmDefinition(detail.proposedMarketDefinition as MarketDefinitionProposal)}
+                  >
+                    {confirming ? "Confirming…" : "Confirm market definition"}
+                  </button>
+                  {confirmError ? <p className="brief-inline-error" role="alert">{confirmError}</p> : null}
+                </div>
+              ) : null}
             </>
           ) : <p className="brief-empty">This run does not have a proposed or confirmed market definition.</p>}
         </section>
@@ -209,7 +248,7 @@ function DemandPanel({ covered, missing }: { covered: string[]; missing: string[
           <div><div className="brief-eyebrow">Demand signals</div><h2>What the market needs</h2></div>
           <span className="brief-pill is-proposed">Not collected</span>
         </div>
-        <p className="brief-lede">Demand-specific collection is not implemented in this offline slice. These dimensions are derived from the market definition and the market statistics coverage report.</p>
+        <p className="brief-lede">These dimensions are derived from the market definition and the market statistics coverage report.</p>
         <div className="brief-demand-grid">
           {dimensions.map((dimension) => {
             const state = coveredSet.has(dimension) ? "covered" : missingSet.has(dimension) ? "missing" : "unknown";
@@ -235,7 +274,7 @@ function DemandPanel({ covered, missing }: { covered: string[]; missing: string[
           <li>How fast is the market growing, and which segments are growing fastest?</li>
           <li>How relevant is the market to the target customer, and what demand signal exists today?</li>
         </ol>
-        <p className="field-help">These questions are deliberately visible. The offline slice has not answered them yet.</p>
+        <p className="field-help">These questions stay visible so unresolved demand gaps are not mistaken for answers.</p>
       </section>
     </div>
   );
@@ -328,7 +367,7 @@ function EvidencePanel({ detail, hasEvidence }: { detail: RunDetail; hasEvidence
           <div className="brief-card-head">
             <div><div className="brief-eyebrow">Evidence board</div><h2>No evidence collected yet</h2></div>
           </div>
-          <p className="brief-empty">This run has not retained any sources, claims or evidence records. The offline slice did not connect to research providers, so the evidence board stays visibly empty rather than filling with estimates.</p>
+          <p className="brief-empty">This run has not retained any sources, claims or evidence records yet, so the evidence board stays visibly empty rather than filling with estimates.</p>
           {detail.warnings.length > 0 ? (
             <div className="brief-warning">
               <span aria-hidden="true">!</span>
@@ -446,7 +485,7 @@ function buildRisks(detail: RunDetail, competitors: CompetitorObservation[]): Ar
     risks.push({ id: "definition", title: "Market definition is proposed, not confirmed", detail: "The run is awaiting confirmation before research can be treated as bounded.", severity: "medium", tag: "Definition" });
   }
   if (detail.sources.length === 0 && detail.claims.length === 0 && detail.evidence.length === 0) {
-    risks.push({ id: "evidence", title: "No evidence collected", detail: "The offline slice did not connect to research providers, so there are no sources or claims to review.", severity: "high", tag: "Evidence" });
+    risks.push({ id: "evidence", title: "No evidence collected", detail: "The run has no retained sources or claims to review yet.", severity: "high", tag: "Evidence" });
   }
   if (competitors.length === 0) {
     risks.push({ id: "competitors", title: "No competitor observations", detail: "The competitor table is empty. Pricing, features and positioning are unknown, not zero.", severity: "medium", tag: "Competitors" });

@@ -22,6 +22,22 @@ def test_settings_reads_market_agent_limits_and_raw_content_profile() -> None:
     assert settings.market_agent_timeout_seconds == 90
 
 
+def test_missing_auth_secret_generates_a_unique_ephemeral_secret() -> None:
+    first = Settings.from_env({})
+    second = Settings.from_env({})
+
+    assert first.auth_secret
+    assert second.auth_secret
+    assert first.auth_secret != second.auth_secret
+    assert first.auth_secret != "dev-only-secret-change-me"
+
+
+def test_explicit_auth_secret_is_used() -> None:
+    settings = Settings.from_env({"AUTH_SECRET": "  configured-secret  "})
+
+    assert settings.auth_secret == "configured-secret"
+
+
 def test_app_wires_market_agent_limits_into_the_pipeline() -> None:
     settings = Settings(
         market_agent_max_iterations=3,

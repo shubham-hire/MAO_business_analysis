@@ -14,6 +14,7 @@ export interface RunCreationApi {
 export interface RunDetailApi {
   getRun(runId: string): Promise<RunDetail>;
   getEvents(runId: string, after?: string): Promise<RunEvent[]>;
+  addRefinement(runId: string, message: string): Promise<RunEvent>;
   retryRun(runId: string): Promise<RunSummary>;
   exportReport(runId: string): Promise<Blob>;
 }
@@ -27,6 +28,7 @@ export const fixtureRunsApi: RunsApi = {
 };
 
 const createdRuns = new Map<string, RunSummary>();
+const fixtureRefinements = new Map<string, RunEvent[]>();
 
 export const fixtureRunCreationApi: RunCreationApi = {
   async createRun(input) {
@@ -63,6 +65,7 @@ export const fixtureRunCreationApi: RunCreationApi = {
       status: "queued" as const,
       marketDefinition: definition.category,
       proposedMarketDefinition: definition,
+      confirmedMarketDefinition: definition,
       updatedAt: new Date().toISOString(),
     };
     createdRuns.set(runId, confirmed);
@@ -120,8 +123,22 @@ export const fixtureRunDetailApi: RunDetailApi = {
       report,
     };
   },
-  async getEvents() {
-    return [];
+  async getEvents(runId) {
+    return fixtureRefinements.get(runId) ?? [];
+  },
+  async addRefinement(runId, message) {
+    await new Promise((resolve) => window.setTimeout(resolve, 120));
+    const event: RunEvent = {
+      id: `refinement-${Date.now()}`,
+      runId,
+      type: "run.refinement",
+      timestamp: new Date().toISOString(),
+      message: message.trim(),
+      status: "recorded",
+      actor: "user",
+    };
+    fixtureRefinements.set(runId, [...(fixtureRefinements.get(runId) ?? []), event]);
+    return event;
   },
   async retryRun(runId) {
     await new Promise((resolve) => window.setTimeout(resolve, 350));
@@ -221,6 +238,7 @@ export const httpRunCreationApi: RunCreationApi = {
 export const httpRunDetailApi: RunDetailApi = {
   getRun: (runId) => request<RunDetail>(`/runs/${runId}`),
   getEvents: (runId, after) => request<{ events: RunEvent[] }>(`/runs/${runId}/events${after ? `?after=${encodeURIComponent(after)}` : ""}`).then((result) => result.events),
+  addRefinement: (runId, message) => request<RunEvent>(`/runs/${runId}/refinements`, { method: "POST", body: JSON.stringify({ message }) }),
   retryRun: (runId) => request<RunSummary>(`/runs/${runId}/retry`, { method: "POST" }),
   exportReport: async (runId) => {
     const token = getToken();

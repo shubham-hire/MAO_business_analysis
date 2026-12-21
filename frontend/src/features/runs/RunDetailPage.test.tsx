@@ -60,6 +60,7 @@ vi.mock("./api", async (importOriginal) => {
     runDetailApi: {
       getRun: (...args: Parameters<typeof actual.runDetailApi.getRun>) => getRun(...args),
       getEvents: actual.runDetailApi.getEvents,
+      addRefinement: actual.runDetailApi.addRefinement,
       retryRun: (...args: unknown[]) => retryRun(...args),
       exportReport: (...args: unknown[]) => exportReport(...args),
     },

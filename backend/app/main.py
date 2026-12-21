@@ -19,8 +19,10 @@ from app.schemas import (
     EventPage,
     MarketDefinitionProposal,
     ProductIntake,
+    RefinementRequest,
     ReportArtifact,
     RunDetail,
+    RunEvent,
     RunSummary,
 )
 
@@ -176,6 +178,14 @@ def create_app(
         result = await app.state.service.retry_run(run_id, owner_id)
         background_tasks.add_task(app.state.runner.run, run_id, owner_id)
         return result
+
+    @app.post("/runs/{run_id}/refinements", response_model=RunEvent, status_code=201)
+    async def add_refinement(
+        run_id: str,
+        request: RefinementRequest,
+        owner_id: str = Depends(current_user_id),
+    ) -> RunEvent:
+        return await app.state.service.add_refinement(run_id, owner_id, request.message)
 
     @app.get("/runs/{run_id}/events", response_model=EventPage)
     async def get_events(

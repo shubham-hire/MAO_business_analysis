@@ -2,6 +2,7 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { BriefsWorkspace } from "../briefs/BriefsWorkspace";
+import { fixtureRunCreationApi, fixtureRunDetailApi } from "./api";
 import { RunDetailPage } from "./RunDetailPage";
 
 /**
@@ -36,6 +37,83 @@ describe("workspace integration (fixture APIs)", () => {
 
     await waitFor(() => {
       expect(onOpenBrief).toHaveBeenCalledTimes(1);
+    });
+
+    // Creation only proposes the market definition; it must not auto-confirm.
+    const createdId = onOpenBrief.mock.calls[0][0] as string;
+    const created = await fixtureRunDetailApi.getRun(createdId);
+    expect(created.status).toBe("awaiting_market_confirmation");
+    expect(created.confirmedMarketDefinition).toBeUndefined();
+  });
+
+  it("confirms a proposed market definition from the brief canvas", async () => {
+    const user = userEvent.setup();
+    const draft = await fixtureRunCreationApi.createRun({
+      productName: "Cold-chain crates",
+      productDescription: "Modular cold-chain packaging for specialty grocers in India.",
+      targetCustomer: "specialty grocers",
+      region: "India",
+      priceRange: { minimum: 5000, maximum: 25000, currency: "INR" },
+      competitors: ["ColdA"],
+    });
+
+    render(
+      <BriefsWorkspace
+        runId={draft.id}
+        onOpenBriefs={vi.fn()}
+        onOpenBrief={vi.fn()}
+        onOpenExistingRun={vi.fn()}
+        onOpenRunHistory={vi.fn()}
+      />,
+    );
+
+    expect(await screen.findByRole("heading", { name: "Cold-chain crates" })).toBeInTheDocument();
+    expect(screen.getByText("Proposed")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Confirm market definition" }));
+
+    expect(await screen.findByText("Confirmed")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Confirm market definition" })).not.toBeInTheDocument();
+    expect((await fixtureRunDetailApi.getRun(draft.id)).confirmedMarketDefinition?.category).toBe("Cold-chain crates market");
+
+    // The run leaves the confirmation gate and is queued for research.
+    expect(await screen.findByText("Queued")).toBeInTheDocument();
+  });
+
+  it("persists a refinement as a run event through the API adapter", async () => {
+    const user = userEvent.setup();
+    const draft = await fixtureRunCreationApi.createRun({
+      productName: "Refinement brief",
+      productDescription: "A brief used to check refinement persistence.",
+      targetCustomer: "analysts",
+      region: "India",
+      priceRange: { minimum: 0, maximum: 0, currency: "INR" },
+    });
+
+    render(
+      <BriefsWorkspace
+        runId={draft.id}
+        onOpenBriefs={vi.fn()}
+        onOpenBrief={vi.fn()}
+        onOpenExistingRun={vi.fn()}
+        onOpenRunHistory={vi.fn()}
+      />,
+    );
+
+    const input = await screen.findByLabelText("Ask Tracer or refine this brief");
+    await user.type(input, "Focus on tier-2 cities");
+    await user.click(screen.getByRole("button", { name: "Send refinement" }));
+
+    expect(await screen.findByText("Your refinement")).toBeInTheDocument();
+    expect(screen.getByText("Focus on tier-2 cities")).toBeInTheDocument();
+    expect(input).toHaveValue("");
+
+    const events = await fixtureRunDetailApi.getEvents(draft.id);
+    expect(events.at(-1)).toMatchObject({
+      runId: draft.id,
+      type: "run.refinement",
+      message: "Focus on tier-2 cities",
+      status: "recorded",
     });
   });
 

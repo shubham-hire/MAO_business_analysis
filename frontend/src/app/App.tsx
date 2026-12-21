@@ -5,7 +5,7 @@ import { CompetitorsPage } from "../features/runs/CompetitorsPage";
 import { HistoryPage } from "../features/runs/HistoryPage";
 import { MarketPage } from "../features/runs/MarketPage";
 import { RunDetailPage } from "../features/runs/RunDetailPage";
-import { LandingPage } from "../../landing page/LandingPage";
+import { LandingPage } from "../features/landing/LandingPage";
 import { AuthPage } from "../features/auth/AuthPage";
 import { authApi, authEnabled, clearSession, getToken, getUserEmail } from "../features/auth/auth";
 

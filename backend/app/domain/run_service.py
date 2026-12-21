@@ -91,6 +91,24 @@ class RunService:
         run.updated_at = now()
         await self.repository.save(run)
 
+    async def add_refinement(self, run_id: str, owner_id: str, message: str) -> RunEvent:
+        """Record a user refinement on the run so it survives reloads and replays."""
+        run = await self._get(run_id, owner_id)
+        timestamp = now()
+        event = RunEvent(
+            id=f"event-{uuid4().hex[:12]}",
+            run_id=run.id,
+            type="run.refinement",
+            timestamp=timestamp,
+            message=message.strip(),
+            status="recorded",
+            actor="user",
+        )
+        run.events.append(event)
+        run.updated_at = timestamp
+        await self.repository.save(run)
+        return event
+
     async def retry_run(self, run_id: str, owner_id: str) -> RunSummary:
         """Re-queue a partial or failed run; the state machine enforces eligibility."""
         run = await self._get(run_id, owner_id)

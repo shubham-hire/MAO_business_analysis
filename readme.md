@@ -25,7 +25,7 @@ make dev
 
 Open the Vite URL shown in the terminal, usually `http://localhost:5173`.
 
-The dashboard currently uses local fixtures through an API adapter. It includes loaded, partial-result, empty, loading and request-error states so the frontend can be developed before the API is available.
+Without `VITE_API_BASE_URL` the workspace is fixture-backed through an API adapter (`src/features/runs/api.ts`), including loaded, partial-result, empty, loading and request-error states. With it set, the same components use the FastAPI endpoints.
 
 The public landing page is the default view at `/`. Choose **Open application** or **Start a research run** to enter the workspace. The product shell brand link returns to the landing page.
 
@@ -60,9 +60,12 @@ GET   /runs/{id}/events
 GET   /runs/{id}/report
 GET   /runs/{id}/export        # PDF download
 POST  /runs/{id}/retry         # re-queue a partial or failed run
+POST  /runs/{id}/refinements   # record a user refinement event on the run
 ```
 
-Every run route requires a bearer token from `/auth/register` or `/auth/login` (JWT, signed with `AUTH_SECRET`, 24-hour default expiry via `AUTH_TOKEN_HOURS`). Runs are owned by the authenticated user id; there is no header fallback. When the frontend has `VITE_API_BASE_URL` set, the workspace gates on sign-in and attaches the token automatically.
+Every run route requires a bearer token from `/auth/register` or `/auth/login` (JWT, signed with `AUTH_SECRET`, 24-hour default expiry via `AUTH_TOKEN_HOURS`). Set `AUTH_SECRET` to a long random value outside local development; if it is unset, the backend generates an ephemeral per-process secret and sessions reset on restart. Runs are owned by the authenticated user id; there is no header fallback. When the frontend has `VITE_API_BASE_URL` set, the workspace gates on sign-in and attaches the token automatically.
+
+Creating a brief proposes a market definition and stops at `awaiting_market_confirmation`; research is queued only after the definition is confirmed from the brief canvas. Refinements submitted from the trace panel are stored as `run.refinement` events on the run and replayed by `GET /runs/{id}/events`.
 
 Runs are held in memory by default. To persist them, set `DATABASE_URL` in `backend/.env` to a SQLAlchemy URL, for example `sqlite:///./runs.db`; runs are stored as snapshot rows with a separate event table for the live-update cursor.
 
@@ -82,7 +85,7 @@ MARKET_AGENT_MAX_SOURCES=10
 MARKET_AGENT_TIMEOUT_SECONDS=120
 LLM_PROVIDER=nvidia
 NVIDIA_API_KEY=your-server-side-key
-NVIDIA_MODEL=nvidia/nemotron-3-super-120b-a12b
+NVIDIA_MODEL=nvidia/nemotron-3.5-bolt-e4b
 NVIDIA_BASE_URL=https://integrate.api.nvidia.com/v1
 ```
 
@@ -132,17 +135,20 @@ To run the frontend and backend together:
 docker compose up --build
 ```
 
-Open `http://localhost:4173`; the frontend is built with the backend API at `http://localhost:8000`.
+Open `http://localhost:4173`; the frontend is built with the backend API at `http://localhost:8000`. Set `AUTH_SECRET` (for example in a `.env` file next to `docker-compose.yml`) so sessions stay valid across restarts; when unset, the backend uses an ephemeral secret.
 
 ## Frontend structure
 
 ```text
 frontend/
   src/
-    app/                 Application composition
+    app/                 Application composition and client-side routing
     components/          Shared layout, feedback and run components
-    features/landing/    Public landing page and scoped visual system
-    features/runs/       Run models, fixtures, API adapter and dashboard
+    features/
+      auth/              Sign-in and registration
+      briefs/            Brief workspace: intake library, canvas, agent trace
+      landing/           Public landing page and scoped visual system
+      runs/              Run models, fixtures, API adapter and run pages
     styles/              Design tokens and global styles
     test/                Test setup
   package.json
@@ -150,4 +156,4 @@ frontend/
   .nvmrc
 ```
 
-The fixture API is deliberately replaceable. When the backend implements `GET /runs`, replace `fixtureRunsApi` with a fetch-backed adapter without changing the dashboard components.
+The fixture API is auto-selected when `VITE_API_BASE_URL` is unset; setting it switches `runsApi`, `runCreationApi` and `runDetailApi` to the HTTP adapters in the same module without changing components.

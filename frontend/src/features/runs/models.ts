@@ -233,14 +233,14 @@ export type RunEvent = {
   message: string;
   status: string;
   actor: string;
-    stage?: string;
-    iteration?: number;
-    queryCount?: number;
-    modelCallCount?: number;
-    sourceCount?: number;
-    budgetExhausted?: boolean;
-    coverage?: CoverageSnapshot;
-  };
+  stage?: string;
+  iteration?: number;
+  queryCount?: number;
+  modelCallCount?: number;
+  sourceCount?: number;
+  budgetExhausted?: boolean;
+  coverage?: CoverageSnapshot;
+};
 
 export type RunDetail = RunSummary & {
   stages: StageResult[];

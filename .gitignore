@@ -12,5 +12,6 @@ backend/**/*.pyc
 .env.*
 !.env.example
 
-VideoFiles/*
+VideoFiles/
+.zcode/
 ARCHITECTURE/*

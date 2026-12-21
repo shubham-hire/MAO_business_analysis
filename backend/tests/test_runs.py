@@ -319,3 +319,43 @@ async def test_retry_only_accepts_partial_or_failed() -> None:
     ))
     with pytest.raises(InvalidTransition):
         await service.retry_run(run.id, "demo-user")
+
+
+def test_refinement_is_persisted_as_an_event_and_owner_scoped() -> None:
+    repository = MemoryRunRepository()
+    client = TestClient(create_app(repository=repository, runner=NoopRunner()))
+    headers = auth_headers(client)
+    created = client.post("/runs", json=INTAKE, headers=headers).json()
+    run_id = created["id"]
+    before = client.get(f"/runs/{run_id}/events", headers=headers).json()["events"]
+    cursor = before[-1]["id"]
+
+    response = client.post(
+        f"/runs/{run_id}/refinements",
+        json={"message": "  Focus on tier-2 cities.  "},
+        headers=headers,
+    )
+    assert response.status_code == 201, response.text
+    event = response.json()
+    assert event["type"] == "run.refinement"
+    assert event["message"] == "Focus on tier-2 cities."
+    assert event["actor"] == "user"
+    assert event["status"] == "recorded"
+
+    replayed = client.get(f"/runs/{run_id}/events?after={cursor}", headers=headers).json()["events"]
+    assert [item["id"] for item in replayed] == [event["id"]]
+
+    # Another user cannot attach refinements to a run they do not own.
+    other_headers = auth_headers(client, email="other@example.com")
+    assert client.post(
+        f"/runs/{run_id}/refinements",
+        json={"message": "Not mine."},
+        headers=other_headers,
+    ).status_code == 404
+
+    # Blank refinements are rejected rather than stored as empty events.
+    assert client.post(
+        f"/runs/{run_id}/refinements",
+        json={"message": "   "},
+        headers=headers,
+    ).status_code == 422

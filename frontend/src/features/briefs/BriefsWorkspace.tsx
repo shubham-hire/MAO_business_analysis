@@ -45,13 +45,16 @@ export function BriefsWorkspace({
   const [loadedRunId, setLoadedRunId] = useState<string>();
   const [detailError, setDetailError] = useState("");
   const [activeTab, setActiveTab] = useState<TabId>("market");
-  const [refinements, setRefinements] = useState<RunEvent[]>([]);
   const [prompt, setPrompt] = useState("");
   const [showDetails, setShowDetails] = useState(false);
   const [values, setValues] = useState<BriefValues>(emptyBriefValues);
   const [mode, setMode] = useState<BriefMode>("quick");
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState("");
+  const [confirming, setConfirming] = useState(false);
+  const [confirmError, setConfirmError] = useState("");
+  const [refining, setRefining] = useState(false);
+  const [refinementError, setRefinementError] = useState("");
   const [refinementText, setRefinementText] = useState("");
 
   const loadRuns = useCallback(async () => {
@@ -79,8 +82,9 @@ export function BriefsWorkspace({
       setLoadedRunId(id);
       setDetailError("");
       if (reset) {
-        setRefinements([]);
         setActiveTab("market");
+        setConfirmError("");
+        setRefinementError("");
       }
     } catch {
       setDetailError("We could not load this brief. It may have been removed or the API is unavailable.");
@@ -166,16 +170,11 @@ export function BriefsWorkspace({
     setSubmitting(true);
     setSubmitError("");
     try {
+      // Creating a brief only proposes the market definition. The user reviews
+      // and confirms it inside the brief workspace before research is queued.
       const created = await creationApiProp.createRun(built.input);
-      const definition: MarketDefinitionProposal = {
-        category: built.input.productName || "Untitled brief",
-        includedBoundaries: `Products serving ${built.input.targetCustomer} in ${built.input.region}, priced between ${built.input.priceRange.currency} ${built.input.priceRange.minimum} and ${built.input.priceRange.maximum}.`,
-        excludedBoundaries: "Enterprise-only offerings, unrelated categories and markets outside the selected region.",
-        competitors: built.input.competitors ?? [],
-      };
-      const confirmed = await creationApiProp.confirmMarketDefinition(created.id, definition);
       void loadRuns();
-      onOpenBrief(confirmed.id);
+      onOpenBrief(created.id);
     } catch {
       setSubmitError("We could not create this brief. Your text is still here; try again.");
     } finally {
@@ -183,20 +182,36 @@ export function BriefsWorkspace({
     }
   }, [buildInput, creationApiProp, loadRuns, onOpenBrief, submitting]);
 
-  const handleRefine = useCallback((message: string) => {
-    if (!runId || !message.trim()) return;
-    const event: RunEvent = {
-      id: `refinement-${Date.now()}`,
-      runId,
-      type: "refinement",
-      timestamp: new Date().toISOString(),
-      message: message.trim(),
-      status: "completed",
-      actor: "you",
-    };
-    setRefinements((current) => [event, ...current]);
-    setRefinementText("");
-  }, [runId]);
+  const handleConfirmDefinition = useCallback(async (definition: MarketDefinitionProposal) => {
+    if (!runId || confirming) return;
+    setConfirming(true);
+    setConfirmError("");
+    try {
+      await creationApiProp.confirmMarketDefinition(runId, definition);
+      await fetchRun(runId, false);
+      void loadRuns();
+    } catch {
+      setConfirmError("We could not confirm this market definition. Try again.");
+    } finally {
+      setConfirming(false);
+    }
+  }, [runId, confirming, creationApiProp, fetchRun, loadRuns]);
+
+  const handleRefine = useCallback(async (message: string) => {
+    const trimmed = message.trim();
+    if (!runId || !trimmed || refining) return;
+    setRefining(true);
+    setRefinementError("");
+    try {
+      const event = await detailApiProp.addRefinement(runId, trimmed);
+      setEvents((current) => [...current, event]);
+      setRefinementText("");
+    } catch {
+      setRefinementError("We could not save this refinement. Try again.");
+    } finally {
+      setRefining(false);
+    }
+  }, [runId, refining, detailApiProp]);
 
   const canvasDetail = runId && detail?.id === runId ? detail : undefined;
   const isCanvasLoading = Boolean(runId) && loadedRunId !== runId;
@@ -285,16 +300,20 @@ export function BriefsWorkspace({
             <BriefCanvas
               detail={canvasDetail}
               events={events}
-              refinements={refinements}
               activeTab={activeTab}
               onTabChange={setActiveTab}
               onBack={onOpenBriefs}
               onOpenExistingRun={onOpenExistingRun}
               onOpenRunHistory={onOpenRunHistory}
               onOpenBriefs={onOpenBriefs}
+              confirming={confirming}
+              confirmError={confirmError}
+              onConfirmDefinition={(definition) => void handleConfirmDefinition(definition)}
               refinementText={refinementText}
               onRefinementTextChange={setRefinementText}
-              onRefine={handleRefine}
+              onRefine={(message) => void handleRefine(message)}
+              refining={refining}
+              refinementError={refinementError}
               runs={runs}
             />
           ) : null}

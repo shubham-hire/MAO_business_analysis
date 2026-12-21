@@ -104,9 +104,10 @@ function apiWith(runs: RunDetail[], events: RunEvent[] = []) {
       return run;
     }),
     getEvents: vi.fn(async () => events),
-        retryRun: vi.fn(),
-        exportReport: vi.fn(),
-      } as RunDetailApi;
+    addRefinement: vi.fn(),
+    retryRun: vi.fn(),
+    exportReport: vi.fn(),
+  } as RunDetailApi;
 }
 
 describe("MarketPage", () => {

@@ -869,3 +869,19 @@
   animation: none;
   font-size: 22px;
 }
+
+.brief-confirm-row {
+  align-items: flex-start;
+  border-top: 1px solid rgba(239, 233, 222, 0.12);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 16px;
+  padding-top: 14px;
+}
+
+.brief-inline-error {
+  color: #e6a38f;
+  font-size: 11px;
+  margin: 0;
+}

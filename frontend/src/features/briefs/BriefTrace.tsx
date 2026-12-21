@@ -2,38 +2,41 @@ import type { FormEvent } from "react";
 import type { RunDetail, RunEvent } from "../runs/models";
 import { Icon } from "../../components/Icon";
 
+const REFINEMENT_EVENT_TYPE = "run.refinement";
+
 type BriefTraceProps = {
   detail: RunDetail;
   events: RunEvent[];
-  refinements: RunEvent[];
   text: string;
   onTextChange: (value: string) => void;
   onSubmit: (event: FormEvent<HTMLFormElement>) => void;
+  refining: boolean;
+  refinementError: string;
   onOpenHistory: () => void;
 };
 
 const eventLabels: Record<string, string> = {
   "run.status_changed": "Status change",
+  "run.refinement": "Refinement",
   "stage.started": "Stage started",
   "stage.completed": "Stage completed",
   "stage.partial": "Stage partial",
   "stage.failed": "Stage failed",
   "stage.skipped": "Stage skipped",
-  refinement: "Refinement",
 };
 
 const eventClasses: Record<string, string> = {
   "run.status_changed": "status",
+  "run.refinement": "refinement",
   "stage.started": "start",
   "stage.completed": "complete",
   "stage.partial": "partial",
   "stage.failed": "failed",
   "stage.skipped": "skipped",
-  refinement: "refinement",
 };
 
-export function BriefTrace({ detail, events, refinements, text, onTextChange, onSubmit, onOpenHistory }: BriefTraceProps) {
-  const ordered = [...refinements, ...[...events].reverse()];
+export function BriefTrace({ detail, events, text, onTextChange, onSubmit, refining, refinementError, onOpenHistory }: BriefTraceProps) {
+  const ordered = [...events].reverse();
   const sourceCount = detail.sources.length;
   const claimCount = detail.claims.length;
   const isLive = detail.status === "queued" || detail.status === "running";
@@ -47,7 +50,7 @@ export function BriefTrace({ detail, events, refinements, text, onTextChange, on
         </div>
         <span className={`brief-trace-state ${isLive ? "is-live" : ""}`}>
           <span aria-hidden="true" />
-          {isLive ? "Running" : "Offline slice"}
+          {isLive ? "Running" : "Idle"}
         </span>
       </div>
 
@@ -67,7 +70,7 @@ export function BriefTrace({ detail, events, refinements, text, onTextChange, on
 
       <div className="brief-trace-foot">
         <button type="button" onClick={onOpenHistory}>View full history</button>
-        <span>Refinements in this session are local and are not persisted to the run.</span>
+        <span>Refinements are saved to the run&apos;s event history.</span>
       </div>
 
       <form className="brief-trace-composer" onSubmit={onSubmit}>
@@ -77,20 +80,23 @@ export function BriefTrace({ detail, events, refinements, text, onTextChange, on
           placeholder="Ask Tracer or refine this brief"
           aria-label="Ask Tracer or refine this brief"
         />
-        <button type="submit" disabled={!text.trim()} aria-label="Send refinement"><Icon name="arrowUp" /></button>
+        <button type="submit" disabled={!text.trim() || refining} aria-label="Send refinement"><Icon name="arrowUp" /></button>
       </form>
-      <div className="brief-trace-note">Local prototype · refinements are shown in this session only.</div>
+      <div className="brief-trace-note" role={refinementError ? "alert" : undefined}>
+        {refinementError || "Refinements are recorded as run events and replayed in history."}
+      </div>
     </aside>
   );
 }
 
 function TraceRow({ event }: { event: RunEvent }) {
-  const typeClass = event.type === "refinement" ? "refinement" : eventClasses[event.type] ?? "other";
-  const label = event.type === "refinement" ? "Your refinement" : eventLabels[event.type] ?? event.type.replaceAll(".", " ");
+  const isRefinement = event.type === REFINEMENT_EVENT_TYPE;
+  const typeClass = eventClasses[event.type] ?? "other";
+  const label = isRefinement ? "Your refinement" : eventLabels[event.type] ?? event.type.replaceAll(".", " ");
 
   return (
     <div className={`brief-trace-item ${typeClass}`} role="listitem">
-      <div className="brief-trace-marker" aria-hidden="true">{event.type === "refinement" ? <Icon name="pencil" /> : <span className="brief-trace-dot" />}</div>
+      <div className="brief-trace-marker" aria-hidden="true">{isRefinement ? <Icon name="pencil" /> : <span className="brief-trace-dot" />}</div>
       <div className="brief-trace-body">
         <div className="brief-trace-topline">
           <span>{label}</span>
