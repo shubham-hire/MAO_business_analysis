@@ -13,3 +13,4 @@ backend/**/*.pyc
 !.env.example
 
 VideoFiles/*
+ARCHITECTURE/*
