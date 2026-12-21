@@ -123,4 +123,21 @@ describe("App routing and auth guard", () => {
     await user.click(screen.getByRole("button", { name: "Sign out" }));
     expect(screen.getByRole("heading", { name: /find out if your product idea has a market/i })).toBeInTheDocument();
   });
+
+  it("signs out of the workspace to the landing page when auth is enabled", async () => {
+    const user = userEvent.setup();
+    authMock.authEnabled = true;
+    authMock.token = "jwt-token";
+    authMock.email = "founder@example.com";
+    window.history.pushState({}, "", "/workspace");
+
+    render(<App />);
+
+    expect(await screen.findByRole("heading", { name: "Create your first project" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Sign out" }));
+
+    expect(screen.getByRole("heading", { name: /find out if your product idea has a market/i })).toBeInTheDocument();
+    expect(window.location.pathname).toBe("/");
+    expect(authMock.token).toBeUndefined();
+  });
 });

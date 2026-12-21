@@ -244,6 +244,7 @@ export function createFixtureWorkspaceApi(): WorkspaceApi {
     },
     async getConversation(projectId, conversationId) {
       await wait();
+      requireProject(projectId);
       const conversation = requireConversation(projectId, conversationId);
       return clone({
         conversation,
@@ -252,6 +253,7 @@ export function createFixtureWorkspaceApi(): WorkspaceApi {
     },
     async sendMessage(projectId, conversationId, message) {
       await wait();
+      requireProject(projectId);
       const conversation = requireConversation(projectId, conversationId);
       const existing = messagesByConversation.get(conversationId) ?? [];
       const userMessage: Message = {

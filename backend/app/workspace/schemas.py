@@ -29,11 +29,16 @@ class ProductProfile(ApiModel):
     competitors: list[str] = Field(default_factory=list, max_length=20)
     additional_context: str | None = Field(default=None, max_length=3000)
 
-    @field_validator("product_name", "product_description", "target_customer", "region", "additional_context")
+    @field_validator("product_description", "target_customer", "region")
+    @classmethod
+    def _trim_text(cls, value: str) -> str:
+        return value.strip()
+
+    @field_validator("product_name", "additional_context")
     @classmethod
     def _trim_optional(cls, value: str | None) -> str | None:
         if value is None:
-            return value
+            return None
         trimmed = value.strip()
         return trimmed or None
 

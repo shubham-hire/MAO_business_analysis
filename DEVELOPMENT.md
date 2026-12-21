@@ -70,14 +70,47 @@ POST   /projects/{project_id}/conversations/{conversation_id}/messages
 
 ### Tests
 
-- Backend: `backend/tests/test_workspace.py` (schema validation, rule intent
-  routing, bounded context/rolling summary, memory + SQLite repositories and
-  restart persistence, cross-tenant isolation for service and HTTP API, full
-  API flow, LLM intent/reply path, provider failure fallbacks) and new
-  `NvidiaLLMProvider.generate_text` tests in `backend/tests/test_nvidia_provider.py`.
-- Frontend: `frontend/src/features/workspace/WorkspacePage.test.tsx` and updated
-  `frontend/src/app/App.test.tsx`.
-- `make test`, `make typecheck`, `make lint`, `make build` pass.
+**Standing policy (applies to every milestone):** after each milestone, run a
+thorough unit and integration test pass — not just smoke tests. Cover schema
+contracts and edge cases, provider failures/fallbacks, repository tenant
+isolation and ordering, service flows, real FastAPI HTTP routes against SQLite
+(including restart persistence), and frontend adapter/form/component journeys.
+Run `make test`, `make typecheck`, `make lint` and `make build` before
+committing. Bugs found during this pass must be fixed with a regression test
+that fails without the fix.
+
+Milestone 1 coverage:
+
+- Backend unit tests (`backend/tests/test_workspace.py`): product-profile
+  trimming contract (required text fields stay `""`, optional fields become
+  `None`), out-of-contract payload rejections (price range, currency, 21
+  competitors, unknown fields, length limits, confidence bounds), context
+  selection/truncation/summary pairing, rule + LLM intent classification and
+  fallbacks, unsupported-intent system notices without chat-provider calls,
+  offline/empty/error reply grounding, auto-title once + 60-char truncation,
+  partial project updates, 6-turn bounded memory window, and in-memory/SQLite
+  repository membership guards and ordering. New `generate_text` provider tests
+  live in `backend/tests/test_nvidia_provider.py`.
+- Backend HTTP integration tests (`backend/tests/test_workspace_api.py`): real
+  FastAPI app + SQLite covering 401 auth on every route, 422 validation matrix
+  with no partial persistence, minimal projects with blank profile fields
+  surviving restart, conversation title trimming and newest-first ordering,
+  404 error-body contract for unknown/cross-project/cross-tenant IDs, and an
+  injected-provider chat flow verifying bounded context passed to the model and
+  restart persistence of messages/providers.
+- Frontend unit tests (`profileForm.test.ts`, `api.test.ts`,
+  `WorkspacePage.test.tsx`, `App.test.tsx`): form parsing/validation incl. the
+  20-competitor cap and zero prices, fixture adapter CRUD/cloning/errors and
+  preview labelling, fetch-mocked `httpWorkspaceApi` paths, methods, bodies,
+  bearer header and error handling, UI send/Enter/Shift+Enter, conversation
+  switching/lazy creation, failure recovery, deep links, briefs handoff and
+  workspace sign-out.
+- Frontend integration test (`integration.test.tsx`): full journey on one
+  shared fixture adapter — create project, edit profile, send a message
+  (preview reply), create a second conversation and switch back.
+
+`make test` (179 backend, 59 frontend), `make typecheck`, `make lint` and
+`make build` pass.
 
 ## Decisions
 
@@ -98,6 +131,10 @@ POST   /projects/{project_id}/conversations/{conversation_id}/messages
   dark-theme design tokens in `briefs.css` using a dedicated `workspace.css`.
 - **Existing `/briefs` flow preserved**; `/runs` continues to canonicalize to
   `/briefs`.
+- **Profile validation parity**: required profile text fields trim to `""`
+  (staying non-optional for response/SQLite contracts) while optional fields
+  trim to `None`; competitors dedupe case-insensitively and are capped at 20 in
+  both the backend schema and the frontend form.
 
 ## Not yet implemented (Milestone 2+)
 

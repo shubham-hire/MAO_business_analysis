@@ -73,6 +73,10 @@ export function parseProfileForm(values: ProfileFormValues): ParsedProfile {
       return true;
     });
 
+  if (competitors.length > 20) {
+    return { ok: false, error: "Add up to 20 competitors." };
+  }
+
   return {
     ok: true,
     value: {

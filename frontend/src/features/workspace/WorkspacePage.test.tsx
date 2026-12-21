@@ -339,4 +339,250 @@ describe("WorkspacePage", () => {
     expect(await screen.findByRole("heading", { name: "Create your first project" })).toBeInTheDocument();
     expect(listProjects).toHaveBeenCalledTimes(2);
   });
+
+  it("switches conversations and starts a fresh conversation lazily", async () => {
+    const user = userEvent.setup();
+    const project = makeProject();
+    const firstConversation = makeConversation({
+      id: "conv-1",
+      title: "First thread",
+      updatedAt: "2026-01-01T10:03:00.000Z",
+    });
+    const secondConversation = makeConversation({
+      id: "conv-2",
+      title: "Second thread",
+      updatedAt: "2026-01-01T10:02:00.000Z",
+    });
+    const createdConversation = makeConversation({
+      id: "conv-3",
+      title: "New conversation",
+      updatedAt: "2026-01-01T10:04:00.000Z",
+    });
+    const api = makeApi({
+      listProjects: vi.fn(async () => [project]),
+      listConversations: vi.fn(async () => [firstConversation, secondConversation]),
+      getConversation: vi.fn(async (_projectId, conversationId) =>
+        conversationId === "conv-1"
+          ? {
+              conversation: firstConversation,
+              messages: [
+                makeMessage({
+                  id: "m1",
+                  conversationId: "conv-1",
+                  content: "First conversation message.",
+                }),
+              ],
+            }
+          : {
+              conversation: secondConversation,
+              messages: [
+                makeMessage({
+                  id: "m2",
+                  conversationId: "conv-2",
+                  content: "Second conversation message.",
+                }),
+              ],
+            },
+      ),
+      createConversation: vi.fn(async (projectId) => ({ ...createdConversation, projectId })),
+      sendMessage: vi.fn(async () =>
+        makeChatResponse({
+          conversation: { ...createdConversation, title: "Fresh topic" },
+          userMessage: makeMessage({
+            id: "m3",
+            conversationId: "conv-3",
+            role: "user",
+            content: "Fresh topic",
+            provider: null,
+          }),
+          assistantMessage: makeMessage({
+            id: "m4",
+            conversationId: "conv-3",
+            content: "Fresh reply.",
+            provider: "offline",
+          }),
+        }),
+      ),
+    });
+    render(<Harness api={api} initialProjectId="proj-1" />);
+
+    expect(await screen.findByText("First conversation message.")).toBeInTheDocument();
+    const select = screen.getByRole("combobox", { name: "Conversation" });
+    expect(select).toHaveValue("conv-1");
+
+    await user.selectOptions(select, "conv-2");
+    expect(await screen.findByText("Second conversation message.")).toBeInTheDocument();
+    expect(screen.queryByText("First conversation message.")).not.toBeInTheDocument();
+    expect(select).toHaveValue("conv-2");
+    expect(api.getConversation).toHaveBeenLastCalledWith("proj-1", "conv-2");
+
+    await user.type(screen.getByLabelText("Message"), "Unsaved draft");
+    await user.click(screen.getByRole("button", { name: "New conversation" }));
+    expect(screen.getByText("Start a conversation about this project")).toBeInTheDocument();
+    expect(screen.queryByText("Second conversation message.")).not.toBeInTheDocument();
+    expect(screen.getByLabelText("Message")).toHaveValue("");
+    expect(select).toHaveValue("");
+
+    await user.type(screen.getByLabelText("Message"), "Fresh topic");
+    await user.click(screen.getByRole("button", { name: "Send" }));
+
+    expect(await screen.findByText("Fresh reply.")).toBeInTheDocument();
+    expect(api.createConversation).toHaveBeenCalledWith("proj-1");
+    expect(api.sendMessage).toHaveBeenCalledWith("proj-1", "conv-3", "Fresh topic");
+    expect(await screen.findByRole("option", { name: "Fresh topic" })).toBeInTheDocument();
+    expect(select).toHaveValue("conv-3");
+  });
+
+  it("sends with Enter and keeps Shift+Enter as a newline", async () => {
+    const user = userEvent.setup();
+    const api = makeApi({
+      listProjects: vi.fn(async () => [makeProject()]),
+    });
+    render(<Harness api={api} initialProjectId="proj-1" />);
+
+    expect(await screen.findByText("Start a conversation about this project")).toBeInTheDocument();
+    const input = screen.getByLabelText("Message");
+    await user.type(input, "Line one");
+    await user.keyboard("{Shift>}{Enter}{/Shift}");
+    await user.type(input, "Line two");
+
+    expect(input).toHaveValue("Line one\nLine two");
+    expect(api.createConversation).not.toHaveBeenCalled();
+    expect(api.sendMessage).not.toHaveBeenCalled();
+
+    await user.keyboard("{Enter}");
+
+    await waitFor(() =>
+      expect(api.sendMessage).toHaveBeenCalledWith("proj-1", "conv-new", "Line one\nLine two"),
+    );
+    expect(api.createConversation).toHaveBeenCalledWith("proj-1");
+    expect(await screen.findByText("Saved answer.")).toBeInTheDocument();
+  });
+
+  it("shows creation and profile save errors without losing form input", async () => {
+    const user = userEvent.setup();
+
+    const createFailureApi = makeApi({
+      createProject: vi.fn(async () => {
+        throw new Error("Name already taken.");
+      }),
+    });
+    const { unmount } = render(<Harness api={createFailureApi} />);
+    expect(await screen.findByRole("heading", { name: "Create your first project" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "New project" }));
+    await user.type(screen.getByLabelText("Project name"), "Duplicate");
+    await user.click(screen.getByRole("button", { name: "Create project" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Name already taken.");
+    expect(screen.getByRole("heading", { name: "Save a product profile" })).toBeInTheDocument();
+    expect(screen.getByLabelText("Project name")).toHaveValue("Duplicate");
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.getByRole("heading", { name: "Create your first project" })).toBeInTheDocument();
+    expect(screen.queryByLabelText("Project name")).not.toBeInTheDocument();
+    unmount();
+
+    const project = makeProject();
+    const saveFailureApi = makeApi({
+      listProjects: vi.fn(async () => [project]),
+      updateProject: vi.fn(async () => {
+        throw new Error("Profile could not be saved.");
+      }),
+    });
+    render(<Harness api={saveFailureApi} initialProjectId="proj-1" />);
+    expect(await screen.findByRole("heading", { level: 1, name: "TrailMate" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Edit profile" }));
+    const target = screen.getByLabelText("Target customer");
+    await user.clear(target);
+    await user.type(target, "New Segment");
+    await user.click(screen.getByRole("button", { name: "Save changes" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Profile could not be saved.");
+    expect(screen.getByRole("heading", { name: "Edit project profile" })).toBeInTheDocument();
+    expect(screen.getByLabelText("Target customer")).toHaveValue("New Segment");
+    expect(saveFailureApi.updateProject).toHaveBeenCalledTimes(1);
+  });
+
+  it("recovers from a conversation list failure when sending a message", async () => {
+    const user = userEvent.setup();
+    const api = makeApi({
+      listProjects: vi.fn(async () => [makeProject()]),
+      listConversations: vi.fn(async () => {
+        throw new Error("Cannot load conversations.");
+      }),
+    });
+    render(<Harness api={api} initialProjectId="proj-1" />);
+
+    expect(await screen.findByRole("heading", { level: 1, name: "TrailMate" })).toBeInTheDocument();
+    expect(await screen.findByRole("alert")).toHaveTextContent("Cannot load conversations.");
+    const input = screen.getByLabelText("Message");
+    await waitFor(() => expect(input).toBeEnabled());
+    await user.type(input, "Retry from chat");
+    await user.click(screen.getByRole("button", { name: "Send" }));
+
+    expect(await screen.findByText("Saved answer.")).toBeInTheDocument();
+    expect(api.createConversation).toHaveBeenCalledWith("proj-1");
+    expect(api.sendMessage).toHaveBeenCalledWith("proj-1", "conv-new", "Retry from chat");
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("recovers when selecting a conversation fails once", async () => {
+    const user = userEvent.setup();
+    const project = makeProject();
+    const conversation = makeConversation({ title: "Saved thread" });
+    const api = makeApi({
+      listProjects: vi.fn(async () => [project]),
+      listConversations: vi.fn(async () => [conversation]),
+      getConversation: vi
+        .fn<WorkspaceApi["getConversation"]>()
+        .mockRejectedValueOnce(new Error("Cannot open thread."))
+        .mockResolvedValueOnce({
+          conversation,
+          messages: [makeMessage({ id: "recovered", content: "Recovered thread." })],
+        }),
+    });
+    render(<Harness api={api} initialProjectId="proj-1" />);
+
+    expect(await screen.findByRole("heading", { level: 1, name: "TrailMate" })).toBeInTheDocument();
+    expect(await screen.findByRole("alert")).toHaveTextContent("Cannot open thread.");
+    const select = screen.getByRole("combobox", { name: "Conversation" });
+    expect(select).toHaveValue("");
+
+    await user.selectOptions(select, "conv-1");
+
+    expect(await screen.findByText("Recovered thread.")).toBeInTheDocument();
+    expect(select).toHaveValue("conv-1");
+    expect(api.getConversation).toHaveBeenCalledTimes(2);
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("shows a not-found state for unknown project deep links", async () => {
+    const user = userEvent.setup();
+    const api = makeApi({
+      listProjects: vi.fn(async () => [makeProject()]),
+    });
+    render(<Harness api={api} initialProjectId="proj-missing" />);
+
+    expect(await screen.findByRole("heading", { name: "Project not found" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Open TrailMate" }));
+
+    expect(await screen.findByRole("heading", { level: 1, name: "TrailMate" })).toBeInTheDocument();
+    expect(api.listConversations).toHaveBeenCalledWith("proj-1");
+  });
+
+  it("opens the briefs workspace from both the sidebar and the research handoff", async () => {
+    const user = userEvent.setup();
+    const onOpenBriefs = vi.fn();
+    const api = makeApi({
+      listProjects: vi.fn(async () => [makeProject()]),
+    });
+    render(<Harness api={api} initialProjectId="proj-1" onOpenBriefs={onOpenBriefs} />);
+
+    expect(await screen.findByRole("heading", { level: 1, name: "TrailMate" })).toBeInTheDocument();
+    const briefButtons = screen.getAllByRole("button", { name: /open briefs workspace/i });
+    expect(briefButtons).toHaveLength(2);
+    await user.click(briefButtons[0]);
+    await user.click(briefButtons[1]);
+
+    expect(onOpenBriefs).toHaveBeenCalledTimes(2);
+  });
 });
