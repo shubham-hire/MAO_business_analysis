@@ -122,6 +122,53 @@ async def test_nvidia_provider_returns_safe_schema_failure() -> None:
     assert "schema" in result.warning
 
 
+@pytest.mark.asyncio
+async def test_nvidia_provider_generates_plain_text_chat_reply() -> None:
+    client = FakeHTTPClient([response("  Grounded chat reply.  ", {"total_tokens": 21})])
+    provider = NvidiaLLMProvider(settings(chat_max_tokens=512), client)
+
+    result = await provider.generate_text(
+        "system prompt",
+        [{"role": "user", "content": "hello"}, {"role": "assistant", "content": "hi"}, {"role": "user", "content": "again"}],
+    )
+
+    assert result.status == "available"
+    assert result.provider == "nvidia"
+    assert result.value == "Grounded chat reply."
+    assert result.usage == {"total_tokens": 21}
+    request = client.calls[0]["json"]
+    assert request["max_tokens"] == 512  # type: ignore[index]
+    assert "response_format" not in request  # type: ignore[operator]
+    assert request["messages"][0] == {"role": "system", "content": "system prompt"}  # type: ignore[index]
+    assert request["messages"][1:] == [  # type: ignore[index]
+        {"role": "user", "content": "hello"},
+        {"role": "assistant", "content": "hi"},
+        {"role": "user", "content": "again"},
+    ]
+
+
+@pytest.mark.asyncio
+async def test_nvidia_provider_chat_retries_bad_content_and_rejects_bad_roles() -> None:
+    client = FakeHTTPClient([
+        response("   "),
+        response("Recovered reply."),
+    ])
+    provider = NvidiaLLMProvider(settings(), client)
+
+    recovered = await provider.generate_text("system", [{"role": "user", "content": "hello"}])
+    assert recovered.status == "available"
+    assert recovered.value == "Recovered reply."
+    assert len(client.calls) == 2
+    assert "Respond with plain text only." in client.calls[1]["json"]["messages"][0]["content"]  # type: ignore[index]
+
+    calls_before = len(client.calls)
+    invalid = await provider.generate_text("system", [{"role": "tool", "content": "nope"}])
+    assert invalid.status == "failed"
+    assert invalid.value is None
+    assert invalid.error_code == "nvidia_invalid_request"
+    assert len(client.calls) == calls_before
+
+
 def test_missing_nvidia_key_does_not_construct_provider() -> None:
     assert build_llm_provider(Settings(llm_provider="nvidia")) is None
 

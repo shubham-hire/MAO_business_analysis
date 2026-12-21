@@ -17,6 +17,7 @@ type BriefsWorkspaceProps = {
   onLogout?: () => void;
   onOpenBriefs: () => void;
   onOpenBrief: (runId: string) => void;
+  onOpenWorkspace?: () => void;
   runsApiProp?: RunsApi;
   detailApiProp?: RunDetailApi;
   creationApiProp?: RunCreationApi;
@@ -28,6 +29,7 @@ export function BriefsWorkspace({
   onLogout,
   onOpenBriefs,
   onOpenBrief,
+  onOpenWorkspace,
   runsApiProp = runsApi,
   detailApiProp = runDetailApi,
   creationApiProp = runCreationApi,
@@ -258,6 +260,7 @@ export function BriefsWorkspace({
           <div><strong>Tracer</strong><span>Market evidence</span></div>
         </a>
         <nav className="brief-topnav" aria-label="Workspace">
+          {onOpenWorkspace ? <button type="button" onClick={onOpenWorkspace}>Product workspace</button> : null}
           <button className={!runId ? "is-active" : ""} type="button" onClick={onOpenBriefs}>Briefs</button>
           <button type="button" onClick={() => { handleBlank(); onOpenBriefs(); }}>New brief</button>
         </nav>

@@ -677,3 +677,41 @@ The architecture is ready for implementation when:
 - Completed runs retain immutable source and result snapshots.
 - The frontend can reconstruct current progress after reconnecting.
 - A hosted provider can be replaced by a local provider without changing agent interfaces.
+
+## 18. Milestone 1 workspace foundation (implemented)
+
+The conversational workspace layer is additive to the run pipeline above.
+
+```text
+React /workspace UI
+  sidebar (projects)  |  main (product profile)  |  assistant (conversations)
+          |                     |                           |
+          +---------------------+---------------------------+
+                                |
+                       FastAPI /projects/*
+                    bearer auth + org scoping
+                                |
+                WorkspaceService (intent routing,
+                context assembly, auto-title, summary)
+                    |                       |
+        ChatCompletionProvider      WorkspaceRepository
+        (NVIDIA or offline)      (memory or SQLAlchemy Core:
+                                  organizations, organization_members,
+                                  projects, product_profiles,
+                                  conversations, messages)
+```
+
+- **Tenant isolation:** every workspace query joins `organization_members` on the
+  authenticated user; missing or foreign resources return `404`.
+- **Context window:** recent 8 messages / 4000 chars plus a bounded rolling
+  summary (1200 chars) and explicit project memory; full history is never sent
+  to a model.
+- **Intent routing:** deterministic rules are the floor; optional validated LLM
+  structured classification can refine them. Only information queries and
+  general conversation produce model replies (grounded in saved memory);
+  unimplemented capabilities return explicit system notices.
+- **Provider safety:** responses are validated, retries are bounded, timeouts
+  enforced, and provider errors are never surfaced raw to users.
+- **Bridge to the existing pipeline:** `/briefs` remains the evidence-first
+  research flow; project-linked research memory, orchestration and dynamic
+  dashboards are subsequent milestones.

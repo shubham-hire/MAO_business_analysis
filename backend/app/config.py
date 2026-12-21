@@ -69,6 +69,7 @@ class Settings:
     nvidia_base_url: str = "https://integrate.api.nvidia.com/v1"
     nvidia_timeout_seconds: float = 60.0
     nvidia_max_retries: int = 2
+    chat_max_tokens: int = 900
     database_url: str = "memory"
     auth_secret: str = field(default_factory=_ephemeral_auth_secret)
     auth_token_hours: int = 24
@@ -113,6 +114,7 @@ class Settings:
             nvidia_base_url=env.get("NVIDIA_BASE_URL", "https://integrate.api.nvidia.com/v1").rstrip("/"),
             nvidia_timeout_seconds=_positive_float(env.get("NVIDIA_TIMEOUT_SECONDS"), 60.0, 180.0),
             nvidia_max_retries=_positive_int(env.get("NVIDIA_MAX_RETRIES"), 2, 5),
+            chat_max_tokens=_positive_int(env.get("CHAT_MAX_TOKENS"), 900, 4096),
             database_url=(env.get("DATABASE_URL") or "memory").strip(),
             auth_secret=auth_secret,
             auth_token_hours=_positive_int(env.get("AUTH_TOKEN_HOURS"), 24, 720),
@@ -169,3 +171,25 @@ def build_llm_provider(settings: Settings) -> LLMProvider | None:
     from app.providers.nvidia import NvidiaLLMProvider
 
     return NvidiaLLMProvider(settings)
+
+
+def build_workspace_repository(settings: Settings):
+    """Pick the workspace store: memory for tests/offline dev, SQL otherwise."""
+    if not settings.database_url or settings.database_url == "memory":
+        from app.workspace.repository import MemoryWorkspaceRepository
+
+        return MemoryWorkspaceRepository()
+
+    from app.workspace.repository import SqlWorkspaceRepository
+
+    return SqlWorkspaceRepository(settings.database_url)
+
+
+def build_workspace_service(settings: Settings, llm_provider: object | None = None):
+    from app.workspace.service import WorkspaceService
+
+    return WorkspaceService(
+        build_workspace_repository(settings),
+        llm_provider=llm_provider,
+        chat_provider=llm_provider,
+    )

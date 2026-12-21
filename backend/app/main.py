@@ -8,7 +8,14 @@ from pydantic import Field
 
 from app.agents.contracts import AgentBudget
 from app.auth import AuthService, EmailAlreadyRegistered, InvalidCredentials, RegistrationInvalid
-from app.config import Settings, build_auth_service, build_llm_provider, build_repository, build_source_provider
+from app.config import (
+    Settings,
+    build_auth_service,
+    build_llm_provider,
+    build_repository,
+    build_source_provider,
+    build_workspace_service,
+)
 from app.domain.run_service import InvalidTransition, MissingReport, MissingRun, RunService
 from app.infrastructure.repository import RunRepository
 from app.orchestration.pipeline import DeterministicPipeline
@@ -25,6 +32,8 @@ from app.schemas import (
     RunEvent,
     RunSummary,
 )
+from app.workspace.routes import build_workspace_router
+from app.workspace.service import ConversationNotFound, ProjectNotFound, WorkspaceService
 
 _bearer_scheme = HTTPBearer(auto_error=False)
 
@@ -46,6 +55,7 @@ def create_app(
     settings: Settings | None = None,
     source_provider: SourceProvider | None = None,
     auth_service: AuthService | None = None,
+    workspace_service: WorkspaceService | None = None,
 ) -> FastAPI:
     app = FastAPI(
         title="Tracer Market Feasibility API",
@@ -65,6 +75,9 @@ def create_app(
     app.state.auth_service = auth_service or build_auth_service(app.state.settings)
     configured_provider = source_provider or build_source_provider(app.state.settings)
     configured_llm = build_llm_provider(app.state.settings)
+    app.state.workspace_service = workspace_service or build_workspace_service(
+        app.state.settings, configured_llm
+    )
     market_budget = AgentBudget(
         max_iterations=app.state.settings.market_agent_max_iterations,
         max_queries=app.state.settings.market_agent_max_queries,
@@ -109,11 +122,21 @@ def create_app(
     async def registration_invalid_handler(_request: Request, exc: RegistrationInvalid) -> JSONResponse:
         return JSONResponse(status_code=422, content={"error": {"code": "registration_invalid", "message": str(exc), "details": {}}})
 
+    @app.exception_handler(ProjectNotFound)
+    async def project_not_found_handler(_request: Request, exc: ProjectNotFound) -> JSONResponse:
+        return JSONResponse(status_code=404, content={"error": {"code": "project_not_found", "message": "That project was not found.", "details": {}}})
+
+    @app.exception_handler(ConversationNotFound)
+    async def conversation_not_found_handler(_request: Request, exc: ConversationNotFound) -> JSONResponse:
+        return JSONResponse(status_code=404, content={"error": {"code": "conversation_not_found", "message": "That conversation was not found.", "details": {}}})
+
     async def current_user_id(credentials: HTTPAuthorizationCredentials | None = Depends(_bearer_scheme)) -> str:
         token = credentials.credentials if credentials else None
         if not token:
             raise InvalidCredentials("A bearer token is required.")
         return app.state.auth_service.verify_token(token)
+
+    app.include_router(build_workspace_router(current_user_id))
 
     @app.get("/healthz")
     async def healthz() -> dict[str, str]:

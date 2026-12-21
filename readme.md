@@ -27,7 +27,7 @@ Open the Vite URL shown in the terminal, usually `http://localhost:5173`.
 
 Without `VITE_API_BASE_URL` the workspace is fixture-backed through an API adapter (`src/features/runs/api.ts`), including loaded, partial-result, empty, loading and request-error states. With it set, the same components use the FastAPI endpoints.
 
-The public landing page is the default view at `/`. Choose **Open application** or **Start a research run** to enter the workspace. The product shell brand link returns to the landing page.
+The public landing page is the default view at `/`. Choose **Open application** or **Start a research run** to enter the conversational product workspace at `/workspace` (projects, saved product profiles, persisted conversations). The evidence-first Briefs flow remains available at `/briefs` and is linked from the workspace sidebar and project overview. The product shell brand link returns to the landing page.
 
 ## Backend setup
 

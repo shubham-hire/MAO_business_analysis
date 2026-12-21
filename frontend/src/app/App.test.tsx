@@ -41,14 +41,46 @@ describe("App routing and auth guard", () => {
     window.history.pushState({}, "", "/");
   });
 
-  it("opens the briefs workspace from the landing page in fixture mode", async () => {
+  it("opens the product workspace from the landing page in fixture mode", async () => {
     const user = userEvent.setup();
     render(<App />);
 
     await user.click(screen.getByRole("button", { name: /start a research run/i }));
 
+    expect(await screen.findByRole("heading", { name: "Create your first project" })).toBeInTheDocument();
+    expect(window.location.pathname).toBe("/workspace");
+  });
+
+  it("returns to the workspace from the briefs top navigation", async () => {
+    const user = userEvent.setup();
+    window.history.pushState({}, "", "/briefs");
+    render(<App />);
+
     expect(await screen.findByRole("heading", { name: "Welcome to Tracer" })).toBeInTheDocument();
-    expect(window.location.pathname).toBe("/briefs");
+    await user.click(screen.getByRole("button", { name: "Product workspace" }));
+
+    expect(await screen.findByRole("heading", { name: "Create your first project" })).toBeInTheDocument();
+    expect(window.location.pathname).toBe("/workspace");
+  });
+
+  it("opens the workspace after signing in from a workspace deep link", async () => {
+    const user = userEvent.setup();
+    authMock.authEnabled = true;
+    authMock.login.mockImplementation(async (email: string) => {
+      authMock.token = "jwt-token";
+      authMock.email = email;
+    });
+    window.history.pushState({}, "", "/workspace");
+
+    render(<App />);
+    expect(screen.getByRole("heading", { name: /welcome back/i })).toBeInTheDocument();
+
+    await user.type(screen.getByLabelText(/email/i), "founder@example.com");
+    await user.type(screen.getByLabelText(/password/i), "password123");
+    await user.click(screen.getByRole("button", { name: "Sign in" }));
+
+    expect(await screen.findByRole("heading", { name: "Create your first project" })).toBeInTheDocument();
+    expect(window.location.pathname).toBe("/workspace");
   });
 
   it("redirects legacy /runs and /runs/new paths to the briefs workspace", async () => {

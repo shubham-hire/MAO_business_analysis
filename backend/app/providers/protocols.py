@@ -38,3 +38,16 @@ class LLMProvider(Protocol):
         max_attempts: int | None = None,
     ) -> ProviderResponse[BaseModel]:
         ...
+
+
+class ChatCompletionProvider(Protocol):
+    """Plain-text chat completion used by the conversational workspace."""
+
+    async def generate_text(
+        self,
+        system_prompt: str,
+        messages: list[dict[str, str]],
+        *,
+        max_tokens: int | None = None,
+    ) -> ProviderResponse[str]:
+        ...

@@ -3,12 +3,14 @@ import { BriefsWorkspace } from "../features/briefs/BriefsWorkspace";
 import { LandingPage } from "../features/landing/LandingPage";
 import { AuthPage } from "../features/auth/AuthPage";
 import { authApi, authEnabled, clearSession, getToken, getUserEmail } from "../features/auth/auth";
+import { WorkspacePage } from "../features/workspace/WorkspacePage";
 
-type View = "landing" | "auth" | "briefs" | "brief-workspace";
+type View = "landing" | "auth" | "briefs" | "brief-workspace" | "workspace";
 
 export function App() {
   const [view, setView] = useState<View>(() => initialView());
   const [runId, setRunId] = useState<string | undefined>(() => initialRunId());
+  const [projectId, setProjectId] = useState<string | undefined>(() => initialProjectId());
   const [userEmail, setUserEmail] = useState<string | undefined>(() => getUserEmail());
 
   useEffect(() => {
@@ -17,22 +19,42 @@ export function App() {
       canonicalizeLegacyUrl();
       setView(initialView());
       setRunId(initialRunId());
+      setProjectId(initialProjectId());
     };
     window.addEventListener("popstate", handlePopState);
     return () => window.removeEventListener("popstate", handlePopState);
   }, []);
 
-  function navigate(nextView: View, id?: string) {
+  function navigate(nextView: Exclude<View, "workspace">, id?: string) {
     const nextRunId = id ?? (["landing", "auth", "briefs"].includes(nextView) ? undefined : runId);
     setRunId(nextRunId);
+    setProjectId(undefined);
     setView(nextView);
     window.history.pushState({}, "", pathFor(nextView, nextRunId));
+  }
+
+  function openWorkspace(nextProjectId?: string, options?: { replace?: boolean }) {
+    setProjectId(nextProjectId);
+    setView("workspace");
+    const url = pathFor("workspace", nextProjectId);
+    if (options?.replace) {
+      window.history.replaceState({}, "", url);
+    } else {
+      window.history.pushState({}, "", url);
+    }
   }
 
   function handleAuthenticated(email: string) {
     setUserEmail(email);
     if (view === "auth" || view === "landing") {
-      navigate("briefs");
+      const path = currentPath();
+      if (path === "/briefs" || path.startsWith("/briefs/") || path === "/runs" || path.startsWith("/runs/")) {
+        const nextRunId = initialRunId();
+        if (nextRunId && path !== "/runs/new") navigate("brief-workspace", nextRunId);
+        else navigate("briefs");
+      } else {
+        openWorkspace(initialProjectId());
+      }
     }
   }
 
@@ -42,7 +64,7 @@ export function App() {
     navigate("landing");
   }
 
-  if (view === "landing") return <LandingPage onOpenApp={() => navigate("briefs")} />;
+  if (view === "landing") return <LandingPage onOpenApp={() => openWorkspace()} />;
 
   if (view === "auth") {
     return <AuthPage api={authApi} onAuthenticated={handleAuthenticated} onBack={() => navigate("landing")} />;
@@ -53,6 +75,18 @@ export function App() {
     return <AuthPage api={authApi} onAuthenticated={handleAuthenticated} onBack={() => navigate("landing")} />;
   }
 
+  if (view === "workspace") {
+    return (
+      <WorkspacePage
+        projectId={projectId}
+        userEmail={userEmail}
+        onNavigateProject={(nextProjectId, options) => openWorkspace(nextProjectId, options)}
+        onLogout={handleLogout}
+        onOpenBriefs={() => navigate("briefs")}
+      />
+    );
+  }
+
   return (
     <BriefsWorkspace
       runId={view === "brief-workspace" ? runId : undefined}
@@ -60,20 +94,23 @@ export function App() {
       onLogout={handleLogout}
       onOpenBriefs={() => navigate("briefs")}
       onOpenBrief={(id) => navigate("brief-workspace", id)}
+      onOpenWorkspace={() => openWorkspace()}
     />
   );
 }
 
-function pathFor(view: View, runId?: string) {
+function pathFor(view: View, id?: string) {
   if (view === "landing") return "/";
   if (view === "auth") return "/auth";
-  if (view === "brief-workspace" && runId) return `/briefs/${runId}`;
+  if (view === "workspace") return id ? `/workspace/${encodeURIComponent(id)}` : "/workspace";
+  if (view === "brief-workspace" && id) return `/briefs/${id}`;
   return "/briefs";
 }
 
 function initialView(): View {
   const path = currentPath();
   if (path === "/auth") return "auth";
+  if (path === "/workspace" || /^\/workspace\/[^/]+$/.test(path)) return "workspace";
   if (path === "/briefs" || path === "/runs" || path === "/runs/new") return "briefs";
   if (/^\/briefs\/[^/]+$/.test(path)) return "brief-workspace";
   if (path.startsWith("/runs/")) return "brief-workspace";
@@ -86,6 +123,16 @@ function initialRunId(): string | undefined {
   const runMatch = window.location.pathname.match(/^\/runs\/([^/]+)(?:\/.*)?$/);
   if (runMatch?.[1] === "new") return undefined;
   return runMatch?.[1];
+}
+
+function initialProjectId(): string | undefined {
+  const match = window.location.pathname.match(/^\/workspace\/([^/]+)$/);
+  if (!match) return undefined;
+  try {
+    return decodeURIComponent(match[1]);
+  } catch {
+    return match[1];
+  }
 }
 
 function currentPath() {
