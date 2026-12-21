@@ -9,7 +9,6 @@ type BriefRailProps = {
   onSearchChange: (value: string) => void;
   onOpenBrief: (runId: string) => void;
   onOpenBriefs: () => void;
-  onOpenRuns: () => void;
   onOpenExample: (example: BriefExample) => void;
   loading: boolean;
   error: string;
@@ -23,7 +22,6 @@ export function BriefRail({
   onSearchChange,
   onOpenBrief,
   onOpenBriefs,
-  onOpenRuns,
   onOpenExample,
   loading,
   error,
@@ -40,9 +38,6 @@ export function BriefRail({
       <div className="brief-rail-actions">
         <button className="brief-new-button" type="button" onClick={onOpenBriefs}>
           <Icon name="plus" /> New brief
-        </button>
-        <button className="brief-rail-icon" type="button" onClick={onOpenRuns} aria-label="Open research runs">
-          <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M3 6.5 10 3l7 3.5v7L10 17l-7-3.5v-7Z" stroke="currentColor" strokeWidth="1.4" /><path d="M3 6.5 10 10l7-3.5M10 10v7" stroke="currentColor" strokeWidth="1.4" /></svg>
         </button>
       </div>
 
@@ -88,7 +83,7 @@ export function BriefRail({
       </div>
 
       <div className="brief-rail-foot">
-        <p>Offline slice · No research providers configured</p>
+        <p>Missing data stays visible</p>
         <button type="button" onClick={onOpenBriefs}>All briefs</button>
       </div>
     </aside>

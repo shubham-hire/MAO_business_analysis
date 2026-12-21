@@ -2,6 +2,7 @@ import { useMemo } from "react";
 import { Icon } from "../../components/Icon";
 import { StatusBadge } from "../../components/runs/StatusBadge";
 import { BriefTrace } from "./BriefTrace";
+import { BriefReport } from "./BriefReport";
 import type { CompetitorObservation, MarketDefinitionProposal, RunDetail, RunEvent, RunSummary } from "../runs/models";
 import type { TabId } from "./briefsTypes";
 
@@ -11,8 +12,6 @@ type BriefCanvasProps = {
   activeTab: TabId;
   onTabChange: (tab: TabId) => void;
   onBack: () => void;
-  onOpenExistingRun: (runId: string) => void;
-  onOpenRunHistory: (runId: string) => void;
   onOpenBriefs: () => void;
   confirming: boolean;
   confirmError: string;
@@ -22,11 +21,17 @@ type BriefCanvasProps = {
   onRefine: (message: string) => void;
   refining: boolean;
   refinementError: string;
+  retryable: boolean;
+  actionBusy: boolean;
+  actionError: string;
+  onRetry: () => void;
+  onExport: () => void;
   runs: RunSummary[];
 };
 
 const tabs: Array<{ id: TabId; label: string }> = [
   { id: "market", label: "Market definition" },
+  { id: "report", label: "Report" },
   { id: "demand", label: "Demand" },
   { id: "competitors", label: "Competitors" },
   { id: "evidence", label: "Evidence" },
@@ -39,8 +44,6 @@ export function BriefCanvas({
   activeTab,
   onTabChange,
   onBack,
-  onOpenExistingRun,
-  onOpenRunHistory,
   onOpenBriefs,
   confirming,
   confirmError,
@@ -50,6 +53,11 @@ export function BriefCanvas({
   onRefine,
   refining,
   refinementError,
+  retryable,
+  actionBusy,
+  actionError,
+  onRetry,
+  onExport,
   runs,
 }: BriefCanvasProps) {
   const definition = detail.confirmedMarketDefinition ?? detail.proposedMarketDefinition;
@@ -74,10 +82,25 @@ export function BriefCanvas({
         <div className="brief-canvas-actions">
           <StatusBadge status={detail.status} />
           <span className="brief-region">{detail.region}</span>
-          <button className="brief-text-button" type="button" onClick={() => onOpenExistingRun(detail.id)}>Open in existing app</button>
+          {retryable ? (
+            <button className="brief-outline" type="button" onClick={onRetry} disabled={actionBusy}>
+              {actionBusy ? "Retrying…" : "Retry research"}
+            </button>
+          ) : null}
+          {detail.report ? (
+            <button className="brief-outline" type="button" onClick={onExport} disabled={actionBusy}>
+              {actionBusy ? "Exporting…" : "Download PDF"}
+            </button>
+          ) : null}
           <button className="brief-dark-button" type="button" onClick={onOpenBriefs}>New brief</button>
         </div>
       </header>
+      {actionError ? (
+        <div className="brief-warning" role="alert">
+          <span aria-hidden="true">!</span>
+          <p>{actionError}</p>
+        </div>
+      ) : null}
 
       <div className="brief-canvas-body">
         <div className="brief-canvas-main">
@@ -110,6 +133,7 @@ export function BriefCanvas({
                 onConfirmDefinition={onConfirmDefinition}
               />
             ) : null}
+            {activeTab === "report" ? <BriefReport report={detail.report} /> : null}
             {activeTab === "demand" ? <DemandPanel covered={covered} missing={missing} /> : null}
             {activeTab === "competitors" ? <CompetitorsPanel detail={detail} competitors={competitors} /> : null}
             {activeTab === "evidence" ? <EvidencePanel detail={detail} hasEvidence={hasEvidence} /> : null}
@@ -129,7 +153,6 @@ export function BriefCanvas({
           }}
           refining={refining}
           refinementError={refinementError}
-          onOpenHistory={() => onOpenRunHistory(detail.id)}
         />
       </div>
 

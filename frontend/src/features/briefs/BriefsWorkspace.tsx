@@ -17,8 +17,6 @@ type BriefsWorkspaceProps = {
   onLogout?: () => void;
   onOpenBriefs: () => void;
   onOpenBrief: (runId: string) => void;
-  onOpenExistingRun: (runId: string) => void;
-  onOpenRunHistory: (runId: string) => void;
   runsApiProp?: RunsApi;
   detailApiProp?: RunDetailApi;
   creationApiProp?: RunCreationApi;
@@ -30,8 +28,6 @@ export function BriefsWorkspace({
   onLogout,
   onOpenBriefs,
   onOpenBrief,
-  onOpenExistingRun,
-  onOpenRunHistory,
   runsApiProp = runsApi,
   detailApiProp = runDetailApi,
   creationApiProp = runCreationApi,
@@ -56,6 +52,8 @@ export function BriefsWorkspace({
   const [refining, setRefining] = useState(false);
   const [refinementError, setRefinementError] = useState("");
   const [refinementText, setRefinementText] = useState("");
+  const [actionBusy, setActionBusy] = useState(false);
+  const [actionError, setActionError] = useState("");
 
   const loadRuns = useCallback(async () => {
     try {
@@ -85,6 +83,7 @@ export function BriefsWorkspace({
         setActiveTab("market");
         setConfirmError("");
         setRefinementError("");
+        setActionError("");
       }
     } catch {
       setDetailError("We could not load this brief. It may have been removed or the API is unavailable.");
@@ -213,6 +212,40 @@ export function BriefsWorkspace({
     }
   }, [runId, refining, detailApiProp]);
 
+  const handleRetry = useCallback(async () => {
+    if (!runId || actionBusy) return;
+    setActionBusy(true);
+    setActionError("");
+    try {
+      await detailApiProp.retryRun(runId);
+      await fetchRun(runId, false);
+      void loadRuns();
+    } catch (caught) {
+      setActionError(caught instanceof Error ? caught.message : "The run could not be retried.");
+    } finally {
+      setActionBusy(false);
+    }
+  }, [runId, actionBusy, detailApiProp, fetchRun, loadRuns]);
+
+  const handleExport = useCallback(async () => {
+    if (!runId || actionBusy) return;
+    setActionBusy(true);
+    setActionError("");
+    try {
+      const blob = await detailApiProp.exportReport(runId);
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement("a");
+      anchor.href = url;
+      anchor.download = `market-feasibility-report-${runId}.pdf`;
+      anchor.click();
+      URL.revokeObjectURL(url);
+    } catch (caught) {
+      setActionError(caught instanceof Error ? caught.message : "The report could not be exported.");
+    } finally {
+      setActionBusy(false);
+    }
+  }, [runId, actionBusy, detailApiProp]);
+
   const canvasDetail = runId && detail?.id === runId ? detail : undefined;
   const isCanvasLoading = Boolean(runId) && loadedRunId !== runId;
   const initials = getUserInitials(userEmail);
@@ -227,9 +260,6 @@ export function BriefsWorkspace({
         <nav className="brief-topnav" aria-label="Workspace">
           <button className={!runId ? "is-active" : ""} type="button" onClick={onOpenBriefs}>Briefs</button>
           <button type="button" onClick={() => { handleBlank(); onOpenBriefs(); }}>New brief</button>
-          {runId ? (
-            <button type="button" onClick={() => onOpenExistingRun(runId)}>Run report</button>
-          ) : null}
         </nav>
         <button
           className="brief-account"
@@ -252,7 +282,6 @@ export function BriefsWorkspace({
           onSearchChange={setSearch}
           onOpenBrief={onOpenBrief}
           onOpenBriefs={onOpenBriefs}
-          onOpenRuns={() => (runId ? onOpenExistingRun(runId) : onOpenBriefs())}
           onOpenExample={startExample}
           loading={runsLoading}
           error={runsError}
@@ -303,8 +332,6 @@ export function BriefsWorkspace({
               activeTab={activeTab}
               onTabChange={setActiveTab}
               onBack={onOpenBriefs}
-              onOpenExistingRun={onOpenExistingRun}
-              onOpenRunHistory={onOpenRunHistory}
               onOpenBriefs={onOpenBriefs}
               confirming={confirming}
               confirmError={confirmError}
@@ -314,6 +341,11 @@ export function BriefsWorkspace({
               onRefine={(message) => void handleRefine(message)}
               refining={refining}
               refinementError={refinementError}
+              retryable={["partial", "failed"].includes(canvasDetail.status)}
+              actionBusy={actionBusy}
+              actionError={actionError}
+              onRetry={() => void handleRetry()}
+              onExport={() => void handleExport()}
               runs={runs}
             />
           ) : null}

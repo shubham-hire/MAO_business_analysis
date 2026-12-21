@@ -12,7 +12,6 @@ type BriefTraceProps = {
   onSubmit: (event: FormEvent<HTMLFormElement>) => void;
   refining: boolean;
   refinementError: string;
-  onOpenHistory: () => void;
 };
 
 const eventLabels: Record<string, string> = {
@@ -35,7 +34,7 @@ const eventClasses: Record<string, string> = {
   "stage.skipped": "skipped",
 };
 
-export function BriefTrace({ detail, events, text, onTextChange, onSubmit, refining, refinementError, onOpenHistory }: BriefTraceProps) {
+export function BriefTrace({ detail, events, text, onTextChange, onSubmit, refining, refinementError }: BriefTraceProps) {
   const ordered = [...events].reverse();
   const sourceCount = detail.sources.length;
   const claimCount = detail.claims.length;
@@ -69,7 +68,6 @@ export function BriefTrace({ detail, events, text, onTextChange, onSubmit, refin
       </div>
 
       <div className="brief-trace-foot">
-        <button type="button" onClick={onOpenHistory}>View full history</button>
         <span>Refinements are saved to the run&apos;s event history.</span>
       </div>
 

@@ -22,7 +22,7 @@ export type BriefExample = {
   values: BriefValues;
 };
 
-export type TabId = "market" | "demand" | "competitors" | "evidence" | "risks";
+export type TabId = "market" | "report" | "demand" | "competitors" | "evidence" | "risks";
 
 export const emptyBriefValues: BriefValues = {
   productName: "",

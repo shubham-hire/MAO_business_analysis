@@ -3,7 +3,7 @@
 
 Evidence-first market research for founders, product managers and analysts.
 
-The repository contains a responsive public landing page and the authenticated application foundation. The landing page is implemented as a React view. Its primary CTA opens the research workspace, which includes the runs dashboard, new-run intake and market-definition confirmation flow.
+The repository contains a responsive public landing page and the authenticated application foundation. The landing page is implemented as a React view. Its primary CTA opens the briefs workspace, which combines brief intake, the market-definition confirmation flow, report and evidence tabs, and the agent trace in one dashboard.
 
 ## Requirements
 
@@ -110,7 +110,7 @@ make lint
 make build
 ```
 
-The test command runs both frontend and backend suites offline. Frontend tests cover dashboard state rendering, readable run statuses, partial warnings, empty state, retry behavior, loading behavior and competitor observations. Backend tests cover intake validation, run creation, ownership isolation, market confirmation, state transitions, event replay, adaptive market and competitor agents, concurrent failure isolation, the honest no-provider pipeline and mocked Tavily/NVIDIA provider behavior. No normal test calls the network.
+The test command runs both frontend and backend suites offline. Frontend tests cover routing and auth guards, the briefs workspace and its report/evidence tabs, retry and PDF export actions, refinement persistence, the fixture API adapters and the landing page. Backend tests cover intake validation, run creation, ownership isolation, market confirmation, state transitions, event replay, adaptive market and competitor agents, concurrent failure isolation, the honest no-provider pipeline and mocked Tavily/NVIDIA provider behavior. No normal test calls the network.
 
 ## Requirement analysis
 
@@ -143,12 +143,12 @@ Open `http://localhost:4173`; the frontend is built with the backend API at `htt
 frontend/
   src/
     app/                 Application composition and client-side routing
-    components/          Shared layout, feedback and run components
+    components/          Shared icons and run status badge
     features/
       auth/              Sign-in and registration
-      briefs/            Brief workspace: intake library, canvas, agent trace
+      briefs/            Brief workspace: library, canvas, report, and agent trace
       landing/           Public landing page and scoped visual system
-      runs/              Run models, fixtures, API adapter and run pages
+      runs/              Run models, fixtures, API adapters and integration tests
     styles/              Design tokens and global styles
     test/                Test setup
   package.json

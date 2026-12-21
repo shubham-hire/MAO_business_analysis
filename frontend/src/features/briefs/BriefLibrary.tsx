@@ -66,7 +66,7 @@ export function BriefLibrary({
             </button>
             <div className="brief-modes" role="group" aria-label="Research mode">
               <button type="button" className={mode === "quick" ? "is-active" : ""} onClick={() => onModeChange("quick")}>Quick pass</button>
-              <button type="button" className="is-disabled" disabled title="Live research providers are not configured in this offline slice.">Deep pass</button>
+              <button type="button" className="is-disabled" disabled title="Deep pass is not available yet.">Deep pass</button>
             </div>
             <span className="brief-agent-pill">Tracer Agent</span>
             <button className="brief-icon-button" type="button" aria-label="Voice input" title="Voice input is not available in this prototype">
@@ -116,7 +116,7 @@ export function BriefLibrary({
         </section>
 
         <footer className="brief-footnote">
-          Offline slice · No research providers configured · Missing data stays visible
+          Missing data stays visible · Evidence stays linked to its source
         </footer>
       </div>
     </main>

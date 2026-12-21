@@ -56,6 +56,15 @@ describe("App routing and auth guard", () => {
     render(<App />);
 
     expect(await screen.findByRole("heading", { name: "Welcome to Tracer" })).toBeInTheDocument();
+    expect(window.location.pathname).toBe("/briefs");
+  });
+
+  it("opens a legacy /runs/:id link in the brief workspace and canonicalizes the URL", async () => {
+    window.history.pushState({}, "", "/runs/run-001");
+    render(<App />);
+
+    expect(await screen.findByRole("heading", { name: "Sustainable packaging subscription" })).toBeInTheDocument();
+    expect(window.location.pathname).toBe("/briefs/run-001");
   });
 
   it("requires authentication before rendering briefs when auth is enabled", async () => {
