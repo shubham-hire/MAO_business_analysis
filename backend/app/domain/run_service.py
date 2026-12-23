@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 from datetime import datetime, timezone
 from uuid import uuid4
 
@@ -7,6 +8,15 @@ from app.domain.run_snapshot import STAGE_NAMES, RunSnapshot
 from app.domain.run_state import InvalidTransition, transition
 from app.infrastructure.repository import RunRepository
 from app.orchestration.pipeline import PipelineResult
+from app.research.schemas import (
+    TERMINAL_TASK_STATUSES,
+    ResearchPlan,
+    ResearchRequest,
+    ResearchRunDetail,
+    ResearchRunSummary,
+    ResearchTaskState,
+    ResearchTaskStatus,
+)
 from app.schemas import (
     MarketDefinitionProposal,
     CoverageSnapshot,
@@ -37,6 +47,55 @@ class MissingReport(Exception):
 class RunService:
     def __init__(self, repository: RunRepository) -> None:
         self.repository = repository
+        # Guards read-modify-write mutations against interleaving when parallel
+        # research tasks and a concurrent cancel request touch the same run.
+        self._lock = asyncio.Lock()
+
+    async def create_planned_run(
+        self,
+        intake: ProductIntake,
+        owner_id: str,
+        *,
+        project_id: str,
+        conversation_id: str | None,
+        request: ResearchRequest,
+        plan: ResearchPlan,
+    ) -> RunSummary:
+        """Create a project-linked research draft awaiting market confirmation."""
+        timestamp = now()
+        proposal = self._propose_market(intake)
+        run = RunSnapshot(
+            id=f"run-{uuid4().hex[:12]}",
+            owner_id=owner_id,
+            intake=intake,
+            created_at=timestamp,
+            updated_at=timestamp,
+            status=RunStatus.DRAFT,
+            market_definition="Market definition proposed; confirmation required",
+            proposed_market_definition=proposal,
+            stages=[StageSnapshot(name=name, state=StageState.PENDING) for name in STAGE_NAMES],
+            project_id=project_id,
+            conversation_id=conversation_id,
+            research_request=request,
+            research_plan=plan,
+            research_tasks=[
+                ResearchTaskState(
+                    task_id=spec.id,
+                    agent_key=spec.agent_key,
+                    template=spec.template,
+                    status=ResearchTaskStatus.PENDING,
+                )
+                for spec in plan.tasks
+            ],
+        )
+        await self.repository.create(run)
+        await self._change_status(
+            run,
+            RunStatus.AWAITING_MARKET_CONFIRMATION,
+            owner_id,
+            "Market definition proposed; research plan ready for confirmation.",
+        )
+        return self._summary(run)
 
     async def create_run(self, intake: ProductIntake, owner_id: str) -> RunSummary:
         timestamp = now()
@@ -60,83 +119,248 @@ class RunService:
         await self._change_status(run, RunStatus.AWAITING_MARKET_CONFIRMATION, owner_id, "Market definition proposed.")
         return self._summary(run)
 
-    async def list_runs(self, owner_id: str) -> list[RunSummary]:
+    async def list_runs(self, owner_id: str, project_id: str | None = None) -> list[RunSummary]:
         runs = await self.repository.list(owner_id)
+        if project_id is not None:
+            runs = [run for run in runs if run.project_id == project_id]
         return [self._summary(run) for run in sorted(runs, key=lambda item: item.updated_at, reverse=True)]
 
-    async def get_run(self, run_id: str, owner_id: str) -> RunDetail:
-        run = await self._get(run_id, owner_id)
+    async def get_run(self, run_id: str, owner_id: str, project_id: str | None = None) -> RunDetail:
+        run = await self._get(run_id, owner_id, project_id)
         return self._detail(run)
 
-    async def get_report(self, run_id: str, owner_id: str) -> ReportArtifact:
-        run = await self._get(run_id, owner_id)
+    async def get_report(self, run_id: str, owner_id: str, project_id: str | None = None) -> ReportArtifact:
+        run = await self._get(run_id, owner_id, project_id)
         if run.report is None:
             raise MissingReport(run_id)
         return run.report
 
     async def confirm_market_definition(
-        self, run_id: str, owner_id: str, definition: MarketDefinitionProposal
+        self,
+        run_id: str,
+        owner_id: str,
+        definition: MarketDefinitionProposal,
+        *,
+        project_id: str | None = None,
     ) -> RunSummary:
-        run = await self._get(run_id, owner_id)
-        self._ensure_status(run, RunStatus.AWAITING_MARKET_CONFIRMATION)
-        run.confirmed_market_definition = definition
-        run.proposed_market_definition = definition
-        run.market_definition = definition.category
-        await self._change_status(run, RunStatus.QUEUED, owner_id, "Market definition confirmed; run queued.")
-        return self._summary(run)
+        async with self._lock:
+            run = await self._get(run_id, owner_id, project_id)
+            self._ensure_status(run, RunStatus.AWAITING_MARKET_CONFIRMATION)
+            run.confirmed_market_definition = definition
+            run.proposed_market_definition = definition
+            run.market_definition = definition.category
+            await self._change_status(run, RunStatus.QUEUED, owner_id, "Market definition confirmed; run queued.")
+            return self._summary(run)
 
     async def append_warning(self, run_id: str, owner_id: str, warning: RunWarning) -> None:
-        run = await self._get(run_id, owner_id)
-        run.warnings.append(warning)
-        run.updated_at = now()
-        await self.repository.save(run)
+        async with self._lock:
+            run = await self._get(run_id, owner_id)
+            run.warnings.append(warning)
+            run.updated_at = now()
+            await self.repository.save(run)
 
     async def add_refinement(self, run_id: str, owner_id: str, message: str) -> RunEvent:
         """Record a user refinement on the run so it survives reloads and replays."""
-        run = await self._get(run_id, owner_id)
-        timestamp = now()
-        event = RunEvent(
-            id=f"event-{uuid4().hex[:12]}",
-            run_id=run.id,
-            type="run.refinement",
-            timestamp=timestamp,
-            message=message.strip(),
-            status="recorded",
-            actor="user",
-        )
-        run.events.append(event)
-        run.updated_at = timestamp
-        await self.repository.save(run)
-        return event
+        async with self._lock:
+            run = await self._get(run_id, owner_id)
+            timestamp = now()
+            event = RunEvent(
+                id=f"event-{uuid4().hex[:12]}",
+                run_id=run.id,
+                type="run.refinement",
+                timestamp=timestamp,
+                message=message.strip(),
+                status="recorded",
+                actor="user",
+            )
+            run.events.append(event)
+            run.updated_at = timestamp
+            await self.repository.save(run)
+            return event
 
-    async def retry_run(self, run_id: str, owner_id: str) -> RunSummary:
+    async def retry_run(self, run_id: str, owner_id: str, *, project_id: str | None = None) -> RunSummary:
         """Re-queue a partial or failed run; the state machine enforces eligibility."""
-        run = await self._get(run_id, owner_id)
-        if run.status not in {RunStatus.PARTIAL, RunStatus.FAILED}:
-            raise InvalidTransition(run.status, RunStatus.QUEUED)
-        # A retry starts the pipeline fresh: stage states reset so a re-run
-        # reproduces the full flow rather than resuming mid-pipeline.
-        for stage in run.stages:
-            stage.state = StageState.PENDING
-            stage.started_at = None
-            stage.completed_at = None
-            stage.warning = None
-            stage.error_code = None
-            stage.source_ids = []
-            stage.claim_ids = []
-            stage.evidence_ids = []
-            stage.source_count = 0
-            stage.claim_count = 0
-            stage.evidence_count = 0
-            stage.iterations = 0
-            stage.query_count = 0
-            stage.model_call_count = 0
-            stage.usage = {}
-            stage.coverage = None
-            stage.budget_exhausted = False
-            stage.observations = []
-        await self._change_status(run, RunStatus.QUEUED, owner_id, "Run re-queued for a fresh research attempt.")
-        return self._summary(run)
+        async with self._lock:
+            run = await self._get(run_id, owner_id, project_id)
+            if run.status not in {RunStatus.PARTIAL, RunStatus.FAILED}:
+                raise InvalidTransition(run.status, RunStatus.QUEUED)
+            # A retry starts the pipeline fresh: stage states reset so a re-run
+            # reproduces the full flow rather than resuming mid-pipeline.
+            for stage in run.stages:
+                stage.state = StageState.PENDING
+                stage.started_at = None
+                stage.completed_at = None
+                stage.warning = None
+                stage.error_code = None
+                stage.source_ids = []
+                stage.claim_ids = []
+                stage.evidence_ids = []
+                stage.source_count = 0
+                stage.claim_count = 0
+                stage.evidence_count = 0
+                stage.iterations = 0
+                stage.query_count = 0
+                stage.model_call_count = 0
+                stage.usage = {}
+                stage.coverage = None
+                stage.budget_exhausted = False
+                stage.observations = []
+            for task in run.research_tasks:
+                task.status = ResearchTaskStatus.PENDING
+                task.attempts = 0
+                task.started_at = None
+                task.completed_at = None
+                task.warning = None
+                task.error_code = None
+                task.source_count = 0
+                task.claim_count = 0
+                task.evidence_count = 0
+                task.query_count = 0
+                task.model_call_count = 0
+                task.budget_exhausted = False
+            await self._change_status(run, RunStatus.QUEUED, owner_id, "Run re-queued for a fresh research attempt.")
+            return self._summary(run)
+
+    async def cancel_run(
+        self,
+        run_id: str,
+        owner_id: str,
+        *,
+        project_id: str | None = None,
+        reason: str = "Run cancelled.",
+        actor: str = "user",
+    ) -> RunSummary:
+        """Cancel an awaiting, queued or running run and stop pending work."""
+        async with self._lock:
+            run = await self._get(run_id, owner_id, project_id)
+            await self._change_status(run, RunStatus.CANCELLED, actor, reason)
+            timestamp = now()
+            for task in run.research_tasks:
+                if task.status not in TERMINAL_TASK_STATUSES:
+                    task.status = ResearchTaskStatus.CANCELLED
+                    task.completed_at = timestamp
+            for stage in run.stages:
+                if stage.state not in {StageState.COMPLETED, StageState.SKIPPED, StageState.FAILED}:
+                    stage.state = StageState.SKIPPED
+                    stage.completed_at = timestamp
+                    stage.warning = reason
+            run.events.append(
+                RunEvent(
+                    id=f"event-{uuid4().hex[:12]}",
+                    run_id=run.id,
+                    type="run.cancelled",
+                    timestamp=timestamp,
+                    message=reason,
+                    status=RunStatus.CANCELLED.value,
+                    actor=actor,
+                )
+            )
+            run.updated_at = timestamp
+            await self.repository.save(run)
+            return self._summary(run)
+
+    async def update_task_state(
+        self,
+        run_id: str,
+        owner_id: str,
+        task_id: str,
+        *,
+        status: ResearchTaskStatus,
+        agent_key: str | None = None,
+        attempts: int | None = None,
+        warning: str | None = None,
+        error_code: str | None = None,
+        source_count: int | None = None,
+        claim_count: int | None = None,
+        evidence_count: int | None = None,
+        query_count: int | None = None,
+        model_call_count: int | None = None,
+        budget_exhausted: bool | None = None,
+        message: str | None = None,
+        stage: str | None = None,
+    ) -> ResearchTaskState | None:
+        """Persist one task transition plus an ordered, cursor-friendly event."""
+        async with self._lock:
+            run = await self._get(run_id, owner_id)
+            if run.status == RunStatus.CANCELLED:
+                return None
+            task = next((item for item in run.research_tasks if item.task_id == task_id), None)
+            if task is None:
+                return None
+            timestamp = now()
+            task.status = status
+            if agent_key is not None:
+                task.agent_key = agent_key
+            if attempts is not None:
+                task.attempts = attempts
+            if status == ResearchTaskStatus.RUNNING and task.started_at is None:
+                task.started_at = timestamp
+            if status in TERMINAL_TASK_STATUSES:
+                task.completed_at = timestamp
+            for field_name, value in (
+                ("warning", warning),
+                ("error_code", error_code),
+                ("source_count", source_count),
+                ("claim_count", claim_count),
+                ("evidence_count", evidence_count),
+                ("query_count", query_count),
+                ("model_call_count", model_call_count),
+                ("budget_exhausted", budget_exhausted),
+            ):
+                if value is not None:
+                    setattr(task, field_name, value)
+            event = RunEvent(
+                id=f"event-{uuid4().hex[:12]}",
+                run_id=run.id,
+                type=f"task.{status.value}",
+                timestamp=timestamp,
+                message=message or f"Task {task_id} {status.value}.",
+                status=status.value,
+                actor="system",
+                stage=stage,
+                task_id=task_id,
+                agent_key=task.agent_key,
+                source_count=task.source_count or None,
+            )
+            run.events.append(event)
+            run.updated_at = timestamp
+            await self.repository.save(run)
+            return task.model_copy()
+
+    async def record_research_event(
+        self,
+        run_id: str,
+        owner_id: str,
+        event_type: str,
+        message: str,
+        *,
+        status: str = "info",
+        stage: str | None = None,
+        task_id: str | None = None,
+        agent_key: str | None = None,
+        actor: str = "system",
+    ) -> RunEvent | None:
+        async with self._lock:
+            run = await self._get(run_id, owner_id)
+            if run.status == RunStatus.CANCELLED and event_type.startswith("task."):
+                return None
+            timestamp = now()
+            event = RunEvent(
+                id=f"event-{uuid4().hex[:12]}",
+                run_id=run.id,
+                type=event_type,
+                timestamp=timestamp,
+                message=message,
+                status=status,
+                actor=actor,
+                stage=stage,
+                task_id=task_id,
+                agent_key=agent_key,
+            )
+            run.events.append(event)
+            run.updated_at = timestamp
+            await self.repository.save(run)
+            return event
 
     async def _change_status(self, run: RunSnapshot, target: RunStatus, actor: str, message: str) -> None:
         previous = run.status
@@ -155,30 +379,33 @@ class RunService:
         )
         await self.repository.save(run)
 
-    async def start_running(self, run_id: str, owner_id: str) -> RunSnapshot:
-        run = await self._get(run_id, owner_id)
-        await self._change_status(run, RunStatus.RUNNING, "system", "Research pipeline started.")
-        for stage in run.stages:
-            if stage.state == StageState.PENDING:
-                started_at = now()
-                stage.state = StageState.RUNNING
-                stage.started_at = started_at
-                run.events.append(
-                    RunEvent(
-                        id=f"event-{uuid4().hex[:12]}",
-                        run_id=run.id,
-                        type="stage.started",
-                        timestamp=started_at,
-                        message=f"{stage.name} stage started.",
-                        status=stage.state.value,
-                        actor="system",
-                        stage=stage.name,
+    async def start_running(
+        self, run_id: str, owner_id: str, *, project_id: str | None = None
+    ) -> RunSnapshot:
+        async with self._lock:
+            run = await self._get(run_id, owner_id, project_id)
+            await self._change_status(run, RunStatus.RUNNING, "system", "Research pipeline started.")
+            for stage in run.stages:
+                if stage.state == StageState.PENDING:
+                    started_at = now()
+                    stage.state = StageState.RUNNING
+                    stage.started_at = started_at
+                    run.events.append(
+                        RunEvent(
+                            id=f"event-{uuid4().hex[:12]}",
+                            run_id=run.id,
+                            type="stage.started",
+                            timestamp=started_at,
+                            message=f"{stage.name} stage started.",
+                            status=stage.state.value,
+                            actor="system",
+                            stage=stage.name,
+                        )
                     )
-                )
-                run.updated_at = started_at
-                await self.repository.save(run)
-                break
-        return run
+                    run.updated_at = started_at
+                    await self.repository.save(run)
+                    break
+            return run
 
     async def fail_pipeline(
         self,
@@ -186,8 +413,23 @@ class RunService:
         owner_id: str,
         message: str,
         error_code: str = "pipeline_failed",
+        *,
+        project_id: str | None = None,
     ) -> RunSummary:
-        run = await self._get(run_id, owner_id)
+        async with self._lock:
+            return await self._fail_pipeline_locked(run_id, owner_id, message, error_code, project_id)
+
+    async def _fail_pipeline_locked(
+        self,
+        run_id: str,
+        owner_id: str,
+        message: str,
+        error_code: str,
+        project_id: str | None,
+    ) -> RunSummary:
+        run = await self._get(run_id, owner_id, project_id)
+        if run.status in {RunStatus.CANCELLED, RunStatus.COMPLETED}:
+            return self._summary(run)
         active_stage = next((stage for stage in run.stages if stage.state == StageState.RUNNING), None)
         if active_stage is not None:
             active_stage.state = StageState.FAILED
@@ -200,8 +442,27 @@ class RunService:
         await self._change_status(run, RunStatus.FAILED, "system", message)
         return self._summary(run)
 
-    async def finish_pipeline(self, run_id: str, owner_id: str, result: PipelineResult) -> RunSummary:
-        run = await self._get(run_id, owner_id)
+    async def finish_pipeline(
+        self,
+        run_id: str,
+        owner_id: str,
+        result: PipelineResult,
+        *,
+        project_id: str | None = None,
+    ) -> RunSummary:
+        async with self._lock:
+            return await self._finish_pipeline_locked(run_id, owner_id, result, project_id)
+
+    async def _finish_pipeline_locked(
+        self,
+        run_id: str,
+        owner_id: str,
+        result: PipelineResult,
+        project_id: str | None,
+    ) -> RunSummary:
+        run = await self._get(run_id, owner_id, project_id)
+        if run.status in {RunStatus.CANCELLED, RunStatus.COMPLETED}:
+            return self._summary(run)
         run.sources = result.sources
         run.claims = result.claims
         run.evidence = result.evidence
@@ -343,9 +604,9 @@ class RunService:
             coverage=coverage,
         )
 
-    async def _get(self, run_id: str, owner_id: str) -> RunSnapshot:
+    async def _get(self, run_id: str, owner_id: str, project_id: str | None = None) -> RunSnapshot:
         run = await self.repository.get(run_id, owner_id)
-        if run is None:
+        if run is None or (project_id is not None and run.project_id != project_id):
             raise MissingRun(run_id)
         return run
 
@@ -372,8 +633,8 @@ class RunService:
         )
 
     @staticmethod
-    def _summary(run: RunSnapshot) -> RunSummary:
-        return RunSummary(
+    def _summary(run: RunSnapshot) -> ResearchRunSummary:
+        return ResearchRunSummary(
             id=run.id,
             product_name=run.intake.product_name or "Untitled product idea",
             region=run.intake.region,
@@ -389,12 +650,17 @@ class RunService:
             warnings=run.warnings,
             proposed_market_definition=run.proposed_market_definition,
             confirmed_market_definition=run.confirmed_market_definition,
+            project_id=run.project_id,
+            conversation_id=run.conversation_id,
+            research_request=run.research_request,
+            research_plan=run.research_plan,
+            research_tasks=run.research_tasks,
         )
 
     @staticmethod
-    def _detail(run: RunSnapshot) -> RunDetail:
+    def _detail(run: RunSnapshot) -> ResearchRunDetail:
         summary = RunService._summary(run)
-        return RunDetail(
+        return ResearchRunDetail(
             **summary.model_dump(),
             stages=run.stages,
             intake=run.intake,

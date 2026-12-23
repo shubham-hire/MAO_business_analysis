@@ -121,6 +121,7 @@ def test_workspace_schema_validation_and_camel_case() -> None:
     ("message", "expected"),
     [
         ("What do you know about my product?", ConversationIntent.INFORMATION_QUERY),
+        ("What do you know from the research?", ConversationIntent.INFORMATION_QUERY),
         ("Summarize my project profile", ConversationIntent.INFORMATION_QUERY),
         ("Do a feasibility study for my product idea", ConversationIntent.NEW_RESEARCH_REQUEST),
         ("Research the competitor pricing in India", ConversationIntent.NEW_RESEARCH_REQUEST),

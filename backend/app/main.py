@@ -21,6 +21,8 @@ from app.infrastructure.repository import RunRepository
 from app.orchestration.pipeline import DeterministicPipeline
 from app.orchestration.runner import RunRunner
 from app.providers.protocols import SourceProvider
+from app.research.routes import build_research_router
+from app.research.service import ResearchProfileIncomplete, ResearchService
 from app.schemas import (
     ApiModel,
     EventPage,
@@ -97,6 +99,13 @@ def create_app(
         app.state.service,
         DeterministicPipeline(configured_provider, configured_llm, market_budget, market_budget, customer_budget, claim_budget),
     )
+    app.state.research_service = ResearchService(
+        app.state.workspace_service,
+        app.state.service,
+        source_provider=configured_provider,
+        llm_provider=configured_llm,
+    )
+    app.state.workspace_service.research_service = app.state.research_service
 
     @app.exception_handler(MissingRun)
     async def missing_run_handler(_request: Request, exc: MissingRun) -> JSONResponse:
@@ -130,6 +139,19 @@ def create_app(
     async def conversation_not_found_handler(_request: Request, exc: ConversationNotFound) -> JSONResponse:
         return JSONResponse(status_code=404, content={"error": {"code": "conversation_not_found", "message": "That conversation was not found.", "details": {}}})
 
+    @app.exception_handler(ResearchProfileIncomplete)
+    async def research_profile_incomplete_handler(_request: Request, exc: ResearchProfileIncomplete) -> JSONResponse:
+        return JSONResponse(
+            status_code=422,
+            content={
+                "error": {
+                    "code": "research_profile_incomplete",
+                    "message": str(exc),
+                    "details": {"missingFields": exc.missing_fields},
+                }
+            },
+        )
+
     async def current_user_id(credentials: HTTPAuthorizationCredentials | None = Depends(_bearer_scheme)) -> str:
         token = credentials.credentials if credentials else None
         if not token:
@@ -137,6 +159,7 @@ def create_app(
         return app.state.auth_service.verify_token(token)
 
     app.include_router(build_workspace_router(current_user_id))
+    app.include_router(build_research_router(current_user_id))
 
     @app.get("/healthz")
     async def healthz() -> dict[str, str]:

@@ -1,10 +1,11 @@
 # Development Status
 
-**Last updated:** Milestone 1 (Workspace Foundation)
+**Last updated:** Milestone 2 complete (Research Orchestration & Project-Linked Memory)
 
 This document tracks what is built, what is not, the decisions behind the current
 implementation, and the next increments. It complements [`ARCHITECTURE.md`](./ARCHITECTURE.md),
-which describes the long-term architecture.
+which describes the long-term architecture, and [`MILESTONES.md`](./MILESTONES.md),
+which documents all milestones (completed, in progress and planned) in detail.
 
 ## Completed: Milestone 1 — Workspace Foundation
 
@@ -136,37 +137,180 @@ Milestone 1 coverage:
   trim to `None`; competitors dedupe case-insensitively and are capped at 20 in
   both the backend schema and the frontend form.
 
-## Not yet implemented (Milestone 2+)
+## In progress: Milestone 2 — Research Orchestration
 
-- Multi-agent orchestrator and agent registry/builder (temporary and persistent
-  agents, versions, permissions, sandboxed custom tools).
-- Structured research plans, parallel task execution, retries/timeouts/cancel,
-  SSE progress, evidence-linked research memories linked to projects.
+Per user direction, the UI stays simple while backend depth comes first. Each
+subgoal has its own unit/integration test pass and documentation update.
+
+### Subgoal A — Validated schemas, registry and planner (complete)
+
+- `backend/app/research/schemas.py`: strict `ApiModel` contracts (camelCase JSON
+  aliases, `extra="forbid"`): `TaskBudget`, `AgentDefinition`, `ResearchTaskSpec`,
+  `ResearchPlan`, `ResearchPlanDraft`, `ResearchTaskState`, `ResearchRequest`,
+  `ResearchDraftCreate`, `ResearchRunSummary`, `ResearchRunDetail`, plus status,
+  template and permission enums. `ResearchPlan` validates unique task ids, valid
+  dependencies and rejects dependency cycles (Kahn's algorithm).
+- `backend/app/research/registry.py`: seven built-in `AgentDefinition` entries
+  with allowed templates, capabilities, permissions, input/output fields,
+  default and ceiling budgets and retry limits; `AgentRegistry.validate_task`,
+  `validate_plan`, `effective_budget` and `agent_budget` enforce these caps for
+  every plan before execution. Built-in ceilings are stricter than the schema's
+  absolute maxima (3 iterations / 12 queries / 8 model calls / 30 sources /
+  240 s), and prerequisite templates must appear as real `depends_on` edges.
+- `backend/app/research/planner.py`: `deterministic_plan` produces the fixed
+  seven-task dependency graph (market, competitor and customer voice in
+  parallel → claim extraction → evidence verification → assessment → report),
+  `task_batches` returns topological execution batches, and `propose_plan`
+  accepts an LLM `ResearchPlanDraft` only after strict schema, graph and
+  registry validation — any failure falls back deterministically with a warning.
+- Tests: `backend/tests/test_research_planning.py` (8 unit tests covering
+  camelCase/extra-forbid, budget/allowlist validation, cycles/duplicates/unknown
+  dependencies, registry caps/retries/prerequisites, batches and LLM fallback).
+  Full backend suite: 187 passed.
+
+### Subgoal B — Run state, persistence and lifecycle guards (complete)
+
+- `RunSnapshot` gained backward-compatible optional `project_id`,
+  `conversation_id`, `research_request`, `research_plan` and `research_tasks`;
+  `RunEvent` gained optional `task_id` and `agent_key`. `ResearchRunSummary` /
+  `ResearchRunDetail` extend the existing run contracts so `/runs` stays backward
+  compatible.
+- `run_state.py` permits cancellation from `DRAFT`,
+  `AWAITING_MARKET_CONFIRMATION`, `QUEUED` and `RUNNING`.
+- `sqlite_repository.py` `dump_run`/`load_run` round-trip the new fields and
+  load legacy JSON snapshots with `.get` defaults.
+- `RunService`: `create_planned_run`, project-scoped `list_runs`/`_get`,
+  `cancel_run`, `update_task_state`, `record_research_event`, task-state reset on
+  `retry_run`, a mutation lock preventing interleaved read-modify-write, and
+  terminal guards so late background completion cannot overwrite a cancelled run.
+- Tests: `backend/tests/test_research_state.py` (11 unit/integration tests:
+  transition matrix, event camelCase/extra-forbid, SQLite round-trip plus legacy
+  load, project-scoped listing, ordered task events, cancellation/terminal guard,
+  retry reset). Full backend suite: 198 passed.
+
+### Subgoal C — Orchestrator, research service, routes and SSE (complete)
+
+- `backend/app/research/orchestrator.py`: executes `ResearchPlan` in
+  topological batches; tasks in a batch run concurrently via `asyncio.gather`
+  using the existing registered agents (`MarketResearchAgent`,
+  `CompetitorResearchAgent`, `CustomerVoiceAgent`, `ClaimExtractionAgent`) and
+  deterministic `verify_claims`, `assess_feasibility`, `generate_report`. Each
+  task uses registry-validated budgets and `asyncio.wait_for` timeouts, retries
+  hard failures/transient provider errors, preserves honest coverage-gap
+  partials, checks cancellation before each batch, and publishes a
+  `PipelineResult` covering all 7 `STAGE_NAMES` through
+  `RunService.finish_pipeline`. Every task transition emits an ordered event
+  with `taskId`/`agentKey`.
+- `backend/app/research/service.py`: `ResearchService` validates project
+  ownership and profile preflight (`ResearchProfileIncomplete` → 422
+  `research_profile_incomplete` with `missingFields`), converts
+  `ProductProfile` → `ProductIntake`, proposes a validated plan, and exposes
+  create-draft / list / detail / report / confirm / cancel / retry / events /
+  execute.
+- `backend/app/research/routes.py`: bearer-auth, tenant/project-scoped routes
+  with a `require_project` dependency that enforces 404 before body validation;
+  `GET .../events/stream` provides SSE with `?after=` / `Last-Event-ID` cursor,
+  heartbeats, timeout guard and deterministic `event: done` closure.
+- `backend/app/main.py`: wires `ResearchService` into `create_app`, attaches it
+  to `WorkspaceService`, registers the exception handler and mounts the router.
+- Tests: `backend/tests/test_research_api.py` (5 unit/integration tests:
+  orchestrator plan execution, ordered events/cursor, transient retry, preflight,
+  cancellation stop, full HTTP lifecycle, SSE closure, tenant isolation,
+  SQLite restart). Full backend suite: 203 passed.
+
+### Subgoal D — Chat research requests and bounded research memory (complete)
+
+- `backend/app/research/memory.py`: `build_research_memory` reads the project's
+  newest terminal research runs (max 3), includes verified claims first with
+  claim type, verification status, evidence grade, fenced untrusted excerpts,
+  deterministic source citations (title, publisher, retrieval date, URL), report
+  summary/recommendation/data gaps and warnings, bounded to 2200 chars with a
+  citation footer that survives truncation. Empty case keeps the honest
+  "No research runs are linked to this project yet." line.
+- `workspace/context.py`, `workspace/chat.py`: `ConversationContext` and
+  `format_project_memory` accept optional research memory; chat system prompt
+  treats quoted source excerpts as untrusted data and restricts citations to the
+  deterministic footer. Rule intent priority refined so recall questions like
+  "What do you know from the research?" are not misclassified as new research.
+- `WorkspaceService.send_message`: attaches `ResearchService.research_memory`
+  to the bounded context; `NEW_RESEARCH_REQUEST` creates a project/conversation
+  linked draft run, returns `ChatResponse.research_run` and a system message
+  describing the awaiting-confirmation gate, or a system notice listing missing
+  profile fields via `ResearchProfileIncomplete` (no run created).
+- `ChatResponse` gained optional `research_run: ResearchRunSummary | None`.
+- Tests: `backend/tests/test_research_memory.py` (5 unit/integration tests:
+  empty/honest memory, verified-claim-only bounded formatting and footer
+  survival under truncation, missing-profile chat guard, chat draft creation,
+  grounded offline + LLM replies, full HTTP chat→research→follow-up). Updated
+  `test_workspace.py` intent matrix and `test_workspace_api.py` research chat
+  expectations. Full backend suite: 209 passed.
+
+### Subgoal E — Minimal frontend Research panel and adapter (complete)
+
+- `frontend/src/features/workspace/api.ts`: `WorkspaceApi` research contracts,
+  `httpWorkspaceApi` methods for draft/list/detail/report/confirm/cancel/retry,
+  cursor event pages and SSE `ReadableStream` frame parsing with polling
+  fallback. `createFixtureWorkspaceApi` stays honest: no fabricated runs, and
+  research mutations throw an explicit preview-only error.
+- `frontend/src/features/workspace/ResearchPanel.tsx`: simple plain-CSS panel
+  with draft objective input, run list, status badges, plan/task states,
+  confirmation gate, confirm/cancel/retry actions, warnings, report summary and
+  live event log. `WorkspacePage.tsx` adds Overview/Research tabs, streams
+  updates, and switches to the Research tab when chat returns `researchRun`.
+- `ProjectOverview.tsx` copy updated to describe the live Research tab and next
+  milestone.
+- Tests: `api.test.ts` (research endpoints, SSE frames, polling fallback,
+  fixture honesty), `ResearchPanel.test.tsx` (4 tests) and
+  `ResearchWorkspace.test.tsx` (2 integration tests), plus updated
+  `WorkspacePage.test.tsx` mocks. Frontend suite: 68 passed; `typecheck`,
+  `lint`, `build` clean.
+
+## Completed: Milestone 2 — Research Orchestration & Project-Linked Memory
+
+Milestone 2 is complete with unit and integration tests at every subgoal:
+`test_research_planning.py` (8), `test_research_state.py` (11),
+`test_research_api.py` (5), `test_research_memory.py` (5), plus updated M1
+tests. Final check: **209 backend tests, 68 frontend tests**; `make test`,
+`make typecheck`, `make lint`, `make build` pass. See
+[`MILESTONES.md`](./MILESTONES.md) for the complete milestone record and
+[`ARCHITECTURE.md`](./ARCHITECTURE.md) §19 for the M2 architecture.
+
+## Not yet implemented (Milestone 3+)
+
+- Persistent user-created agents, agent builder UI/API, versioned agent configs
+  and sandboxed custom tools.
 - Dynamic validated dashboard schema, reusable React renderers, conversational
   partial edits, versioning and rollback.
-- Wiring `NEW_RESEARCH_REQUEST`, `DASHBOARD_MODIFICATION`, `AGENT_*` intents to
-  real executions (currently honest capability notices).
-- Alembic migrations and PostgreSQL/pgvector verification.
-- Rate limiting, audit log persistence, and additional RBAC roles beyond the
+- Wiring `DASHBOARD_MODIFICATION` and `AGENT_*` intents to real executions
+  (currently honest capability notices).
+- Run comparison (FR-16), Alembic migrations and PostgreSQL/pgvector
+  verification.
+- Rate limiting, persistent audit logs, and additional RBAC roles beyond the
   existing single-owner organization model.
 
 ## Known limitations
 
 - The in-memory repositories do not survive restart; use a SQLAlchemy
   `DATABASE_URL` for persistence.
-- Live LLM replies require `LLM_PROVIDER=nvidia` and `NVIDIA_API_KEY`.
-- Research briefs are not yet linked to workspace projects/conversations.
+- Live LLM replies and live search require `LLM_PROVIDER=nvidia`,
+  `NVIDIA_API_KEY`, `SOURCE_PROVIDER=tavily` and `TAVILY_API_KEY`.
+- Built-in agents execute their existing bounded prompts; task objectives and
+  focus phrases are validated, planned and traced in events, while per-task
+  custom prompt/tool configuration arrives with the persistent agent builder.
+- Financial modelling and regulatory review are surfaced as explicit gaps, not
+  dedicated agents, in this milestone.
+- SSE uses cursor-based polling over the persisted event table (no pub/sub yet);
+  the frontend falls back to polling if streaming is unavailable.
 - The fixture frontend adapter is preview-only and clearly labelled.
 
 ## Next steps
 
-1. **Milestone 2**: research orchestration — project-linked research requests,
-   plan validation, agent registry and temporary task agents, SSE progress,
-   evidence/claims persistence and research memory retrieval into chat context.
-2. **Milestone 3**: dynamic dashboard schema and renderers with conversational
-   edits/versioning; agent builder UI and APIs.
-3. **Hardening**: Alembic migrations, rate limiting, audit logs, richer
-   permission model, prompt-injection defenses on retrieved sources.
+1. **Milestone 3**: dynamic dashboard schema and renderers with conversational
+   edits/versioning; persistent agent builder with versions, permissions and
+   sandboxed tools.
+2. **Milestone 4 (hardening)**: Alembic migrations, PostgreSQL/pgvector,
+   Redis-backed durable workers and SSE fan-out, rate limiting, audit logs,
+   richer RBAC, run comparison and labelled evaluation/pilot trials.
 
 ## Commands
 

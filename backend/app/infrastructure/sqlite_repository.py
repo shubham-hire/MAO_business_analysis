@@ -8,6 +8,7 @@ from sqlalchemy import Column, Integer, MetaData, String, Table, create_engine, 
 from sqlalchemy.pool import StaticPool
 
 from app.domain.run_snapshot import RunSnapshot
+from app.research.schemas import ResearchPlan, ResearchRequest, ResearchTaskState
 from app.schemas import (
     AssessmentArtifact,
     Claim,
@@ -70,6 +71,11 @@ def dump_run(run: RunSnapshot) -> str:
         "voice_themes": [theme.model_dump(mode="json") for theme in run.voice_themes],
         "assessment": _dump_model(run.assessment),
         "report": _dump_model(run.report),
+        "project_id": run.project_id,
+        "conversation_id": run.conversation_id,
+        "research_request": _dump_model(run.research_request),
+        "research_plan": _dump_model(run.research_plan),
+        "research_tasks": [task.model_dump(mode="json") for task in run.research_tasks],
     })
 
 
@@ -95,8 +101,13 @@ def load_run(payload: str) -> RunSnapshot:
         evidence=[EvidenceRecord.model_validate(item) for item in data["evidence"]],
         competitor_observations=[CompetitorObservation.model_validate(item) for item in data["competitor_observations"]],
         voice_themes=[CustomerVoiceTheme.model_validate(item) for item in data["voice_themes"]],
-        assessment=AssessmentArtifact.model_validate(data["assessment"]) if data["assessment"] else None,
-        report=ReportArtifact.model_validate(data["report"]) if data["report"] else None,
+        assessment=AssessmentArtifact.model_validate(data["assessment"]) if data.get("assessment") else None,
+        report=ReportArtifact.model_validate(data["report"]) if data.get("report") else None,
+        project_id=data.get("project_id"),
+        conversation_id=data.get("conversation_id"),
+        research_request=ResearchRequest.model_validate(data["research_request"]) if data.get("research_request") else None,
+        research_plan=ResearchPlan.model_validate(data["research_plan"]) if data.get("research_plan") else None,
+        research_tasks=[ResearchTaskState.model_validate(item) for item in data.get("research_tasks", [])],
     )
 
 

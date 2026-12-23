@@ -7,9 +7,13 @@ import {
   type Message,
   type Project,
   type ProjectUpdate,
+  type ResearchEvent,
+  type ResearchRunDetail,
+  type ResearchRunSummary,
   type WorkspaceApi,
 } from "./api";
 import { ChatPanel } from "./ChatPanel";
+import { ResearchPanel } from "./ResearchPanel";
 import { ProductProfileForm } from "./ProductProfileForm";
 import { profileFormValues, type ProfileFormSubmission } from "./profileForm";
 import { ProjectOverview } from "./ProjectOverview";
@@ -61,6 +65,15 @@ export function WorkspacePage({
   const [chatError, setChatError] = useState("");
   const [draft, setDraft] = useState("");
 
+  const [mainTab, setMainTab] = useState<"overview" | "research">("overview");
+  const [researchRuns, setResearchRuns] = useState<ResearchRunSummary[]>([]);
+  const [selectedResearchRunId, setSelectedResearchRunId] = useState<string | undefined>();
+  const [researchDetail, setResearchDetail] = useState<ResearchRunDetail | null>(null);
+  const [researchEvents, setResearchEvents] = useState<ResearchEvent[]>([]);
+  const [researchLoading, setResearchLoading] = useState(false);
+  const [researchBusy, setResearchBusy] = useState(false);
+  const [researchError, setResearchError] = useState("");
+
   const selectedProject = projects.find((project) => project.id === projectId);
 
   useEffect(() => {
@@ -102,6 +115,12 @@ export function WorkspacePage({
     setMessages([]);
     setDraft("");
     setChatError("");
+    setMainTab("overview");
+    setResearchRuns([]);
+    setSelectedResearchRunId(undefined);
+    setResearchDetail(null);
+    setResearchEvents([]);
+    setResearchError("");
     if (!projectId) return;
 
     setConversationsLoading(true);
@@ -190,6 +209,120 @@ export function WorkspacePage({
     [projectId, apiProp, sending, activeConversationId],
   );
 
+  const loadResearchDetail = useCallback(
+    async (targetProjectId: string, runId: string) => {
+      const [detail, page] = await Promise.all([
+        apiProp.getResearchRun(targetProjectId, runId),
+        apiProp.getResearchEvents(targetProjectId, runId),
+      ]);
+      setResearchDetail(detail);
+      setResearchEvents(page.events);
+      const controller = new AbortController();
+      const seen = new Set(page.events.map((event) => event.id));
+      void apiProp
+        .streamResearchEvents(
+          targetProjectId,
+          runId,
+          (event) => {
+            if (seen.has(event.id)) return;
+            seen.add(event.id);
+            setResearchEvents((current) => [...current, event]);
+          },
+          { after: page.events.at(-1)?.id, signal: controller.signal },
+        )
+        .then(async () => {
+          const [finalDetail, finalPage] = await Promise.all([
+            apiProp.getResearchRun(targetProjectId, runId),
+            apiProp.getResearchEvents(targetProjectId, runId),
+          ]);
+          setResearchDetail(finalDetail);
+          setResearchEvents(finalPage.events);
+        })
+        .catch((caught: unknown) => {
+          setResearchError(errorMessage(caught, "Live research updates could not be loaded."));
+        });
+    },
+    [apiProp],
+  );
+
+  const loadResearch = useCallback(
+    async (targetProjectId: string, preferredRunId?: string) => {
+      setResearchLoading(true);
+      setResearchError("");
+      try {
+        const runs = await apiProp.listResearchRuns(targetProjectId);
+        setResearchRuns(runs);
+        const chosen = runs.find((run) => run.id === preferredRunId) ?? runs[0];
+        setSelectedResearchRunId(chosen?.id);
+        if (chosen) {
+          await loadResearchDetail(targetProjectId, chosen.id);
+        } else {
+          setResearchDetail(null);
+          setResearchEvents([]);
+        }
+      } catch (caught) {
+        setResearchError(errorMessage(caught, "We could not load research runs for this project."));
+      } finally {
+        setResearchLoading(false);
+      }
+    },
+    [apiProp, loadResearchDetail],
+  );
+
+  const handleOpenResearch = useCallback(() => {
+    if (!projectId) return;
+    setMainTab("research");
+    void loadResearch(projectId, selectedResearchRunId);
+  }, [projectId, selectedResearchRunId, loadResearch]);
+
+  const handleSelectResearchRun = useCallback(
+    (runId: string) => {
+      if (!projectId) return;
+      setSelectedResearchRunId(runId);
+      setResearchError("");
+      void loadResearchDetail(projectId, runId).catch((caught: unknown) => {
+        setResearchError(errorMessage(caught, "We could not load that research run."));
+      });
+    },
+    [projectId, loadResearchDetail],
+  );
+
+  const handleResearchAction = useCallback(
+    async (
+      action: "create" | "confirm" | "cancel" | "retry",
+      objectiveOrRunId?: string,
+    ) => {
+      if (!projectId) return;
+      setResearchBusy(true);
+      setResearchError("");
+      try {
+        let chosenId = selectedResearchRunId;
+        if (action === "create") {
+          const created = await apiProp.createResearchDraft(projectId, {
+            objective: objectiveOrRunId || undefined,
+          });
+          chosenId = created.id;
+          setSelectedResearchRunId(created.id);
+        } else if (objectiveOrRunId) {
+          chosenId = objectiveOrRunId;
+          if (action === "confirm") {
+            await apiProp.confirmResearchRun(projectId, objectiveOrRunId);
+          } else if (action === "cancel") {
+            await apiProp.cancelResearchRun(projectId, objectiveOrRunId);
+          } else {
+            await apiProp.retryResearchRun(projectId, objectiveOrRunId);
+          }
+        }
+        await loadResearch(projectId, chosenId);
+      } catch (caught) {
+        setResearchError(errorMessage(caught, "That research action could not be completed."));
+      } finally {
+        setResearchBusy(false);
+      }
+    },
+    [projectId, selectedResearchRunId, apiProp, loadResearch],
+  );
+
   const handleSend = useCallback(async () => {
     const text = draft.trim();
     if (!projectId || !text || sending) return;
@@ -210,12 +343,17 @@ export function WorkspacePage({
         ...current.filter((item) => item.id !== response.conversation.id),
       ]);
       setDraft("");
+      if (response.researchRun) {
+        setMainTab("research");
+        setSelectedResearchRunId(response.researchRun.id);
+        void loadResearch(projectId, response.researchRun.id);
+      }
     } catch (caught) {
       setChatError(errorMessage(caught, "The message could not be sent."));
     } finally {
       setSending(false);
     }
-  }, [projectId, draft, sending, activeConversationId, apiProp]);
+  }, [projectId, draft, sending, activeConversationId, apiProp, loadResearch]);
 
   function handleSelectProject(nextProjectId: string, options?: NavigateOptions) {
     if (sending) return;
@@ -324,7 +462,55 @@ export function WorkspacePage({
         </div>
       );
     }
-    return <ProjectOverview project={selectedProject} onSaveProject={handleSaveProject} onOpenBriefs={onOpenBriefs} />;
+    return (
+      <>
+        <nav className="ws-tabs" aria-label="Project sections">
+          <button
+            type="button"
+            className={`ws-tab ${mainTab === "overview" ? "ws-tab-active" : ""}`}
+            aria-current={mainTab === "overview" ? "page" : undefined}
+            onClick={() => setMainTab("overview")}
+          >
+            Overview
+          </button>
+          <button
+            type="button"
+            className={`ws-tab ${mainTab === "research" ? "ws-tab-active" : ""}`}
+            aria-current={mainTab === "research" ? "page" : undefined}
+            onClick={handleOpenResearch}
+          >
+            Research{researchRuns.length > 0 ? ` (${researchRuns.length})` : ""}
+          </button>
+        </nav>
+        {mainTab === "research" ? (
+          <ResearchPanel
+            runs={researchRuns}
+            selectedRunId={selectedResearchRunId}
+            detail={researchDetail}
+            events={researchEvents}
+            loading={researchLoading}
+            busy={researchBusy}
+            error={researchError}
+            onSelectRun={handleSelectResearchRun}
+            onCreateDraft={(objective) => {
+              void handleResearchAction("create", objective);
+            }}
+            onConfirm={(runId) => {
+              void handleResearchAction("confirm", runId);
+            }}
+            onCancel={(runId) => {
+              void handleResearchAction("cancel", runId);
+            }}
+            onRetry={(runId) => {
+              void handleResearchAction("retry", runId);
+            }}
+            onRefresh={handleOpenResearch}
+          />
+        ) : (
+          <ProjectOverview project={selectedProject} onSaveProject={handleSaveProject} onOpenBriefs={onOpenBriefs} />
+        )}
+      </>
+    );
   }
 
   const chatDisabled = !selectedProject || showCreate || projectsLoading || Boolean(projectsError);

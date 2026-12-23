@@ -251,4 +251,85 @@ describe("HTTP workspace API adapter", () => {
       "The API server could not be reached.",
     );
   });
+
+  it("calls research endpoints and parses SSE frames with polling fallback", async () => {
+    const fetchMock = vi.fn<typeof fetch>(async () => mockJsonResponse({}));
+    vi.stubGlobal("fetch", fetchMock);
+    storeSession("token-123", "founder@example.com");
+    const encoded = (event: string, data?: unknown) => `event: ${event}\ndata: ${JSON.stringify(data ?? {})}\n\n`;
+    const event = { id: "event-1", runId: "run-1", type: "task.running", timestamp: "2026-01-01T00:00:00Z", message: "Started", status: "running", actor: "system" };
+    const sseBody = {
+      getReader: () => {
+        let sent = false;
+        return {
+          read: async () => {
+            if (sent) return { done: true, value: undefined };
+            sent = true;
+            return {
+              done: false,
+              value: new TextEncoder().encode(encoded("task.running", event) + encoded("done", { status: "completed" })),
+            };
+          },
+        };
+      },
+    };
+
+    await httpWorkspaceApi.listResearchRuns("proj/1");
+    await httpWorkspaceApi.createResearchDraft("proj/1", { objective: "Check pricing" });
+    await httpWorkspaceApi.confirmResearchRun("proj/1", "run/1");
+    await httpWorkspaceApi.cancelResearchRun("proj/1", "run/1");
+    await httpWorkspaceApi.retryResearchRun("proj/1", "run/1");
+    await httpWorkspaceApi.getResearchEvents("proj/1", "run/1", "event-0");
+    fetchMock.mockResolvedValueOnce({ ok: true, status: 200, body: sseBody } as unknown as Response);
+    const seen: unknown[] = [];
+    await httpWorkspaceApi.streamResearchEvents("proj/1", "run/1", (item) => seen.push(item));
+
+    const calls = fetchMock.mock.calls.map(([url, init]) => ({
+      url: url as string,
+      method: (init as RequestInit | undefined)?.method,
+      body: (init as RequestInit | undefined)?.body,
+      headers: (init as RequestInit | undefined)?.headers as Record<string, string>,
+    }));
+    expect(calls.slice(0, 7).map((call) => call.url)).toEqual([
+      "/projects/proj%2F1/research",
+      "/projects/proj%2F1/research",
+      "/projects/proj%2F1/research/run%2F1/confirm",
+      "/projects/proj%2F1/research/run%2F1/cancel",
+      "/projects/proj%2F1/research/run%2F1/retry",
+      "/projects/proj%2F1/research/run%2F1/events?after=event-0",
+      "/projects/proj%2F1/research/run%2F1/events/stream",
+    ]);
+    expect(calls[1].body).toBe(JSON.stringify({ objective: "Check pricing" }));
+    expect(calls[6].headers.Accept).toBe("text/event-stream");
+    expect(calls[6].headers.Authorization).toBe("Bearer token-123");
+    expect(seen).toEqual([event]);
+  });
+
+  it("falls back to event polling when the stream response has no body", async () => {
+    const fetchMock = vi.fn<typeof fetch>();
+    vi.stubGlobal("fetch", fetchMock);
+    const terminal = { id: "event-2", type: "run.status_changed", status: "completed", message: "Done" };
+    fetchMock.mockResolvedValueOnce({ ok: true, status: 200, body: null } as unknown as Response);
+    fetchMock.mockResolvedValueOnce(mockJsonResponse({ events: [terminal] }));
+
+    const seen: string[] = [];
+    await httpWorkspaceApi.streamResearchEvents("proj-1", "run-1", (event) => seen.push(event.type));
+    expect(seen).toEqual(["run.status_changed"]);
+  });
+});
+
+describe("fixture research API", () => {
+  it("never fabricates research runs in preview mode", async () => {
+    const api = createFixtureWorkspaceApi();
+    const project = await api.createProject({ name: "TrailMate" });
+
+    expect(await api.listResearchRuns(project.id)).toEqual([]);
+    expect(await api.getResearchEvents(project.id, "run-1")).toEqual({ events: [] });
+    await expect(api.createResearchDraft(project.id)).rejects.toThrow(
+      "Preview mode: research runs require the FastAPI backend.",
+    );
+    await expect(api.streamResearchEvents(project.id, "run-1", () => {})).rejects.toThrow(
+      "Preview mode: research runs require the FastAPI backend.",
+    );
+  });
 });

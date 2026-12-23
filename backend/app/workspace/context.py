@@ -22,6 +22,7 @@ class ConversationContext:
     project: Project
     summary: str
     recent_messages: list[Message]
+    research_memory: str | None = None
 
 
 def _truncate(text: str, limit: int) -> str:
@@ -90,11 +91,18 @@ def build_rolling_summary(
     return "\n".join(kept)
 
 
-def build_context(project: Project, conversation: Conversation, messages: list[Message]) -> ConversationContext:
+def build_context(
+    project: Project,
+    conversation: Conversation,
+    messages: list[Message],
+    *,
+    research_memory: str | None = None,
+) -> ConversationContext:
     return ConversationContext(
         project=project,
         summary=conversation.summary,
         recent_messages=select_recent_messages(messages),
+        research_memory=research_memory,
     )
 
 
@@ -121,8 +129,11 @@ def _profile_lines(profile: ProductProfile) -> list[str]:
     return lines
 
 
-def format_project_memory(project: Project) -> str:
-    """Render the saved project profile as bounded, human-readable memory."""
+def format_project_memory(project: Project, research_memory: str | None = None) -> str:
+    """Render the saved project profile and optional bounded research memory."""
     lines = [f"Project: {project.name}", *_profile_lines(project.product_profile)]
-    lines.append("Research memory: No research runs are linked to this project yet.")
+    if research_memory:
+        lines.append(research_memory)
+    else:
+        lines.append("Research memory: No research runs are linked to this project yet.")
     return "\n".join(lines)

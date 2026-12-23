@@ -364,6 +364,8 @@ class RunEvent(ApiModel):
     source_count: int | None = Field(default=None, ge=0)
     budget_exhausted: bool | None = None
     coverage: CoverageSnapshot | None = None
+    task_id: str | None = Field(default=None, max_length=64)
+    agent_key: str | None = Field(default=None, max_length=64)
 
 
 class RunSummary(ApiModel):

@@ -6,6 +6,7 @@ from typing import Literal
 
 from pydantic import Field, field_validator
 
+from app.research.schemas import ResearchRunSummary
 from app.schemas import ApiModel, PriceRange
 
 
@@ -149,6 +150,7 @@ class ChatResponse(ApiModel):
     user_message: Message
     assistant_message: Message
     intent: ConversationIntent
+    research_run: ResearchRunSummary | None = None
 
 
 class IntentClassification(ApiModel):

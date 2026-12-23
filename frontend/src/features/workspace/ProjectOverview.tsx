@@ -130,11 +130,12 @@ export function ProjectOverview({ project, onSaveProject, onOpenBriefs }: Projec
         <div className="ws-card-head">
           <div>
             <h2 id="ws-research-card-heading" className="ws-card-title">Evidence-first research</h2>
-            <p className="ws-card-subtitle">Current research flow, preserved while the orchestration engine is built</p>
+            <p className="ws-card-subtitle">Project-linked research plans plus the preserved Briefs flow</p>
           </div>
         </div>
         <p className="ws-description">
-          Structured research briefs run in the Briefs workspace today: define the market, gather sources, verify claims and export a report. Conversational multi-agent runs from this chat arrive in the next milestone.
+          Ask the assistant to research your product to create a linked draft, then confirm it in the Research tab for a
+          planned multi-agent run with live events and verified evidence. The existing Briefs workspace also remains available.
         </p>
         <div className="ws-card-actions">
           <button type="button" className="ws-button ws-button-primary" onClick={onOpenBriefs}>
@@ -154,8 +155,8 @@ export function ProjectOverview({ project, onSaveProject, onOpenBriefs }: Projec
         <ul className="ws-status-list">
           <li className="is-done"><Icon name="check" size={14} /> Projects, product profiles and saved conversations</li>
           <li className="is-done"><Icon name="check" size={14} /> Context-aware chat with honest offline fallback</li>
-          <li><span className="ws-status-dot" aria-hidden="true" /> Planned next: planned multi-agent research from chat</li>
-          <li><span className="ws-status-dot" aria-hidden="true" /> Planned later: agent builder and dynamic dashboards</li>
+          <li className="is-done"><Icon name="check" size={14} /> Planned multi-agent research from chat with live events</li>
+          <li><span className="ws-status-dot" aria-hidden="true" /> Planned next: agent builder and dynamic dashboards</li>
         </ul>
       </section>
     </div>

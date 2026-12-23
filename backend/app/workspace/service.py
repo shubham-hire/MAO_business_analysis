@@ -6,10 +6,12 @@ membership through the repository, so project data is isolated per user.
 
 from __future__ import annotations
 
+import logging
 import uuid
 from datetime import datetime, timezone
 
-from app.workspace.chat import classify_intent, generate_reply
+from app.research.schemas import ResearchDraftCreate, ResearchRunSummary
+from app.workspace.chat import ReplyResult, classify_intent, generate_reply
 from app.workspace.context import build_context, build_rolling_summary
 from app.workspace.repository import WorkspaceRepository
 from app.workspace.schemas import (
@@ -35,6 +37,7 @@ class ConversationNotFound(Exception):
     """The conversation does not exist in an accessible project."""
 
 
+_logger = logging.getLogger(__name__)
 DEFAULT_CONVERSATION_TITLE = "New conversation"
 _TITLE_LIMIT = 60
 
@@ -61,10 +64,12 @@ class WorkspaceService:
         *,
         llm_provider: object | None = None,
         chat_provider: object | None = None,
+        research_service: object | None = None,
     ) -> None:
         self.repository = repository
         self.llm_provider = llm_provider
         self.chat_provider = chat_provider
+        self.research_service = research_service
 
     # --- Projects -----------------------------------------------------------
 
@@ -149,7 +154,15 @@ class WorkspaceService:
         if prior_messages is None:
             raise ConversationNotFound(conversation_id)
 
-        context = build_context(project, conversation, prior_messages)
+        research_memory: str | None = None
+        if self.research_service is not None:
+            try:
+                research_memory = await self.research_service.research_memory(project_id, user_id)
+            except Exception as error:  # research memory must never block chat persistence
+                _logger.warning("Research memory unavailable (%s); using project memory only.", type(error).__name__)
+        context = build_context(
+            project, conversation, prior_messages, research_memory=research_memory
+        )
         intent, _source = await classify_intent(payload.message, self.llm_provider)
 
         user_message = Message(
@@ -164,12 +177,45 @@ class WorkspaceService:
         if not await self.repository.add_message(user_message, user_id):
             raise ConversationNotFound(conversation_id)
 
-        reply = await generate_reply(
-            self.chat_provider,
-            intent=intent,
-            message=payload.message,
-            context=context,
-        )
+        research_run: ResearchRunSummary | None = None
+        if intent == ConversationIntent.NEW_RESEARCH_REQUEST and self.research_service is not None:
+            from app.research.service import ResearchProfileIncomplete
+
+            try:
+                research_run = await self.research_service.create_draft(
+                    project_id,
+                    user_id,
+                    ResearchDraftCreate(
+                        objective=payload.message[:2000], conversation_id=conversation_id
+                    ),
+                    origin="chat",
+                )
+                task_count = len(research_run.research_plan.tasks) if research_run.research_plan else 0
+                reply = ReplyResult(
+                    content=(
+                        f"I saved your research request and created a draft run ({research_run.id}) "
+                        f"with a {task_count}-task, dependency-aware research plan. It is awaiting "
+                        "your confirmation of the proposed market definition in the Research panel "
+                        "before any external research starts."
+                    ),
+                    provider="system",
+                )
+            except ResearchProfileIncomplete as error:
+                reply = ReplyResult(
+                    content=(
+                        "I saved your research request, but I can't create a research draft yet "
+                        "because the product profile is missing: " + ", ".join(error.missing_fields) + ". "
+                        "Add those details in the project overview, then send your request again."
+                    ),
+                    provider="system",
+                )
+        else:
+            reply = await generate_reply(
+                self.chat_provider,
+                intent=intent,
+                message=payload.message,
+                context=context,
+            )
         assistant_message = Message(
             id=_new_id("msg"),
             conversation_id=conversation_id,
@@ -199,6 +245,7 @@ class WorkspaceService:
             user_message=user_message,
             assistant_message=assistant_message,
             intent=intent,
+            research_run=research_run,
         )
 
     async def _require_conversation(

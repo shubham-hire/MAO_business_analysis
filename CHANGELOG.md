@@ -2,6 +2,21 @@
 
 All notable changes to the Market Feasibility Intelligence project are documented here. The format is inspired by [Keep a Changelog](https://keepachangelog.com/); versions refer to development milestones, not published releases.
 
+## [0.8.0] — 2026-12-23
+
+### Added — Milestone 2: Research Orchestration & Project-Linked Memory
+
+- **Validated research package** (`backend/app/research/`): strict camelCase Pydantic contracts for plans, tasks, budgets, agent definitions and task state with cycle/unknown-dependency checks; seven built-in `AgentDefinition` entries with capabilities, permissions, allowed templates, retry limits and budget ceilings stricter than schema maxima; deterministic planner plus optional strictly validated LLM proposal with warning-bearing fallback.
+- **Run state extensions**: `RunSnapshot` stores optional `project_id`, `conversation_id`, `research_request`, `research_plan` and `research_tasks`; `RunEvent` carries `task_id`/`agent_key`; SQLite dump/load is backward-compatible with legacy snapshots. `run_state` allows cancellation from awaiting/queued/running, and `RunService` adds `create_planned_run`, project-scoped listing/get, `cancel_run`, `update_task_state`, `record_research_event`, task reset on retry, a mutation lock and terminal guards against late background overwrites.
+- **Dependency-aware orchestrator**: topological batches run independent tasks concurrently using the existing specialist agents and deterministic downstream stages under registry-validated budgets, timeouts and retries; cancellation checked between batches; `PipelineResult` covers all seven stage names for `finish_pipeline`.
+- **Research service and HTTP/SSE API** under `/projects/{project_id}/research`: draft creation with profile preflight (`422 research_profile_incomplete` + `missingFields`), confirm/queue, cancel, retry, detail/report, cursor events and SSE stream with heartbeats and deterministic `event: done`; `require_project` enforces 404 before body validation.
+- **Chat integration and research memory**: `NEW_RESEARCH_REQUEST` creates a linked draft and returns `ChatResponse.researchRun` (or an honest missing-profile notice); `INFORMATION_QUERY` uses bounded verified-claim-first research memory with fenced untrusted excerpts and a deterministic source citation footer.
+- **Simple frontend Research panel**: Overview/Research tabs, draft objective input, run list, plan/task states, confirm/cancel/retry, live events and report summary; SSE frame parser with polling fallback; fixture adapter remains preview-only and never fabricates runs.
+
+### Tests
+
+Incremental unit and integration passes per subgoal: `test_research_planning.py` (8), `test_research_state.py` (11), `test_research_api.py` (5), `test_research_memory.py` (5), plus `api.test.ts`, `ResearchPanel.test.tsx`, `ResearchWorkspace.test.tsx` and updated M1 expectations. Final: 209 backend + 68 frontend tests; `make test`, `make typecheck`, `make lint`, `make build` pass.
+
 ## [0.7.0] — 2026-10-26
 
 ### Added

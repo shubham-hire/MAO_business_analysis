@@ -312,7 +312,9 @@ def test_conversation_titles_ordering_and_not_found_contract(tmp_path) -> None:
     assert first_body["intent"] == "new_research_request"
     assert first_body["conversation"]["title"] == research_message
     assert first_body["assistantMessage"]["provider"] == "system"
-    assert "available" in first_body["assistantMessage"]["content"].lower()
+    assert first_body["researchRun"] is not None
+    assert first_body["researchRun"]["status"] == "awaiting_market_confirmation"
+    assert "confirmation" in first_body["assistantMessage"]["content"].lower()
     assert [item["id"] for item in client.get(
         f"/projects/{project_id}/conversations", headers=headers
     ).json()] == [default_id, custom_id]

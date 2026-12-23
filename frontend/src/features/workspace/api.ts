@@ -71,11 +71,98 @@ export type ConversationDetail = {
   messages: Message[];
 };
 
+export type ResearchTaskStatus =
+  | "pending"
+  | "running"
+  | "completed"
+  | "partial"
+  | "failed"
+  | "skipped"
+  | "cancelled";
+
+export type ResearchTaskState = {
+  taskId: string;
+  agentKey: string;
+  template: string;
+  status: ResearchTaskStatus;
+  attempts: number;
+  warning: string | null;
+  errorCode: string | null;
+  sourceCount: number;
+  claimCount: number;
+  evidenceCount: number;
+};
+
+export type ResearchPlan = {
+  objective: string;
+  rationale: string;
+  planner: "deterministic" | "llm";
+  warnings: string[];
+  tasks: {
+    id: string;
+    title: string;
+    objective: string;
+    agentKey: string;
+    template: string;
+    dependsOn: string[];
+    maxRetries: number;
+  }[];
+};
+
+export type ResearchRunSummary = {
+  id: string;
+  projectId: string;
+  conversationId: string | null;
+  status: string;
+  productName: string;
+  region: string;
+  marketDefinition: string;
+  createdAt: string;
+  updatedAt: string;
+  evidenceCount: number;
+  sourceCount: number;
+  claimCount: number;
+  verifiedClaimCount: number;
+  reportAvailable: boolean;
+  warnings: { stage?: string | null; message: string }[];
+  researchRequest: { objective: string; origin: "chat" | "workspace" } | null;
+  researchPlan: ResearchPlan | null;
+  researchTasks: ResearchTaskState[];
+};
+
+export type ResearchEvent = {
+  id: string;
+  runId: string;
+  type: string;
+  timestamp: string;
+  message: string;
+  status: string;
+  actor: string;
+  stage?: string | null;
+  taskId?: string | null;
+  agentKey?: string | null;
+};
+
+export type ResearchReport = {
+  title: string;
+  executiveSummary: string;
+  overallRating: string;
+  recommendation: string;
+  dataGaps: string[];
+  warnings: string[];
+  isPartial: boolean;
+};
+
+export type ResearchRunDetail = ResearchRunSummary & {
+  report: ResearchReport | null;
+};
+
 export type ChatResponse = {
   conversation: Conversation;
   userMessage: Message;
   assistantMessage: Message;
   intent: ConversationIntent;
+  researchRun?: ResearchRunSummary | null;
 };
 
 export interface WorkspaceApi {
@@ -86,6 +173,26 @@ export interface WorkspaceApi {
   createConversation(projectId: string, title?: string): Promise<Conversation>;
   getConversation(projectId: string, conversationId: string): Promise<ConversationDetail>;
   sendMessage(projectId: string, conversationId: string, message: string): Promise<ChatResponse>;
+  listResearchRuns(projectId: string): Promise<ResearchRunSummary[]>;
+  getResearchRun(projectId: string, runId: string): Promise<ResearchRunDetail>;
+  createResearchDraft(
+    projectId: string,
+    input?: { objective?: string; conversationId?: string },
+  ): Promise<ResearchRunSummary>;
+  confirmResearchRun(projectId: string, runId: string): Promise<ResearchRunSummary>;
+  cancelResearchRun(projectId: string, runId: string): Promise<ResearchRunSummary>;
+  retryResearchRun(projectId: string, runId: string): Promise<ResearchRunSummary>;
+  getResearchEvents(
+    projectId: string,
+    runId: string,
+    after?: string,
+  ): Promise<{ events: ResearchEvent[] }>;
+  streamResearchEvents(
+    projectId: string,
+    runId: string,
+    onEvent: (event: ResearchEvent) => void,
+    options?: { after?: string; signal?: AbortSignal },
+  ): Promise<void>;
 }
 
 export const emptyProductProfile: ProductProfile = {
@@ -131,6 +238,102 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   return response.json() as Promise<T>;
 }
 
+const TERMINAL_RESEARCH_STATUSES = new Set([
+  "completed",
+  "partial",
+  "failed",
+  "cancelled",
+]);
+
+function researchPath(projectId: string, runId?: string, suffix: string = ""): string {
+  const base = `/projects/${encodeURIComponent(projectId)}/research`;
+  return runId
+    ? `${base}/${encodeURIComponent(runId)}${suffix}`
+    : base;
+}
+
+async function pollResearchEvents(
+  projectId: string,
+  runId: string,
+  onEvent: (event: ResearchEvent) => void,
+  after: string | undefined,
+  signal: AbortSignal | undefined,
+): Promise<void> {
+  let cursor = after;
+  for (let attempt = 0; attempt < 120; attempt += 1) {
+    if (signal?.aborted) return;
+    const page = await httpWorkspaceApi.getResearchEvents(projectId, runId, cursor);
+    for (const event of page.events) {
+      cursor = event.id;
+      onEvent(event);
+      if (event.type === "run.status_changed" && TERMINAL_RESEARCH_STATUSES.has(event.status)) {
+        return;
+      }
+    }
+    const detail = await httpWorkspaceApi.getResearchRun(projectId, runId);
+    if (TERMINAL_RESEARCH_STATUSES.has(detail.status)) return;
+    await new Promise<void>((resolve) => window.setTimeout(resolve, 600));
+  }
+}
+
+async function streamResearchEventsImpl(
+  projectId: string,
+  runId: string,
+  onEvent: (event: ResearchEvent) => void,
+  options?: { after?: string; signal?: AbortSignal },
+): Promise<void> {
+  const token = getToken();
+  const url = researchPath(projectId, runId, "/events/stream") +
+    (options?.after ? `?after=${encodeURIComponent(options.after)}` : "");
+  try {
+    const response = await fetch(`${apiBaseUrl}${url}`, {
+      headers: {
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        Accept: "text/event-stream",
+      },
+      signal: options?.signal,
+    });
+    if (!response.ok || !response.body) {
+      await pollResearchEvents(projectId, runId, onEvent, options?.after, options?.signal);
+      return;
+    }
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = "";
+    let sawTerminal = false;
+    while (!sawTerminal) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      const frames = buffer.split("\n\n");
+      buffer = frames.pop() ?? "";
+      for (const frame of frames) {
+        const lines = frame.split("\n");
+        const eventLine = lines.find((line) => line.startsWith("event: "));
+        const dataLine = lines.find((line) => line.startsWith("data: "));
+        if (eventLine === "event: done" || eventLine === "event: stream_timeout") {
+          sawTerminal = true;
+          break;
+        }
+        if (dataLine && eventLine) {
+          try {
+            onEvent(JSON.parse(dataLine.slice(6)) as ResearchEvent);
+          } catch {
+            // Ignore malformed frames; polling fallback will catch up.
+          }
+        }
+      }
+    }
+    if (!sawTerminal) {
+      await pollResearchEvents(projectId, runId, onEvent, undefined, options?.signal);
+    }
+  } catch (error) {
+    if (options?.signal?.aborted) return;
+    if (error instanceof Error && error.name === "AbortError") return;
+    await pollResearchEvents(projectId, runId, onEvent, options?.after, options?.signal);
+  }
+}
+
 export const httpWorkspaceApi: WorkspaceApi = {
   listProjects: () => request<Project[]>("/projects"),
   createProject: (input) => request<Project>("/projects", { method: "POST", body: JSON.stringify(input) }),
@@ -155,6 +358,33 @@ export const httpWorkspaceApi: WorkspaceApi = {
       `/projects/${encodeURIComponent(projectId)}/conversations/${encodeURIComponent(conversationId)}/messages`,
       { method: "POST", body: JSON.stringify({ message }) },
     ),
+  listResearchRuns: (projectId) => request<ResearchRunSummary[]>(researchPath(projectId)),
+  getResearchRun: (projectId, runId) =>
+    request<ResearchRunDetail>(researchPath(projectId, runId)),
+  createResearchDraft: (projectId, input) =>
+    request<ResearchRunSummary>(researchPath(projectId), {
+      method: "POST",
+      body: JSON.stringify(input ?? {}),
+    }),
+  confirmResearchRun: (projectId, runId) =>
+    request<ResearchRunSummary>(researchPath(projectId, runId, "/confirm"), {
+      method: "POST",
+      body: JSON.stringify({}),
+    }),
+  cancelResearchRun: (projectId, runId) =>
+    request<ResearchRunSummary>(researchPath(projectId, runId, "/cancel"), {
+      method: "POST",
+    }),
+  retryResearchRun: (projectId, runId) =>
+    request<ResearchRunSummary>(researchPath(projectId, runId, "/retry"), {
+      method: "POST",
+    }),
+  getResearchEvents: (projectId, runId, after) =>
+    request<{ events: ResearchEvent[] }>(
+      researchPath(projectId, runId, "/events") +
+        (after ? `?after=${encodeURIComponent(after)}` : ""),
+    ),
+  streamResearchEvents: streamResearchEventsImpl,
 };
 
 /**
@@ -286,6 +516,46 @@ export function createFixtureWorkspaceApi(): WorkspaceApi {
         [updated, ...(conversationsByProject.get(projectId) ?? []).filter((item) => item.id !== conversationId)],
       );
       return clone({ conversation: updated, userMessage, assistantMessage, intent: "general_conversation" as const });
+    },
+    async listResearchRuns(projectId) {
+      await wait();
+      requireProject(projectId);
+      return [];
+    },
+    async getResearchRun(projectId) {
+      await wait();
+      requireProject(projectId);
+      throw new Error("Preview mode: research runs require the FastAPI backend.");
+    },
+    async createResearchDraft(projectId) {
+      await wait();
+      requireProject(projectId);
+      throw new Error("Preview mode: research runs require the FastAPI backend.");
+    },
+    async confirmResearchRun(projectId) {
+      await wait();
+      requireProject(projectId);
+      throw new Error("Preview mode: research runs require the FastAPI backend.");
+    },
+    async cancelResearchRun(projectId) {
+      await wait();
+      requireProject(projectId);
+      throw new Error("Preview mode: research runs require the FastAPI backend.");
+    },
+    async retryResearchRun(projectId) {
+      await wait();
+      requireProject(projectId);
+      throw new Error("Preview mode: research runs require the FastAPI backend.");
+    },
+    async getResearchEvents(projectId) {
+      await wait();
+      requireProject(projectId);
+      return { events: [] };
+    },
+    async streamResearchEvents(projectId) {
+      await wait();
+      requireProject(projectId);
+      throw new Error("Preview mode: research runs require the FastAPI backend.");
     },
   };
 }

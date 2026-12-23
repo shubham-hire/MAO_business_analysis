@@ -15,9 +15,9 @@ class InvalidTransition(Exception):
 
 
 ALLOWED_TRANSITIONS: dict[RunStatus, set[RunStatus]] = {
-    RunStatus.DRAFT: {RunStatus.AWAITING_MARKET_CONFIRMATION},
-    RunStatus.AWAITING_MARKET_CONFIRMATION: {RunStatus.QUEUED},
-    RunStatus.QUEUED: {RunStatus.RUNNING},
+    RunStatus.DRAFT: {RunStatus.AWAITING_MARKET_CONFIRMATION, RunStatus.CANCELLED},
+    RunStatus.AWAITING_MARKET_CONFIRMATION: {RunStatus.QUEUED, RunStatus.CANCELLED},
+    RunStatus.QUEUED: {RunStatus.RUNNING, RunStatus.CANCELLED},
     RunStatus.RUNNING: {RunStatus.COMPLETED, RunStatus.PARTIAL, RunStatus.FAILED, RunStatus.CANCELLED},
     RunStatus.PARTIAL: {RunStatus.QUEUED},
     RunStatus.FAILED: {RunStatus.QUEUED},

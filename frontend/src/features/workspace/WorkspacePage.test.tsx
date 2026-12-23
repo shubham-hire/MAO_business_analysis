@@ -97,6 +97,24 @@ function makeApi(overrides: Partial<WorkspaceApi> = {}): WorkspaceApi {
       messages: [],
     })),
     sendMessage: vi.fn(async () => makeChatResponse()),
+    listResearchRuns: vi.fn(async () => []),
+    getResearchRun: vi.fn(async () => {
+      throw new Error("Preview mode: research runs require the FastAPI backend.");
+    }),
+    createResearchDraft: vi.fn(async () => {
+      throw new Error("Preview mode: research runs require the FastAPI backend.");
+    }),
+    confirmResearchRun: vi.fn(async () => {
+      throw new Error("Preview mode: research runs require the FastAPI backend.");
+    }),
+    cancelResearchRun: vi.fn(async () => {
+      throw new Error("Preview mode: research runs require the FastAPI backend.");
+    }),
+    retryResearchRun: vi.fn(async () => {
+      throw new Error("Preview mode: research runs require the FastAPI backend.");
+    }),
+    getResearchEvents: vi.fn(async () => ({ events: [] })),
+    streamResearchEvents: vi.fn(async () => {}),
     ...overrides,
   };
 }

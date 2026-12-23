@@ -715,3 +715,57 @@ React /workspace UI
 - **Bridge to the existing pipeline:** `/briefs` remains the evidence-first
   research flow; project-linked research memory, orchestration and dynamic
   dashboards are subsequent milestones.
+
+## 19. Milestone 2 research orchestration (implemented)
+
+Milestone 2 connects the conversational workspace to a validated, dependency-aware
+research engine while keeping the UI simple and backend-first.
+
+```text
+Chat "research ..." / Research panel
+        |
+        v
+ResearchService (workspace ownership + profile preflight + plan proposal)
+        |
+        +--> AgentRegistry (7 built-in definitions, budgets, permissions)
+        +--> Planner (deterministic + strictly validated optional LLM proposal)
+        +--> RunService (project-linked snapshots, task states, cancel/retry)
+        +--> ResearchOrchestrator
+                |-> topological batches -> concurrent built-in agents
+                |-> claim extraction -> verify_claims -> assess_feasibility
+                |-> generate_report -> PipelineResult -> finish_pipeline
+        +--> SSE / cursor events + ResearchMemory (bounded, cited chat context)
+```
+
+- **Plan validation:** `ResearchPlan` enforces unique ids, valid dependencies and
+  no cycles (Kahn's algorithm). `AgentRegistry.validate_plan` enforces allowed
+  templates, prerequisite dependency edges, retry ceilings and budget caps
+  (default/ceiling budgets are stricter than schema maxima). LLM plan proposals
+  must pass the same validation or fall back deterministically with a warning.
+- **Execution:** `task_batches` produces topological batches; tasks in a batch
+  run concurrently via `asyncio.gather` with per-task budgets and
+  `asyncio.wait_for` timeouts. Hard failures and transient provider errors are
+  retried up to the registry limit; coverage-gap partials are preserved honestly
+  rather than retried. Cancellation is checked before each batch and before
+  final publication. `PipelineResult` always covers all 7 `STAGE_NAMES`, so
+  `RunService.finish_pipeline` keeps its completion/partial/failed rules.
+- **State and events:** `RunSnapshot` stores optional `project_id`,
+  `conversation_id`, `research_request`, `research_plan` and `research_tasks`;
+  `RunEvent` carries optional `task_id`/`agent_key`. Legacy JSON snapshots load
+  with defaults. `RunService` guards read-modify-write with a lock and blocks
+  late background completion from overwriting cancelled runs. Cancellation is
+  allowed from `DRAFT`, `AWAITING_MARKET_CONFIRMATION`, `QUEUED` and `RUNNING`.
+- **API:** bearer-auth, tenant/project-scoped `/projects/{project_id}/research`
+  endpoints for draft creation, list/detail/report, confirm, cancel, retry,
+  cursor events (`?after=`) and SSE (`Last-Event-ID`/`after`, heartbeats,
+  timeout guard, deterministic `event: done`). A `require_project` dependency
+  enforces 404 before body validation. Incomplete profiles return
+  `422 research_profile_incomplete` with `details.missingFields`.
+- **Research memory:** `build_research_memory` uses only verified claims from
+  the newest terminal runs (max 3 runs / 8 claims / 2200 chars), fences quoted
+  source excerpts as untrusted data, and preserves a deterministic source
+  citation footer (title, publisher, retrieval date, URL) under truncation.
+- **Frontend:** a simple Research tab lists drafts, shows plan/task state and
+  live events, offers confirm/cancel/retry and report summary, and opens
+  automatically when chat returns `researchRun`. No arbitrary model-generated UI
+  code is rendered.

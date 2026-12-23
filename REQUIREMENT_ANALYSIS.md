@@ -59,6 +59,19 @@ Submit intake
     -> Generate report artifact with citations
 ```
 
+### Milestone 2 additions
+
+The workspace chat and Research panel now create project-linked drafts from
+`NEW_RESEARCH_REQUEST` intents, validate an optional LLM plan proposal against
+strict schemas and the built-in agent registry, and execute a dependency-aware
+plan in parallel batches with bounded budgets, timeouts, retries, cancellation
+and SSE/cursor events. `INFORMATION_QUERY` replies use bounded research memory
+built from verified claims plus a deterministic source citation footer, with
+quoted source excerpts fenced as untrusted data. Profile preflight returns
+`422 research_profile_incomplete` with `missingFields`. Financial modelling,
+regulatory review, run comparison (FR-16), persistent user agents and dynamic
+dashboards remain planned for later milestones.
+
 ## 3. Non-functional requirements
 
 Non-functional requirements define the quality and operating constraints of the system.

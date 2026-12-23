@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from datetime import datetime
+from typing import TYPE_CHECKING
 
 from app.schemas import (
     AssessmentArtifact,
@@ -18,6 +19,9 @@ from app.schemas import (
     SourceSnapshot,
     StageSnapshot,
 )
+
+if TYPE_CHECKING:
+    from app.research.schemas import ResearchPlan, ResearchRequest, ResearchTaskState
 
 
 STAGE_NAMES = (
@@ -54,3 +58,9 @@ class RunSnapshot:
     voice_themes: list[CustomerVoiceTheme] = field(default_factory=list)
     assessment: AssessmentArtifact | None = None
     report: ReportArtifact | None = None
+    # Milestone 2: optional project-linked research state (backward-compatible defaults)
+    project_id: str | None = None
+    conversation_id: str | None = None
+    research_request: "ResearchRequest | None" = None
+    research_plan: "ResearchPlan | None" = None
+    research_tasks: list["ResearchTaskState"] = field(default_factory=list)

@@ -63,6 +63,24 @@ POST  /runs/{id}/retry         # re-queue a partial or failed run
 POST  /runs/{id}/refinements   # record a user refinement event on the run
 ```
 
+### Project-linked research (Milestone 2)
+
+The authenticated `/workspace` now has an **Overview / Research** tab switch. Asking the assistant to research a product creates a project- and conversation-linked draft run and returns `researchRun` on `ChatResponse`; an incomplete product profile returns a system notice listing the missing fields instead. Confirm the proposed market definition in the Research tab (or via the API below) to run a validated seven-task, dependency-aware plan with live SSE events, cancellation, retry and cited research memory in follow-up chat answers.
+
+```text
+POST   /projects/{project_id}/research                     create a draft with proposed market + validated plan
+GET    /projects/{project_id}/research                     list project-linked runs
+GET    /projects/{project_id}/research/{run_id}            run detail, tasks, plan and report
+POST   /projects/{project_id}/research/{run_id}/confirm    confirm & queue orchestration
+POST   /projects/{project_id}/research/{run_id}/cancel     cancel an active or awaiting run
+POST   /projects/{project_id}/research/{run_id}/retry      re-queue a partial/failed run
+GET    /projects/{project_id}/research/{run_id}/report     cited report artifact
+GET    /projects/{project_id}/research/{run_id}/events?after=   cursor event page
+GET    /projects/{project_id}/research/{run_id}/events/stream   SSE (Last-Event-ID / after)
+```
+
+All research routes require a bearer token and enforce project/user isolation (`404` for foreign projects or runs); incomplete profiles return `422 research_profile_incomplete` with `details.missingFields`. The Research panel streams events with a polling fallback, while the fixture frontend adapter stays preview-only and never fabricates research runs.
+
 Every run route requires a bearer token from `/auth/register` or `/auth/login` (JWT, signed with `AUTH_SECRET`, 24-hour default expiry via `AUTH_TOKEN_HOURS`). Set `AUTH_SECRET` to a long random value outside local development; if it is unset, the backend generates an ephemeral per-process secret and sessions reset on restart. Runs are owned by the authenticated user id; there is no header fallback. When the frontend has `VITE_API_BASE_URL` set, the workspace gates on sign-in and attaches the token automatically.
 
 Creating a brief proposes a market definition and stops at `awaiting_market_confirmation`; research is queued only after the definition is confirmed from the brief canvas. Refinements submitted from the trace panel are stored as `run.refinement` events on the run and replayed by `GET /runs/{id}/events`.
