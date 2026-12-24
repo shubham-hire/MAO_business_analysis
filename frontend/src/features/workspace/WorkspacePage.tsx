@@ -1,18 +1,26 @@
 import { useCallback, useEffect, useState } from "react";
 import {
   workspaceApi,
+  type AgentExecutionDetail,
+  type AgentTemplateDefinition,
   type ChatResponse,
   type Conversation,
   type ConversationDetail,
+  type DashboardDetail,
   type Message,
   type Project,
   type ProjectUpdate,
   type ResearchEvent,
   type ResearchRunDetail,
   type ResearchRunSummary,
+  type UserAgentCreate,
+  type UserAgentDetail,
+  type UserAgentSummary,
   type WorkspaceApi,
 } from "./api";
+import { AgentsPanel } from "./AgentsPanel";
 import { ChatPanel } from "./ChatPanel";
+import { DashboardsPanel } from "./DashboardsPanel";
 import { ResearchPanel } from "./ResearchPanel";
 import { ProductProfileForm } from "./ProductProfileForm";
 import { profileFormValues, type ProfileFormSubmission } from "./profileForm";
@@ -65,7 +73,7 @@ export function WorkspacePage({
   const [chatError, setChatError] = useState("");
   const [draft, setDraft] = useState("");
 
-  const [mainTab, setMainTab] = useState<"overview" | "research">("overview");
+  const [mainTab, setMainTab] = useState<"overview" | "research" | "dashboard" | "agents">("overview");
   const [researchRuns, setResearchRuns] = useState<ResearchRunSummary[]>([]);
   const [selectedResearchRunId, setSelectedResearchRunId] = useState<string | undefined>();
   const [researchDetail, setResearchDetail] = useState<ResearchRunDetail | null>(null);
@@ -73,6 +81,20 @@ export function WorkspacePage({
   const [researchLoading, setResearchLoading] = useState(false);
   const [researchBusy, setResearchBusy] = useState(false);
   const [researchError, setResearchError] = useState("");
+
+  const [dashboard, setDashboard] = useState<DashboardDetail | null>(null);
+  const [dashboardLoading, setDashboardLoading] = useState(false);
+  const [dashboardBusy, setDashboardBusy] = useState(false);
+  const [dashboardError, setDashboardError] = useState("");
+
+  const [agentTemplates, setAgentTemplates] = useState<AgentTemplateDefinition[]>([]);
+  const [agents, setAgents] = useState<UserAgentSummary[]>([]);
+  const [selectedAgentKey, setSelectedAgentKey] = useState<string | undefined>();
+  const [agentDetail, setAgentDetail] = useState<UserAgentDetail | null>(null);
+  const [executions, setExecutions] = useState<AgentExecutionDetail[]>([]);
+  const [agentsLoading, setAgentsLoading] = useState(false);
+  const [agentsBusy, setAgentsBusy] = useState(false);
+  const [agentsError, setAgentsError] = useState("");
 
   const selectedProject = projects.find((project) => project.id === projectId);
 
@@ -121,6 +143,14 @@ export function WorkspacePage({
     setResearchDetail(null);
     setResearchEvents([]);
     setResearchError("");
+    setDashboard(null);
+    setDashboardError("");
+    setAgentTemplates([]);
+    setAgents([]);
+    setSelectedAgentKey(undefined);
+    setAgentDetail(null);
+    setExecutions([]);
+    setAgentsError("");
     if (!projectId) return;
 
     setConversationsLoading(true);
@@ -323,6 +353,125 @@ export function WorkspacePage({
     [projectId, selectedResearchRunId, apiProp, loadResearch],
   );
 
+  const loadDashboard = useCallback(
+    async (targetProjectId: string) => {
+      setDashboardLoading(true);
+      setDashboardError("");
+      try {
+        setDashboard(await apiProp.getDashboard(targetProjectId));
+      } catch (caught) {
+        const message = errorMessage(caught, "We could not load the dashboard.");
+        if (message.includes("does not have a dashboard yet")) {
+          setDashboard(null);
+        } else {
+          setDashboardError(message);
+        }
+      } finally {
+        setDashboardLoading(false);
+      }
+    },
+    [apiProp],
+  );
+
+  const loadAgents = useCallback(
+    async (targetProjectId: string, preferredKey?: string) => {
+      setAgentsLoading(true);
+      setAgentsError("");
+      try {
+        const [templates, summaries, history] = await Promise.all([
+          apiProp.listAgentTemplates(targetProjectId),
+          apiProp.listAgents(targetProjectId),
+          apiProp.listAgentExecutions(targetProjectId),
+        ]);
+        setAgentTemplates(templates);
+        setAgents(summaries);
+        const chosenKey = preferredKey ?? summaries.find((item) => item.key === selectedAgentKey)?.key ?? summaries[0]?.key;
+        setSelectedAgentKey(chosenKey);
+        const [detail, fullHistory] = await Promise.all([
+          chosenKey ? apiProp.getAgent(targetProjectId, chosenKey) : Promise.resolve(null),
+          Promise.all(history.slice(0, 10).map((item) => apiProp.getAgentExecution(targetProjectId, item.id))),
+        ]);
+        setAgentDetail(detail);
+        setExecutions(fullHistory);
+      } catch (caught) {
+        setAgentsError(errorMessage(caught, "We could not load the agent registry."));
+      } finally {
+        setAgentsLoading(false);
+      }
+    },
+    [apiProp, selectedAgentKey],
+  );
+
+  const handleOpenDashboard = useCallback(() => {
+    if (!projectId) return;
+    setMainTab("dashboard");
+    void loadDashboard(projectId);
+  }, [projectId, loadDashboard]);
+
+  const handleOpenAgents = useCallback(() => {
+    if (!projectId) return;
+    setMainTab("agents");
+    void loadAgents(projectId);
+  }, [projectId, loadAgents]);
+
+  const handleDashboardAction = useCallback(
+    async (action: "create" | "rollback", versionNumber?: number) => {
+      if (!projectId) return;
+      setDashboardBusy(true);
+      setDashboardError("");
+      try {
+        if (action === "create") {
+          await apiProp.createDashboard(projectId, {});
+        } else if (versionNumber !== undefined) {
+          await apiProp.rollbackDashboard(projectId, versionNumber);
+        }
+        await loadDashboard(projectId);
+      } catch (caught) {
+        setDashboardError(errorMessage(caught, "That dashboard action could not be completed."));
+      } finally {
+        setDashboardBusy(false);
+      }
+    },
+    [projectId, apiProp, loadDashboard],
+  );
+
+  const handleAgentsAction = useCallback(
+    async (
+      action: "create" | "select" | "execute" | "rollback" | "cancel",
+      value?: string | { key: string; versionNumber: number } | UserAgentCreate,
+    ) => {
+      if (!projectId) return;
+      setAgentsBusy(true);
+      setAgentsError("");
+      try {
+        let preferredKey = selectedAgentKey;
+        if (action === "create" && value && typeof value !== "string" && "key" in value && "capabilities" in value) {
+          const created = await apiProp.createAgent(projectId, value);
+          preferredKey = created.key;
+          setSelectedAgentKey(created.key);
+        } else if (action === "select" && typeof value === "string") {
+          preferredKey = value;
+          setSelectedAgentKey(value);
+          setAgentDetail(await apiProp.getAgent(projectId, value));
+        } else if (action === "execute" && typeof value === "string") {
+          preferredKey = value;
+          await apiProp.executeAgent(projectId, value);
+        } else if (action === "rollback" && value && typeof value !== "string" && "versionNumber" in value) {
+          preferredKey = value.key;
+          await apiProp.rollbackAgent(projectId, value.key, value.versionNumber);
+        } else if (action === "cancel" && typeof value === "string") {
+          await apiProp.cancelAgentExecution(projectId, value);
+        }
+        await loadAgents(projectId, preferredKey);
+      } catch (caught) {
+        setAgentsError(errorMessage(caught, "That agent action could not be completed."));
+      } finally {
+        setAgentsBusy(false);
+      }
+    },
+    [projectId, selectedAgentKey, apiProp, loadAgents],
+  );
+
   const handleSend = useCallback(async () => {
     const text = draft.trim();
     if (!projectId || !text || sending) return;
@@ -348,12 +497,20 @@ export function WorkspacePage({
         setSelectedResearchRunId(response.researchRun.id);
         void loadResearch(projectId, response.researchRun.id);
       }
+      if (response.dashboard) {
+        setMainTab("dashboard");
+        void loadDashboard(projectId);
+      }
+      if (response.agent || response.agentExecution) {
+        setMainTab("agents");
+        void loadAgents(projectId, response.agent?.key);
+      }
     } catch (caught) {
       setChatError(errorMessage(caught, "The message could not be sent."));
     } finally {
       setSending(false);
     }
-  }, [projectId, draft, sending, activeConversationId, apiProp, loadResearch]);
+  }, [projectId, draft, sending, activeConversationId, apiProp, loadResearch, loadDashboard, loadAgents]);
 
   function handleSelectProject(nextProjectId: string, options?: NavigateOptions) {
     if (sending) return;
@@ -481,6 +638,22 @@ export function WorkspacePage({
           >
             Research{researchRuns.length > 0 ? ` (${researchRuns.length})` : ""}
           </button>
+          <button
+            type="button"
+            className={`ws-tab ${mainTab === "dashboard" ? "ws-tab-active" : ""}`}
+            aria-current={mainTab === "dashboard" ? "page" : undefined}
+            onClick={handleOpenDashboard}
+          >
+            Dashboard
+          </button>
+          <button
+            type="button"
+            className={`ws-tab ${mainTab === "agents" ? "ws-tab-active" : ""}`}
+            aria-current={mainTab === "agents" ? "page" : undefined}
+            onClick={handleOpenAgents}
+          >
+            Agents{agents.length > 0 ? ` (${agents.length})` : ""}
+          </button>
         </nav>
         {mainTab === "research" ? (
           <ResearchPanel
@@ -505,6 +678,46 @@ export function WorkspacePage({
               void handleResearchAction("retry", runId);
             }}
             onRefresh={handleOpenResearch}
+          />
+        ) : mainTab === "dashboard" ? (
+          <DashboardsPanel
+            dashboard={dashboard}
+            loading={dashboardLoading}
+            busy={dashboardBusy}
+            error={dashboardError}
+            onCreate={() => {
+              void handleDashboardAction("create");
+            }}
+            onRollback={(versionNumber) => {
+              void handleDashboardAction("rollback", versionNumber);
+            }}
+            onRefresh={handleOpenDashboard}
+          />
+        ) : mainTab === "agents" ? (
+          <AgentsPanel
+            templates={agentTemplates}
+            agents={agents}
+            selectedAgent={agentDetail}
+            executions={executions}
+            loading={agentsLoading}
+            busy={agentsBusy}
+            error={agentsError}
+            onCreate={(input) => {
+              void handleAgentsAction("create", input);
+            }}
+            onSelectAgent={(key) => {
+              void handleAgentsAction("select", key);
+            }}
+            onExecute={(key) => {
+              void handleAgentsAction("execute", key);
+            }}
+            onRollback={(key, versionNumber) => {
+              void handleAgentsAction("rollback", { key, versionNumber });
+            }}
+            onCancelExecution={(executionId) => {
+              void handleAgentsAction("cancel", executionId);
+            }}
+            onRefresh={handleOpenAgents}
           />
         ) : (
           <ProjectOverview project={selectedProject} onSaveProject={handleSaveProject} onOpenBriefs={onOpenBriefs} />

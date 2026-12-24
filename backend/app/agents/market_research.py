@@ -63,6 +63,7 @@ class MarketResearchAgent(ResearchAgentBase):
                 context.run,
                 self.name,
                 limit=min(budget.max_queries, ledger.remaining_queries),
+                focus_terms=context.focus_terms,
             )
             queries = next_queries or fallback_queries
             if iteration == 1 and context.llm_provider is not None and ledger.remaining_model_calls:
@@ -192,7 +193,8 @@ class MarketResearchAgent(ResearchAgentBase):
             f"Market definition: {context.run.market_definition}\n"
             f"Region: {context.run.intake.region}\n"
             f"Target customer: {context.run.intake.target_customer}\n"
-            f"Fallback queries: {fallback_queries}\n"
+            + (f"Agent focus: {', '.join(context.focus_terms)}\n" if context.focus_terms else "")
+            + f"Fallback queries: {fallback_queries}\n"
             f"This is bounded search iteration {iteration}."
         )
         try:

@@ -81,6 +81,32 @@ GET    /projects/{project_id}/research/{run_id}/events/stream   SSE (Last-Event-
 
 All research routes require a bearer token and enforce project/user isolation (`404` for foreign projects or runs); incomplete profiles return `422 research_profile_incomplete` with `details.missingFields`. The Research panel streams events with a polling fallback, while the fixture frontend adapter stays preview-only and never fabricates research runs.
 
+### Dynamic dashboards and persistent agents (Milestone 3)
+
+The `/workspace` tabs are now **Overview / Research / Dashboard / Agents**. Ask the assistant to "Create a dashboard", add notes, rename, refresh or restore a version, or use the Dashboard tab directly. Each project has one structured dashboard with immutable versions and exact rollback; every fact widget binds to a project-linked terminal run and verified source-linked evidence. No LLM-generated frontend code or HTML is rendered.
+
+Persistent user agents are versioned, declarative configurations of the seven vetted research templates, scoped to the user's organization and reusable across projects. Tool access is limited to a fixed vetted registry enforced by fail-closed permission proxies; user code is never executed in the backend process. Conversational `DASHBOARD_MODIFICATION` and `AGENT_*` intents perform validated operations and report honestly when a request cannot be interpreted safely.
+
+```text
+GET    /projects/{project_id}/dashboard                          current dashboard + frozen view + history
+POST   /projects/{project_id}/dashboard                          create baseline from latest/selected run
+POST   /projects/{project_id}/dashboard/edits                    transactional typed partial edit -> new version
+POST   /projects/{project_id}/dashboard/rollback                 restore a prior version as a new version
+GET    /projects/{project_id}/dashboard/versions/{n}             exact prior version
+GET    /projects/{project_id}/agent-templates                    vetted built-in presets
+GET    /projects/{project_id}/agents                             list user agents
+POST   /projects/{project_id}/agents                             create agent (version 1)
+GET    /projects/{project_id}/agents/{key}                       detail + version history
+POST   /projects/{project_id}/agents/{key}/versions              create a new immutable version
+POST   /projects/{project_id}/agents/{key}/rollback              restore a prior version as a new version
+POST   /projects/{project_id}/agents/{key}/execute               queue a bounded execution (202)
+GET    /projects/{project_id}/agent-executions                   execution history
+GET    /projects/{project_id}/agent-executions/{id}              status, events, artifacts, tool audit
+POST   /projects/{project_id}/agent-executions/{id}/cancel      cancel a queued/running execution
+```
+
+All routes require a bearer token and `404` on foreign projects, dashboards, agents or executions; stale versions return `409 ..._version_conflict`, invalid bindings/edits return `422`, and policy/permission violations return `422 agent_policy_violation`.
+
 Every run route requires a bearer token from `/auth/register` or `/auth/login` (JWT, signed with `AUTH_SECRET`, 24-hour default expiry via `AUTH_TOKEN_HOURS`). Set `AUTH_SECRET` to a long random value outside local development; if it is unset, the backend generates an ephemeral per-process secret and sessions reset on restart. Runs are owned by the authenticated user id; there is no header fallback. When the frontend has `VITE_API_BASE_URL` set, the workspace gates on sign-in and attaches the token automatically.
 
 Creating a brief proposes a market definition and stops at `awaiting_market_confirmation`; research is queued only after the definition is confirmed from the brief canvas. Refinements submitted from the trace panel are stored as `run.refinement` events on the run and replayed by `GET /runs/{id}/events`.

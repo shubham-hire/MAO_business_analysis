@@ -2,6 +2,42 @@
 
 All notable changes to the Market Feasibility Intelligence project are documented here. The format is inspired by [Keep a Changelog](https://keepachangelog.com/); versions refer to development milestones, not published releases.
 
+## [0.9.0] — 2026-12-24
+
+### Added — Milestone 3: Dynamic Dashboards & Persistent Agent Builder
+
+- **Validated dashboard engine** (`backend/app/dashboards/`): one structured,
+  versioned dashboard per project with eight fixed widget kinds, project/owner
+  run and verified-claim binding validation, deterministic baseline generation,
+  server-frozen presentation snapshots, transactional partial edits with
+  optimistic version checks, exact rollback and SQLite/memory persistence.
+- **Persistent user agent registry** (`backend/app/agent_builder/`): organization-scoped
+  declarative versions of the seven vetted templates with capability tags,
+  focus terms, permissions, budget ceilings, memory scope, immutable versions,
+  exact rollback and `/agent-templates` presets.
+- **Vetted tool sandbox and execution history**: fixed `TOOL_REGISTRY`, fail-closed
+  permission provider proxies, `ToolAudit`, shared `StageExecutor` extracted
+  from M2 orchestration, focus/memory-scope-aware execution, bounded
+  budgets/timeouts, ordered events, typed artifacts, cancellation and persisted
+  history under `/agent-executions`.
+- **Conversational coverage**: `DASHBOARD_MODIFICATION` and all four `AGENT_*`
+  intents now perform validated operations via deterministic commands or strict
+  LLM proposals; `ChatResponse` adds `dashboard`, `agent` and `agentExecution`
+  actions; ambiguous/invalid requests never mutate state.
+- **Minimal UI**: Dashboard and Agents tabs with fixed React widget renderers,
+  citations, version restore, template-backed creation form, execution controls
+  and tool-audit history; preview-only fixture adapter stays honest.
+
+### Tests
+
+Incremental passes per subgoal: `test_dashboard_contracts.py` (6),
+`test_dashboard_api.py` (2), `test_agent_builder_api.py` (3),
+`test_agent_execution.py` (4), `test_m3_chat_actions.py` (3), plus
+`DashboardsPanel.test.tsx` (3), `AgentsPanel.test.tsx` (3),
+`M3Workspace.test.tsx` (2), `api.test.ts` (+2) and updated M1/M2 expectations.
+Final: 227 backend + 78 frontend tests; `make test`, `make typecheck`,
+`make lint`, `make build` pass.
+
 ## [0.8.0] — 2026-12-23
 
 ### Added — Milestone 2: Research Orchestration & Project-Linked Memory

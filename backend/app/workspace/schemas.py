@@ -6,6 +6,8 @@ from typing import Literal
 
 from pydantic import Field, field_validator
 
+from app.agent_builder.execution_schemas import AgentExecutionSummary
+from app.agent_builder.schemas import UserAgentSummary
 from app.research.schemas import ResearchRunSummary
 from app.schemas import ApiModel, PriceRange
 
@@ -145,12 +147,21 @@ class ChatRequest(ApiModel):
         return trimmed
 
 
+class DashboardChange(ApiModel):
+    dashboard_id: str
+    version_number: int = Field(ge=1)
+    action: Literal["created", "edited", "restored", "unchanged"]
+
+
 class ChatResponse(ApiModel):
     conversation: Conversation
     user_message: Message
     assistant_message: Message
     intent: ConversationIntent
     research_run: ResearchRunSummary | None = None
+    dashboard: DashboardChange | None = None
+    agent: UserAgentSummary | None = None
+    agent_execution: AgentExecutionSummary | None = None
 
 
 class IntentClassification(ApiModel):

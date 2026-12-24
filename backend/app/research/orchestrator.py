@@ -10,70 +10,33 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from dataclasses import dataclass, field
 from typing import Any
 
-from app.agents.claim_extraction import ClaimExtractionAgent
-from app.agents.competitor_research import CompetitorResearchAgent
-from app.agents.contracts import AgentBudget, AgentContext, AgentResult
-from app.agents.customer_voice import CustomerVoiceAgent
-from app.agents.market_research import MarketResearchAgent
-from app.agents.context import make_context
+from app.agents.contracts import AgentBudget
 from app.domain.run_service import MissingRun, RunService
 from app.domain.run_snapshot import STAGE_NAMES, RunSnapshot
-from app.orchestration.assessment import assess_feasibility
-from app.orchestration.pipeline import DeterministicPipeline, PipelineResult
-from app.orchestration.report import generate_report
-from app.orchestration.stages import StageOutput, verify_claims
+from app.orchestration.pipeline import PipelineResult
+from app.orchestration.stages import StageOutput
 from app.providers.offline import UnavailableSourceProvider
 from app.providers.protocols import LLMProvider, SourceProvider
+from app.research.execution import ExecutionState, StageExecutor
 from app.research.planner import deterministic_plan, task_batches
 from app.research.registry import AgentRegistry
 from app.research.schemas import (
     TEMPLATE_STAGE,
-    AgentTemplate,
     ResearchTaskSpec,
     ResearchTaskStatus,
 )
-from app.schemas import (
-    AssessmentArtifact,
-    Claim,
-    CompetitorObservation,
-    CustomerVoiceTheme,
-    EvidenceRecord,
-    ReportArtifact,
-    RunStatus,
-    RunWarning,
-    SourceSnapshot,
-    StageState,
-)
-from app.schemas import RunEvent  # noqa: F401 (kept for event typing parity)
+from app.schemas import RunStatus, StageState
 
 _logger = logging.getLogger(__name__)
 
 TERMINAL_STATUSES = {RunStatus.COMPLETED, RunStatus.PARTIAL, RunStatus.FAILED, RunStatus.CANCELLED}
+_ExecutionState = ExecutionState
 
 
 class TaskCancelled(Exception):
     """Raised when a run was cancelled while a task was scheduled."""
-
-
-@dataclass
-class _ExecutionState:
-    sources: list[SourceSnapshot] = field(default_factory=list)
-    claims: list[Claim] = field(default_factory=list)
-    evidence: list[EvidenceRecord] = field(default_factory=list)
-    observations: list[CompetitorObservation] = field(default_factory=list)
-    themes: list[CustomerVoiceTheme] = field(default_factory=list)
-    stage_outputs: dict[str, StageOutput] = field(default_factory=dict)
-    warnings: list[str] = field(default_factory=list)
-    assessment: AssessmentArtifact | None = None
-    report: ReportArtifact | None = None
-    report_available: bool = False
-
-    def add_warning(self, message: str | None) -> None:
-        if message and message not in self.warnings:
-            self.warnings.append(message)
 
 
 class ResearchOrchestrator:
@@ -89,6 +52,7 @@ class ResearchOrchestrator:
         self.source_provider = source_provider or UnavailableSourceProvider()
         self.llm_provider = llm_provider
         self.registry = registry or AgentRegistry()
+        self.stage_executor = StageExecutor(self.source_provider, self.llm_provider)
 
     async def run(self, run_id: str, owner_id: str, *, project_id: str | None = None) -> None:
         try:
@@ -279,68 +243,7 @@ class ResearchOrchestrator:
         budget: AgentBudget,
         state: _ExecutionState,
     ) -> StageOutput:
-        context: AgentContext = make_context(run, self.source_provider, self.llm_provider)
-        provider_name = "tavily" if type(self.source_provider).__name__ == "TavilySourceProvider" else "source"
-        llm_name = "nvidia" if self.llm_provider is not None else "deterministic"
-
-        if spec.template in {
-            AgentTemplate.MARKET_RESEARCH,
-            AgentTemplate.COMPETITOR_RESEARCH,
-            AgentTemplate.CUSTOMER_VOICE,
-        }:
-            agent = {
-                AgentTemplate.MARKET_RESEARCH: MarketResearchAgent,
-                AgentTemplate.COMPETITOR_RESEARCH: CompetitorResearchAgent,
-                AgentTemplate.CUSTOMER_VOICE: CustomerVoiceAgent,
-            }[spec.template]()
-            result: AgentResult = await agent.run(context, budget)
-            return DeterministicPipeline._agent_stage_output(result, TEMPLATE_STAGE[spec.template], provider_name)
-
-        if spec.template == AgentTemplate.CLAIM_EXTRACTION:
-            if not state.sources:
-                return StageOutput(name="claim_extraction", state="skipped", warning="No source inputs were available.")
-            context = make_context(run, self.source_provider, self.llm_provider, sources=state.sources)
-            result = await ClaimExtractionAgent().run(context, budget)
-            return DeterministicPipeline._agent_stage_output(result, "claim_extraction", llm_name)
-
-        if spec.template == AgentTemplate.EVIDENCE_VERIFICATION:
-            if not state.claims:
-                return StageOutput(name="evidence_verification", state="skipped", warning="No claims were available.")
-            output = verify_claims(state.claims, state.sources)
-            state.add_warning(output.warning)
-            return output
-
-        if spec.template == AgentTemplate.FEASIBILITY_ASSESSMENT:
-            return await assess_feasibility(
-                run, state.claims, state.evidence, state.observations, self.llm_provider
-            )
-
-        if spec.template == AgentTemplate.REPORT_GENERATION:
-            if state.assessment is None:
-                return StageOutput(
-                    name="report_generation",
-                    state="skipped",
-                    warning="No assessment artifact was produced, so no report can be generated.",
-                )
-            stage_results = [
-                state.stage_outputs.get(name)
-                or StageOutput(name=name, state="skipped", warning="Stage was not executed.")
-                for name in STAGE_NAMES
-            ]
-            return generate_report(
-                run.intake.product_name or "Untitled product idea",
-                run.market_definition,
-                state.assessment,
-                state.claims,
-                state.evidence,
-                state.sources,
-                state.observations,
-                state.warnings,
-                stage_results,
-                state.themes,
-            )
-
-        raise ValueError(f"Unsupported research template: {spec.template}")
+        return await self.stage_executor.execute(run, spec, budget, state)
 
     @staticmethod
     def _merge_output(state: _ExecutionState, output: StageOutput) -> None:

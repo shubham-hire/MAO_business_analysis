@@ -769,3 +769,71 @@ ResearchService (workspace ownership + profile preflight + plan proposal)
   live events, offers confirm/cancel/retry and report summary, and opens
   automatically when chat returns `researchRun`. No arbitrary model-generated UI
   code is rendered.
+
+## 20. Milestone 3 dynamic dashboards & persistent agents (implemented)
+
+```text
+Chat (DASHBOARD_MODIFICATION, AGENT_*) / Dashboard or Agents tab
+        |
+        v
+WorkspaceService -> workspace/actions.py
+        |-> strict LLM proposals OR deterministic command rules
+        |   (any invalid/ambiguous request -> no mutation + honest notice)
+        |
+        +--> DashboardService -> validator/builder -> DashboardRepository
+        |       (one versioned document per project; frozen resolved view)
+        |
+        +--> AgentService -> registry policy + AgentRepository
+        |       (immutable versions, exact rollback, org-scoped reuse)
+        |
+        +--> AgentExecutionManager -> StageExecutor (shared with M2)
+                |-> TOOL_REGISTRY + permission-filtered provider proxies
+                |-> bounded budget/timeout, typed artifacts + execution events
+                +--> AgentExecutionRepository (history + tool audit)
+```
+
+- **Dashboard contracts:** `DashboardDocument` has ordered sections and a
+  discriminated union of eight fixed widget kinds. Every run-bound widget
+  references a project-linked terminal run and verified claim/evidence IDs;
+  metric cards also require numeric values, units and a real source citation.
+  `resolve_dashboard` freezes the validated presentation data into each
+  immutable version, so rollback restores the exact prior document and view
+  even if a research run is later retried. No HTML/CSS/JS or executable model
+  output is accepted.
+- **Partial edits and rollback:** `DashboardEditRequest` carries typed ops
+  (section/widget add, remove, reorder, move, update, title, refresh) applied
+  transactionally to a copy of the current document; any invalid op aborts the
+  whole edit. `baseVersionNumber` guards stale writes (`409
+  dashboard_version_conflict`). Rollback appends a new version copying the
+  target version exactly rather than deleting history.
+- **Persistent agents:** `UserAgentConfig` is a declarative configuration of
+  one of the seven vetted `AgentTemplate`s. `AgentService` validates permissions
+  as a subset (with template-mandatory permissions retained), budgets against
+  built-in ceilings, retries against template limits, and a key reserved from
+  built-ins. I/O fields are derived read-only from the built-in definition;
+  agents are organization-scoped so they can be reused across that user's
+  projects. Edits/rollback create immutable versions with optimistic conflict
+  checks.
+- **Sandbox/tools:** `TOOL_REGISTRY` declares five vetted tools with typed
+  schemas; no user code, dynamic imports, shell or arbitrary network calls are
+  possible. `PermittedSourceProvider` and `PermittedLLMProvider` fail closed:
+  denied calls never reach external providers and are recorded in a
+  `ToolAudit`. `CALL_LLM` is optional for search/analysis templates; removing
+  it forces deterministic fallbacks. `focus_terms`, `objective`, and
+  `memory_scope=project` genuinely affect query/prompt construction through
+  `AgentContext.focus_terms` and `build_search_queries`.
+- **Execution lifecycle:** `AgentExecutionManager.create_execution` preflights
+  profile or linked-run inputs (`422 agent_execution_missing_inputs`), then
+  FastAPI `BackgroundTasks` runs the bounded `StageExecutor` with a locked
+  queued → running → terminal state machine, timeout, ordered events, typed
+  artifacts and cancel/terminal guards. History is persisted per project/owner.
+- **API:** bearer-auth and `require_project` before body validation on
+  `/projects/{project_id}/dashboard`, `/dashboard/edits`,
+  `/dashboard/rollback`, `/dashboard/versions/{n}`, `/agent-templates`,
+  `/agents`, `/agents/{key}/versions`, `/agents/{key}/rollback`,
+  `/agents/{key}/execute`, and `/agent-executions[/{id}[/cancel]]`.
+- **Frontend:** Dashboard and Agents tabs render only fixed React components
+  from validated views (plain text notes, citation links, ratings, metrics,
+  evidence tables, competitor/voice/gap widgets), with version restore,
+  template-backed agent creation, execute/cancel and tool-audit history. The
+  fixture adapter remains preview-only and never fabricates data.

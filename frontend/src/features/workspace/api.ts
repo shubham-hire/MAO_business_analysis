@@ -157,12 +157,236 @@ export type ResearchRunDetail = ResearchRunSummary & {
   report: ResearchReport | null;
 };
 
+export type DashboardChange = {
+  dashboardId: string;
+  versionNumber: number;
+  action: "created" | "edited" | "restored" | "unchanged";
+};
+
+export type DashboardCitation = {
+  claimId: string;
+  evidenceId: string;
+  sourceId: string;
+  sourceTitle: string;
+  publisher: string;
+  url: string;
+  excerpt: string;
+  relation: "supports" | "contradicts";
+  evidenceGrade: string | null;
+};
+
+export type DashboardViewWidget = {
+  id: string;
+  kind:
+    | "rating_overview"
+    | "metric_card"
+    | "claim_list"
+    | "evidence_table"
+    | "competitor_table"
+    | "voice_themes"
+    | "gap_list"
+    | "note";
+  title: string;
+  runId: string | null;
+  noteText?: string | null;
+  attribution?: "user" | "assistant" | "system" | null;
+  ratings?: { dimension: string; rating: string; explanation: string; dataGaps: string[] }[];
+  metric?: {
+    claimId: string;
+    claimText: string;
+    value: number;
+    unit: string;
+    currency?: string | null;
+    year?: number | null;
+    period?: string | null;
+    region?: string | null;
+    evidenceGrade: string | null;
+    citation: DashboardCitation;
+  } | null;
+  claims?: {
+    id: string;
+    text: string;
+    claimType: string;
+    evidenceGrade: string | null;
+    citations: DashboardCitation[];
+  }[];
+  evidence?: {
+    claimId: string;
+    claimText: string;
+    evidenceGrade: string | null;
+    citation: DashboardCitation;
+  }[];
+  competitors?: {
+    competitorName: string;
+    positioning: string;
+    publishedPricing: string;
+    pricingStatus: string;
+    sourceIds: string[];
+  }[];
+  themes?: {
+    theme: string;
+    mentionCount: number;
+    sampleSize: number;
+    sentiment: string;
+  }[];
+  gaps?: string[];
+  warnings?: string[];
+  isPartial?: boolean | null;
+};
+
+export type DashboardViewSection = {
+  id: string;
+  title: string;
+  widgets: DashboardViewWidget[];
+};
+
+export type DashboardView = {
+  title: string;
+  sourceRunIds: string[];
+  sections: DashboardViewSection[];
+  resolvedAt: string;
+};
+
+export type DashboardVersionSummary = {
+  versionNumber: number;
+  summary: string;
+  createdAt: string;
+  createdBy: string;
+  restoredFromVersionNumber: number | null;
+};
+
+export type DashboardVersion = DashboardVersionSummary & {
+  document: {
+    title: string;
+    sections: {
+      id: string;
+      title: string;
+      widgets: { id: string; kind: string; title: string }[];
+    }[];
+  };
+  view: DashboardView;
+};
+
+export type DashboardDetail = {
+  id: string;
+  projectId: string;
+  currentVersionNumber: number;
+  currentVersion: DashboardVersion;
+  versions: DashboardVersionSummary[];
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type DashboardEditOp = Record<string, unknown>;
+
+export type AgentTemplateDefinition = {
+  key: string;
+  name: string;
+  description: string;
+  template: string;
+  capabilities: string[];
+  permissions: string[];
+  defaultBudget: Record<string, number>;
+  maxBudget: Record<string, number>;
+  maxTaskRetries: number;
+  inputFields: string[];
+  outputFields: string[];
+  version: string;
+  enabled: boolean;
+};
+
+export type UserAgentSummary = {
+  key: string;
+  name: string;
+  description: string;
+  template: string;
+  capabilities: string[];
+  focusTerms: string[];
+  permissions: string[];
+  defaultBudget: Record<string, number>;
+  maxBudget: Record<string, number>;
+  maxRetries: number;
+  memoryScope: "task" | "project";
+  enabled: boolean;
+  inputFields: string[];
+  outputFields: string[];
+  currentVersionNumber: number;
+  versionCount: number;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type UserAgentVersion = {
+  versionNumber: number;
+  summary: string;
+  createdAt: string;
+  createdBy: string;
+  restoredFromVersionNumber: number | null;
+  config: Omit<UserAgentSummary, "currentVersionNumber" | "versionCount" | "inputFields" | "outputFields" | "createdAt" | "updatedAt">;
+};
+
+export type UserAgentDetail = UserAgentSummary & {
+  currentVersion: UserAgentVersion;
+  versions: Omit<UserAgentVersion, "config">[];
+};
+
+export type UserAgentCreate = Omit<
+  UserAgentVersion["config"],
+  "key"
+> & { key: string; changeSummary?: string };
+
+export type AgentExecutionEvent = {
+  id: string;
+  executionId: string;
+  type: string;
+  timestamp: string;
+  message: string;
+  status: string;
+  actor: string;
+};
+
+export type AgentExecutionSummary = {
+  id: string;
+  projectId: string;
+  agentKey: string;
+  agentVersionNumber: number;
+  template: string;
+  status: "queued" | "running" | "completed" | "partial" | "failed" | "cancelled";
+  createdAt: string;
+  updatedAt: string;
+  startedAt: string | null;
+  completedAt: string | null;
+  errorCode: string | null;
+  warning: string | null;
+  events: AgentExecutionEvent[];
+  input: {
+    objective: string | null;
+    inputRunId: string | null;
+    memoryScope: "task" | "project";
+    permissions: string[];
+    budget: Record<string, number>;
+    toolAudit: { calls: Record<string, number>; denied: string[] };
+  };
+};
+
+export type AgentExecutionDetail = AgentExecutionSummary & {
+  result: {
+    sources: { id: string; title: string; url: string; publisher: string }[];
+    claims: { id: string; text: string; verificationStatus: string }[];
+    warnings: string[];
+    toolAudit: { calls: Record<string, number>; denied: string[] };
+  } | null;
+};
+
 export type ChatResponse = {
   conversation: Conversation;
   userMessage: Message;
   assistantMessage: Message;
   intent: ConversationIntent;
   researchRun?: ResearchRunSummary | null;
+  dashboard?: DashboardChange | null;
+  agent?: UserAgentSummary | null;
+  agentExecution?: AgentExecutionSummary | null;
 };
 
 export interface WorkspaceApi {
@@ -193,6 +417,34 @@ export interface WorkspaceApi {
     onEvent: (event: ResearchEvent) => void,
     options?: { after?: string; signal?: AbortSignal },
   ): Promise<void>;
+  getDashboard(projectId: string): Promise<DashboardDetail>;
+  createDashboard(
+    projectId: string,
+    input?: { runId?: string; title?: string },
+  ): Promise<DashboardDetail>;
+  editDashboard(
+    projectId: string,
+    input: { baseVersionNumber?: number; summary?: string; ops: DashboardEditOp[] },
+  ): Promise<DashboardDetail>;
+  rollbackDashboard(projectId: string, versionNumber: number): Promise<DashboardDetail>;
+  listAgentTemplates(projectId: string): Promise<AgentTemplateDefinition[]>;
+  listAgents(projectId: string): Promise<UserAgentSummary[]>;
+  createAgent(projectId: string, input: UserAgentCreate): Promise<UserAgentDetail>;
+  getAgent(projectId: string, agentKey: string): Promise<UserAgentDetail>;
+  createAgentVersion(
+    projectId: string,
+    agentKey: string,
+    input: { config: UserAgentCreate; baseVersionNumber?: number; changeSummary?: string },
+  ): Promise<UserAgentDetail>;
+  rollbackAgent(projectId: string, agentKey: string, versionNumber: number): Promise<UserAgentDetail>;
+  executeAgent(
+    projectId: string,
+    agentKey: string,
+    input?: { objective?: string; inputRunId?: string },
+  ): Promise<AgentExecutionDetail>;
+  listAgentExecutions(projectId: string): Promise<AgentExecutionSummary[]>;
+  getAgentExecution(projectId: string, executionId: string): Promise<AgentExecutionDetail>;
+  cancelAgentExecution(projectId: string, executionId: string): Promise<AgentExecutionDetail>;
 }
 
 export const emptyProductProfile: ProductProfile = {
@@ -385,6 +637,62 @@ export const httpWorkspaceApi: WorkspaceApi = {
         (after ? `?after=${encodeURIComponent(after)}` : ""),
     ),
   streamResearchEvents: streamResearchEventsImpl,
+  getDashboard: (projectId) =>
+    request<DashboardDetail>(`/projects/${encodeURIComponent(projectId)}/dashboard`),
+  createDashboard: (projectId, input) =>
+    request<DashboardDetail>(`/projects/${encodeURIComponent(projectId)}/dashboard`, {
+      method: "POST",
+      body: JSON.stringify(input ?? {}),
+    }),
+  editDashboard: (projectId, input) =>
+    request<DashboardDetail>(`/projects/${encodeURIComponent(projectId)}/dashboard/edits`, {
+      method: "POST",
+      body: JSON.stringify(input),
+    }),
+  rollbackDashboard: (projectId, versionNumber) =>
+    request<DashboardDetail>(`/projects/${encodeURIComponent(projectId)}/dashboard/rollback`, {
+      method: "POST",
+      body: JSON.stringify({ versionNumber }),
+    }),
+  listAgentTemplates: (projectId) =>
+    request<AgentTemplateDefinition[]>(`/projects/${encodeURIComponent(projectId)}/agent-templates`),
+  listAgents: (projectId) =>
+    request<UserAgentSummary[]>(`/projects/${encodeURIComponent(projectId)}/agents`),
+  createAgent: (projectId, input) =>
+    request<UserAgentDetail>(`/projects/${encodeURIComponent(projectId)}/agents`, {
+      method: "POST",
+      body: JSON.stringify(input),
+    }),
+  getAgent: (projectId, agentKey) =>
+    request<UserAgentDetail>(
+      `/projects/${encodeURIComponent(projectId)}/agents/${encodeURIComponent(agentKey)}`,
+    ),
+  createAgentVersion: (projectId, agentKey, input) =>
+    request<UserAgentDetail>(
+      `/projects/${encodeURIComponent(projectId)}/agents/${encodeURIComponent(agentKey)}/versions`,
+      { method: "POST", body: JSON.stringify(input) },
+    ),
+  rollbackAgent: (projectId, agentKey, versionNumber) =>
+    request<UserAgentDetail>(
+      `/projects/${encodeURIComponent(projectId)}/agents/${encodeURIComponent(agentKey)}/rollback`,
+      { method: "POST", body: JSON.stringify({ versionNumber }) },
+    ),
+  executeAgent: (projectId, agentKey, input) =>
+    request<AgentExecutionDetail>(
+      `/projects/${encodeURIComponent(projectId)}/agents/${encodeURIComponent(agentKey)}/execute`,
+      { method: "POST", body: JSON.stringify(input ?? {}) },
+    ),
+  listAgentExecutions: (projectId) =>
+    request<AgentExecutionSummary[]>(`/projects/${encodeURIComponent(projectId)}/agent-executions`),
+  getAgentExecution: (projectId, executionId) =>
+    request<AgentExecutionDetail>(
+      `/projects/${encodeURIComponent(projectId)}/agent-executions/${encodeURIComponent(executionId)}`,
+    ),
+  cancelAgentExecution: (projectId, executionId) =>
+    request<AgentExecutionDetail>(
+      `/projects/${encodeURIComponent(projectId)}/agent-executions/${encodeURIComponent(executionId)}/cancel`,
+      { method: "POST" },
+    ),
 };
 
 /**
@@ -556,6 +864,76 @@ export function createFixtureWorkspaceApi(): WorkspaceApi {
       await wait();
       requireProject(projectId);
       throw new Error("Preview mode: research runs require the FastAPI backend.");
+    },
+    async getDashboard(projectId) {
+      await wait();
+      requireProject(projectId);
+      throw new Error("Preview mode: dashboards require the FastAPI backend.");
+    },
+    async createDashboard(projectId) {
+      await wait();
+      requireProject(projectId);
+      throw new Error("Preview mode: dashboards require the FastAPI backend.");
+    },
+    async editDashboard(projectId) {
+      await wait();
+      requireProject(projectId);
+      throw new Error("Preview mode: dashboards require the FastAPI backend.");
+    },
+    async rollbackDashboard(projectId) {
+      await wait();
+      requireProject(projectId);
+      throw new Error("Preview mode: dashboards require the FastAPI backend.");
+    },
+    async listAgentTemplates(projectId) {
+      await wait();
+      requireProject(projectId);
+      return [];
+    },
+    async listAgents(projectId) {
+      await wait();
+      requireProject(projectId);
+      return [];
+    },
+    async createAgent(projectId) {
+      await wait();
+      requireProject(projectId);
+      throw new Error("Preview mode: persistent agents require the FastAPI backend.");
+    },
+    async getAgent(projectId) {
+      await wait();
+      requireProject(projectId);
+      throw new Error("Preview mode: persistent agents require the FastAPI backend.");
+    },
+    async createAgentVersion(projectId) {
+      await wait();
+      requireProject(projectId);
+      throw new Error("Preview mode: persistent agents require the FastAPI backend.");
+    },
+    async rollbackAgent(projectId) {
+      await wait();
+      requireProject(projectId);
+      throw new Error("Preview mode: persistent agents require the FastAPI backend.");
+    },
+    async executeAgent(projectId) {
+      await wait();
+      requireProject(projectId);
+      throw new Error("Preview mode: agent executions require the FastAPI backend.");
+    },
+    async listAgentExecutions(projectId) {
+      await wait();
+      requireProject(projectId);
+      return [];
+    },
+    async getAgentExecution(projectId) {
+      await wait();
+      requireProject(projectId);
+      throw new Error("Preview mode: agent executions require the FastAPI backend.");
+    },
+    async cancelAgentExecution(projectId) {
+      await wait();
+      requireProject(projectId);
+      throw new Error("Preview mode: agent executions require the FastAPI backend.");
     },
   };
 }

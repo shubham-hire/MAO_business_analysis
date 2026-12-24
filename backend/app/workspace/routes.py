@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Awaitable, Callable
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, BackgroundTasks, Depends, Request
 
 from app.workspace.schemas import (
     ChatRequest,
@@ -95,10 +95,13 @@ def build_workspace_router(
         project_id: str,
         conversation_id: str,
         payload: ChatRequest,
+        background_tasks: BackgroundTasks,
         request: Request,
         user_id: str = Depends(get_current_user_id),
     ) -> ChatResponse:
-        return await _service(request).send_message(project_id, conversation_id, user_id, payload)
+        return await _service(request).send_message(
+            project_id, conversation_id, user_id, payload, background_tasks=background_tasks
+        )
 
     return router
 

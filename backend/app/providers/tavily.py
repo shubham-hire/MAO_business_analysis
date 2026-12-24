@@ -30,7 +30,12 @@ def _bounded_query(parts: list[str]) -> str:
     return query
 
 
-def build_search_queries(run: RunSnapshot, stage: str, limit: int = 2) -> list[str]:
+def build_search_queries(
+    run: RunSnapshot,
+    stage: str,
+    limit: int = 2,
+    focus_terms: list[str] | None = None,
+) -> list[str]:
     definition = run.confirmed_market_definition or run.proposed_market_definition
     product = _compact(run.intake.product_name or run.intake.product_description, 100)
     category = _compact(definition.category if definition else "market", 100)
@@ -56,7 +61,11 @@ def build_search_queries(run: RunSnapshot, stage: str, limit: int = 2) -> list[s
 
     if limit <= 0:
         return []
-    return [query for query in queries[:limit] if query]
+    selected = queries[:limit]
+    focus = " ".join(_compact(term, 60) for term in (focus_terms or []) if term.strip())[:160]
+    if focus:
+        selected = [_bounded_query([query, focus]) for query in selected]
+    return [query for query in selected if query]
 
 
 def canonical_url(url: str) -> str:

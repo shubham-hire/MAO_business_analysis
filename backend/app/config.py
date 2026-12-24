@@ -193,3 +193,39 @@ def build_workspace_service(settings: Settings, llm_provider: object | None = No
         llm_provider=llm_provider,
         chat_provider=llm_provider,
     )
+
+
+def build_dashboard_repository(settings: Settings):
+    """Pick the dashboard store: memory for tests/offline dev, SQL otherwise."""
+    if not settings.database_url or settings.database_url == "memory":
+        from app.dashboards.repository import MemoryDashboardRepository
+
+        return MemoryDashboardRepository()
+
+    from app.dashboards.repository import SqlDashboardRepository
+
+    return SqlDashboardRepository(settings.database_url)
+
+
+def build_agent_repository(settings: Settings):
+    """Pick the persistent agent store: memory for tests/offline dev, SQL otherwise."""
+    if not settings.database_url or settings.database_url == "memory":
+        from app.agent_builder.repository import MemoryAgentRepository
+
+        return MemoryAgentRepository()
+
+    from app.agent_builder.repository import SqlAgentRepository
+
+    return SqlAgentRepository(settings.database_url)
+
+
+def build_agent_execution_repository(settings: Settings):
+    """Pick the agent execution history store: memory for dev/tests, SQL otherwise."""
+    if not settings.database_url or settings.database_url == "memory":
+        from app.agent_builder.execution_repository import MemoryAgentExecutionRepository
+
+        return MemoryAgentExecutionRepository()
+
+    from app.agent_builder.execution_repository import SqlAgentExecutionRepository
+
+    return SqlAgentExecutionRepository(settings.database_url)

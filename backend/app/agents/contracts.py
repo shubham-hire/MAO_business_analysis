@@ -71,6 +71,7 @@ class AgentContext:
     llm_provider: LLMProvider | None = None
     sources: list[SourceSnapshot] = field(default_factory=list)
     claims: list[Claim] = field(default_factory=list)
+    focus_terms: list[str] = field(default_factory=list)
 
 
 @dataclass

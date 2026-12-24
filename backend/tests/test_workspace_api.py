@@ -446,8 +446,9 @@ def test_http_chat_with_injected_providers_persists_and_restarts(tmp_path) -> No
     assert second_body["intent"] == "agent_creation"
     assert second_body["assistantMessage"]["provider"] == "system"
     assert "No agent was created" in second_body["assistantMessage"]["content"]
-    assert len(structured.calls) == 2
-    assert len(chat.calls) == 1  # chat model is not called for unsupported intents
+    # Intent classification plus the validated agent-draft proposal attempt.
+    assert len(structured.calls) == 3
+    assert len(chat.calls) == 1  # chat model is not called for system-handled intents
     client.close()
 
     restarted = make_client(database_url)

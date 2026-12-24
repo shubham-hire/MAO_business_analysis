@@ -99,6 +99,7 @@ class CompetitorResearchAgent:
                 context.run,
                 self.name,
                 limit=min(budget.max_queries, ledger.remaining_queries),
+                focus_terms=context.focus_terms,
             )
             queries = next_queries or fallback_queries
             if iteration == 1 and context.llm_provider is not None and ledger.remaining_model_calls:

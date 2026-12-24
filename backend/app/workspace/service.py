@@ -65,11 +65,17 @@ class WorkspaceService:
         llm_provider: object | None = None,
         chat_provider: object | None = None,
         research_service: object | None = None,
+        dashboard_service: object | None = None,
+        agent_service: object | None = None,
+        agent_execution_manager: object | None = None,
     ) -> None:
         self.repository = repository
         self.llm_provider = llm_provider
         self.chat_provider = chat_provider
         self.research_service = research_service
+        self.dashboard_service = dashboard_service
+        self.agent_service = agent_service
+        self.agent_execution_manager = agent_execution_manager
 
     # --- Projects -----------------------------------------------------------
 
@@ -147,6 +153,8 @@ class WorkspaceService:
         conversation_id: str,
         user_id: str,
         payload: ChatRequest,
+        *,
+        background_tasks: object | None = None,
     ) -> ChatResponse:
         project = await self.get_project(project_id, user_id)
         conversation = await self._require_conversation(project_id, conversation_id, user_id)
@@ -178,6 +186,16 @@ class WorkspaceService:
             raise ConversationNotFound(conversation_id)
 
         research_run: ResearchRunSummary | None = None
+        dashboard_change = None
+        agent_summary = None
+        agent_execution = None
+        m3_intents = {
+            ConversationIntent.DASHBOARD_MODIFICATION,
+            ConversationIntent.AGENT_CREATION,
+            ConversationIntent.AGENT_MODIFICATION,
+            ConversationIntent.AGENT_EXECUTION,
+            ConversationIntent.AGENT_REGISTRY_QUERY,
+        }
         if intent == ConversationIntent.NEW_RESEARCH_REQUEST and self.research_service is not None:
             from app.research.service import ResearchProfileIncomplete
 
@@ -209,6 +227,30 @@ class WorkspaceService:
                     ),
                     provider="system",
                 )
+        elif intent in m3_intents and (
+            self.dashboard_service is not None
+            or self.agent_service is not None
+            or self.agent_execution_manager is not None
+        ):
+            from app.workspace.actions import ActionServices, handle_m3_intent
+
+            action = await handle_m3_intent(
+                intent,
+                payload.message,
+                project_id,
+                user_id,
+                ActionServices(
+                    dashboard_service=self.dashboard_service,
+                    agent_service=self.agent_service,
+                    agent_execution_manager=self.agent_execution_manager,
+                    background_tasks=background_tasks,
+                ),
+                self.llm_provider,
+            )
+            reply = action.reply
+            dashboard_change = action.dashboard
+            agent_summary = action.agent
+            agent_execution = action.agent_execution
         else:
             reply = await generate_reply(
                 self.chat_provider,
@@ -246,6 +288,9 @@ class WorkspaceService:
             assistant_message=assistant_message,
             intent=intent,
             research_run=research_run,
+            dashboard=dashboard_change,
+            agent=agent_summary,
+            agent_execution=agent_execution,
         )
 
     async def _require_conversation(

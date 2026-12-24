@@ -12,6 +12,7 @@ def make_context(
     llm_provider: LLMProvider | None = None,
     sources: list[SourceSnapshot] | None = None,
     claims: list[Claim] | None = None,
+    focus_terms: list[str] | None = None,
 ) -> AgentContext:
     return AgentContext(
         run=run,
@@ -19,4 +20,5 @@ def make_context(
         llm_provider=llm_provider,
         sources=sources or [],
         claims=claims or [],
+        focus_terms=list(focus_terms or []),
     )

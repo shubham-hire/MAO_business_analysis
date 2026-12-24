@@ -1,7 +1,7 @@
 # Project Milestones — Comprehensive Documentation
 
 **Project:** Tracer — Evidence-First Multi-Agent Product Feasibility & Market Intelligence Platform
-**Last updated:** Milestone 2 preparation (Milestone 1 complete at commit `e925b3f`)
+**Last updated:** Milestone 3 complete (Milestone 2 at commit `771fdcd`)
 **Companion documents:** [`DEVELOPMENT.md`](./DEVELOPMENT.md), [`ARCHITECTURE.md`](./ARCHITECTURE.md), [`REQUIREMENT_ANALYSIS.md`](./REQUIREMENT_ANALYSIS.md), [`PRD.md`](./PRD.md), [`DESIGN.md`](./DESIGN.md), [`CHANGELOG.md`](./CHANGELOG.md)
 
 ---
@@ -13,7 +13,7 @@
 | **M0** | Evidence-First Research Control Plane | **Completed** | A user completes a research run end-to-end: intake → confirmed market definition → 3 concurrent agents → verified claims → 7-dimension assessment → cited report + PDF | `0.1.0`–`0.6.0`, commits through `bb3f463` |
 | **M1** | Conversational Workspace Foundation | **Completed** | Users manage projects, product profiles and persisted conversations with bounded memory, intent routing and honest capability notices; `/briefs` preserved | `a016628`, `e925b3f` |
 | **M2** | Research Orchestration & Project-Linked Memory | **Completed** | Conversational research requests create project-linked draft runs; validated plans, registered/temporary task agents, parallel dependency-aware execution, SSE progress, cancel/retry, and research-memory-grounded chat answers | `backend/app/research/`, `frontend/src/features/workspace/ResearchPanel.tsx` |
-| **M3** | Dynamic Dashboards & Persistent Agent Builder | **Planned** | Structured, validated dashboard schemas rendered by reusable React components with conversational partial edits, versioning/rollback; user-created versioned agents with sandboxed tools | Not started |
+| **M3** | Dynamic Dashboards & Persistent Agent Builder | **Completed** | One validated, versioned dashboard per project rendered by reusable React components with conversational partial edits and exact rollback; persistent versioned user agents with vetted tool permissions and sandboxed execution | `backend/app/dashboards/`, `backend/app/agent_builder/`, `frontend/src/features/workspace/{DashboardsPanel,AgentsPanel}.tsx` |
 | **M4** | Production Hardening & Evaluation | **Planned** | PostgreSQL/Alembic/pgvector, durable worker queue, rate limiting, audit logs, RBAC, run comparison, labelled evaluation set and pilot trials | Not started |
 
 **Standing policy across every milestone:** after each milestone, run a thorough unit + integration test pass (schema contracts, edge cases, provider failures/fallbacks, tenant isolation, service flows, real FastAPI HTTP routes against SQLite including restart persistence, and frontend journeys), then `make test`, `make typecheck`, `make lint`, `make build`. Bugs found must receive regression tests that fail without the fix.
@@ -101,7 +101,7 @@ Research runs are not yet linked to workspace projects/conversations; `NEW_RESEA
 
 ---
 
-## 4. Milestone 2 — Research Orchestration & Project-Linked Memory (In Progress)
+## 4. Milestone 2 — Research Orchestration & Project-Linked Memory (Completed)
 
 ### 4.1 Goal
 Make the workspace's **research and information intents real**, backed by a structured, dependency-aware orchestrator and project-linked evidence memory. Per user direction: **keep the UI simple; focus on backend depth and completeness.**
@@ -183,8 +183,31 @@ Allow users to shape **editable, evidence-backed dashboards conversationally** a
 - **Agent builder:** persistent user-created agents with versioning, model config, tool/I/O schemas, capability tags, permissions, budgets and memory config; sandbox custom tools so user code never executes in the backend process; agent registry backed by persistence; conversational `AGENT_CREATION`, `AGENT_MODIFICATION`, `AGENT_EXECUTION`, `AGENT_REGISTRY_QUERY` wired to real operations.
 - **Intent coverage complete:** `DASHBOARD_MODIFICATION` and all `AGENT_*` intents move from capability notices to real curated/validated actions.
 
-### 5.3 Acceptance criteria
-Schema validation rejects unknown widgets and unbound claims; partial edits preserve unaffected sections; rollback restores exact prior versions; user agents cannot exceed registry budget/permission caps; sandboxed tool execution timeouts and isolation enforced by tests; tenant isolation on every agent/dashboard route.
+### 5.3 Status and test pass (complete)
+
+All six subgoals were built and tested incrementally:
+
+| Subgoal | Delivered | Tests |
+|---|---|---|
+| A | `dashboards/{schemas,builder,validator}.py` | `test_dashboard_contracts.py` (6) |
+| B | `dashboards/{repository,service,routes}.py` + app wiring | `test_dashboard_api.py` (2) |
+| C | `agent_builder/{schemas,repository,service,routes}.py` + `/agent-templates` | `test_agent_builder_api.py` (3) |
+| D | `tools.py`, shared `research/execution.py`, `runtime.py`, execution history/routes | `test_agent_execution.py` (4) |
+| E | `workspace/{actions,action_schemas}.py`, intent priority, chat response actions | `test_m3_chat_actions.py` (3), updated `test_workspace_api.py` |
+| F | `DashboardsPanel.tsx`, `AgentsPanel.tsx`, four-tab `WorkspacePage`, CSS, docs | `DashboardsPanel.test.tsx` (3), `AgentsPanel.test.tsx` (3), `M3Workspace.test.tsx` (2), `api.test.ts` (+2), updated `WorkspacePage.test.tsx` |
+
+Final verification: **227 backend tests, 78 frontend tests**; `make test`,
+`make typecheck`, `make lint`, `make build` pass. Details in `DEVELOPMENT.md`
+and `ARCHITECTURE.md` §20.
+
+### 5.4 Acceptance criteria (verified)
+Schema validation rejects unknown widgets, unverified/unbound claims and
+cross-tenant runs; partial edits preserve unaffected sections; rollback
+restores exact prior dashboard/agent versions; user agents cannot exceed
+registry budget/permission caps; fail-closed tool proxies, timeouts and
+isolation enforced by tests; tenant isolation on every agent/dashboard route;
+all `DASHBOARD_MODIFICATION` and `AGENT_*` chat intents perform real validated
+actions or report honestly why no change occurred.
 
 ---
 
@@ -219,8 +242,9 @@ Clean PostgreSQL migration path; no lost in-flight jobs on restart; rate limits 
 | FR-16 — Run comparison | M4 | Planned |
 | Phase 5 — History & run comparison | M4 | Planned |
 | Phase 6 — Labelled evaluation & pilot trials | M4 | Planned |
-| Structured research plans, orchestration, SSE, research memory | M2 | In progress |
-| Dynamic dashboards, persistent agent builder, sandboxed tools | M3 | Planned |
+| Structured research plans, orchestration, SSE, research memory | M2 | Completed (`771fdcd`) |
+| Dynamic dashboards, persistent agent builder, vetted/sandboxed tools | M3 | Completed |
+| User-authored executable tools in an isolated sandbox | M4 | Planned |
 | Alembic/Postgres/pgvector, Redis workers, rate limiting, audit logs, RBAC | M4 | Planned |
 
 ---
@@ -244,9 +268,9 @@ Clean PostgreSQL migration path; no lost in-flight jobs on restart; rate limits 
 
 | Dimension | Rating | Summary |
 |---|---|---|
-| Technical | **High** | Proven stack, deterministic verification, validated schemas, offline-safe defaults, 238 tests passing at M1. M2 orchestration and production DB/queue remain. |
+| Technical | **High** | Proven stack, deterministic verification, validated schemas, offline-safe defaults, 305 backend/frontend tests passing at M3. Production DB/queue remain for M4. |
 | Operational | **Medium–High** | Clear confirmation-gated workflow, auth/tenant safety, honest failure states; needs monitoring, durable workers, backups and support processes. |
-| Fleet Compatibility | **Medium–High** | Strong fit for built-in agents and current providers; persistent custom agents, tool sandbox and horizontal scaling come in M3/M4. |
+| Fleet Compatibility | **Medium–High** | Built-in and persistent declarative agents with vetted tools are live; arbitrary user-code tools and horizontal scaling come in M4. |
 | Commercial Viability | **Medium–High** | Real pain point and evidence-first differentiation with bounded costs; needs billing, privacy/legal readiness and user validation. |
 
 | # | Risk | Mitigation |

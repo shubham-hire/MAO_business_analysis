@@ -30,6 +30,7 @@ _AGENT_CREATION_PATTERNS = (
 )
 _AGENT_MODIFICATION_PATTERNS = (
     re.compile(r"\b(?:edit|update|modify|change|rename|configure|disable|enable|adjust)\b[^.?!]{0,40}\b" + _AGENT_NOUN),
+    re.compile(r"\badd\s+focus\b[^.?!]{0,40}\b" + _AGENT_NOUN),
 )
 _AGENT_EXECUTION_PATTERNS = (
     re.compile(r"\b(?:run|execute|trigger|launch|invoke|start)\b[^.?!]{0,40}\b" + _AGENT_NOUN),
@@ -38,7 +39,8 @@ _DASHBOARD_MODIFICATION = re.compile(
     r"\bdashboard\b|\b(?:add|remove|delete|hide|show|move|reorder|replace|swap|update|change|edit|modify)\b[^.?!]{0,24}\bsection\b"
 )
 _DASHBOARD_CHANGE_VERB = re.compile(
-    r"\b(?:add|remove|delete|hide|show|move|reorder|update|change|edit|modify|replace|swap)\b"
+    r"\b(?:add|remove|delete|hide|show|move|reorder|update|change|edit|modify|replace|swap"
+    r"|create|build|make|generate|restore|rollback|refresh|rename|retitle)\b"
 )
 _RESEARCH_REQUEST_PATTERNS = (
     re.compile(
@@ -131,6 +133,9 @@ def classify_intent_rules(message: str) -> ConversationIntent:
 
     if any(pattern.search(text) for pattern in _AGENT_REGISTRY_PATTERNS):
         return ConversationIntent.AGENT_REGISTRY_QUERY
+    # "add focus ... to agent" is a modification, not an agent creation.
+    if _AGENT_MODIFICATION_PATTERNS[1].search(text):
+        return ConversationIntent.AGENT_MODIFICATION
     if any(pattern.search(text) for pattern in _AGENT_CREATION_PATTERNS):
         return ConversationIntent.AGENT_CREATION
     if any(pattern.search(text) for pattern in _AGENT_MODIFICATION_PATTERNS):

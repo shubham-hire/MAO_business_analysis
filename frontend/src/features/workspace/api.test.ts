@@ -333,3 +333,99 @@ describe("fixture research API", () => {
     );
   });
 });
+
+describe("M3 dashboard and agent API adapter", () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+    window.localStorage.clear();
+  });
+
+  it("calls dashboard and agent endpoints with camelCase bodies and encoded keys", async () => {
+    const fetchMock = vi.fn<typeof fetch>(async () => mockJsonResponse({}));
+    vi.stubGlobal("fetch", fetchMock);
+    storeSession("token-123", "founder@example.com");
+
+    await httpWorkspaceApi.getDashboard("proj/1");
+    await httpWorkspaceApi.createDashboard("proj/1", { runId: "run/1" });
+    await httpWorkspaceApi.editDashboard("proj/1", {
+      baseVersionNumber: 1,
+      ops: [{ op: "set_title", title: "Founder view" }],
+    });
+    await httpWorkspaceApi.rollbackDashboard("proj/1", 1);
+    await httpWorkspaceApi.listAgentTemplates("proj/1");
+    await httpWorkspaceApi.listAgents("proj/1");
+    await httpWorkspaceApi.createAgent("proj/1", {
+      key: "pricing_scout", name: "Pricing Scout", description: "Collect pricing evidence.",
+      template: "market_research", capabilities: ["pricing_research"], focusTerms: [],
+      permissions: ["search_sources"], defaultBudget: {}, maxBudget: {},
+      maxRetries: 0, memoryScope: "task", enabled: true,
+    });
+    await httpWorkspaceApi.getAgent("proj/1", "pricing_scout");
+    await httpWorkspaceApi.createAgentVersion("proj/1", "pricing_scout", {
+      baseVersionNumber: 1,
+      config: {
+        key: "pricing_scout", name: "Pricing Scout", description: "Collect pricing evidence.",
+        template: "market_research", capabilities: ["pricing_research"], focusTerms: [],
+        permissions: ["search_sources"], defaultBudget: {}, maxBudget: {},
+        maxRetries: 0, memoryScope: "task", enabled: false,
+      },
+    });
+    await httpWorkspaceApi.rollbackAgent("proj/1", "pricing_scout", 1);
+    await httpWorkspaceApi.executeAgent("proj/1", "pricing_scout", { objective: "Compare fees" });
+    await httpWorkspaceApi.listAgentExecutions("proj/1");
+    await httpWorkspaceApi.getAgentExecution("proj/1", "exec-1");
+    await httpWorkspaceApi.cancelAgentExecution("proj/1", "exec-1");
+
+    const calls = fetchMock.mock.calls.map(([url, init]) => ({
+      url: url as string,
+      method: (init as RequestInit | undefined)?.method,
+    }));
+    expect(calls.map((call) => call.url)).toEqual([
+      "/projects/proj%2F1/dashboard",
+      "/projects/proj%2F1/dashboard",
+      "/projects/proj%2F1/dashboard/edits",
+      "/projects/proj%2F1/dashboard/rollback",
+      "/projects/proj%2F1/agent-templates",
+      "/projects/proj%2F1/agents",
+      "/projects/proj%2F1/agents",
+      "/projects/proj%2F1/agents/pricing_scout",
+      "/projects/proj%2F1/agents/pricing_scout/versions",
+      "/projects/proj%2F1/agents/pricing_scout/rollback",
+      "/projects/proj%2F1/agents/pricing_scout/execute",
+      "/projects/proj%2F1/agent-executions",
+      "/projects/proj%2F1/agent-executions/exec-1",
+      "/projects/proj%2F1/agent-executions/exec-1/cancel",
+    ]);
+    expect(calls[1].method).toBe("POST");
+    expect(calls[2].method).toBe("POST");
+    expect(fetchMock.mock.calls[2][1]?.body).toBe(
+      JSON.stringify({ baseVersionNumber: 1, ops: [{ op: "set_title", title: "Founder view" }] }),
+    );
+  });
+
+  it("stays honest in preview mode for dashboards and agents", async () => {
+    const api = createFixtureWorkspaceApi();
+    const project = await api.createProject({ name: "TrailMate" });
+
+    expect(await api.listAgentTemplates(project.id)).toEqual([]);
+    expect(await api.listAgents(project.id)).toEqual([]);
+    expect(await api.listAgentExecutions(project.id)).toEqual([]);
+    await expect(api.getDashboard(project.id)).rejects.toThrow(
+      "Preview mode: dashboards require the FastAPI backend.",
+    );
+    await expect(api.createDashboard(project.id)).rejects.toThrow(
+      "Preview mode: dashboards require the FastAPI backend.",
+    );
+    await expect(api.rollbackDashboard(project.id, 1)).rejects.toThrow(
+      "Preview mode: dashboards require the FastAPI backend.",
+    );
+    await expect(api.executeAgent(project.id, "pricing_scout")).rejects.toThrow(
+      "Preview mode: agent executions require the FastAPI backend.",
+    );
+  });
+});

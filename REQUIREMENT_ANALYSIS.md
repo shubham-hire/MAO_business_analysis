@@ -69,8 +69,21 @@ and SSE/cursor events. `INFORMATION_QUERY` replies use bounded research memory
 built from verified claims plus a deterministic source citation footer, with
 quoted source excerpts fenced as untrusted data. Profile preflight returns
 `422 research_profile_incomplete` with `missingFields`. Financial modelling,
-regulatory review, run comparison (FR-16), persistent user agents and dynamic
-dashboards remain planned for later milestones.
+regulatory review and run comparison (FR-16) remain planned for later milestones.
+
+### Milestone 3 additions
+
+Each project now has one validated, versioned dashboard rendered by fixed React
+widgets from server-frozen, evidence-bound views; conversational partial edits
+preserve untouched sections and rollback restores exact prior versions.
+Persistent user agents are versioned declarative configurations of the seven
+vetted research templates with permissions, budget ceilings, memory scope and
+capability tags; execution uses a fixed vetted tool registry with fail-closed
+permission proxies and bounded timeouts, never user-authored code. All
+`DASHBOARD_MODIFICATION` and `AGENT_*` chat intents perform real validated
+operations or honest no-change notices. Alembic/PostgreSQL, Redis workers, rate
+limiting, audit logs, richer RBAC, labelled evaluation and user-authored
+executable-tool sandboxes remain planned for M4.
 
 ## 3. Non-functional requirements
 

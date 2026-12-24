@@ -6,16 +6,39 @@ from fastapi.responses import JSONResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import Field
 
+from app.agent_builder.execution_routes import build_agent_execution_router
+from app.agent_builder.runtime import AgentExecutionInputError, AgentExecutionManager
+from app.agent_builder.routes import build_agent_builder_router
+from app.agent_builder.service import (
+    AgentAlreadyExists,
+    AgentNotFound,
+    AgentPolicyError,
+    AgentService,
+    AgentVersionConflict,
+)
 from app.agents.contracts import AgentBudget
 from app.auth import AuthService, EmailAlreadyRegistered, InvalidCredentials, RegistrationInvalid
 from app.config import (
     Settings,
+    build_agent_execution_repository,
+    build_agent_repository,
     build_auth_service,
+    build_dashboard_repository,
     build_llm_provider,
     build_repository,
     build_source_provider,
     build_workspace_service,
 )
+from app.dashboards.routes import build_dashboard_router
+from app.dashboards.service import (
+    DashboardAlreadyExists,
+    DashboardEditError,
+    DashboardNoEvidenceRun,
+    DashboardNotFound,
+    DashboardService,
+    DashboardVersionConflict,
+)
+from app.dashboards.validator import DashboardValidationError
 from app.domain.run_service import InvalidTransition, MissingReport, MissingRun, RunService
 from app.infrastructure.repository import RunRepository
 from app.orchestration.pipeline import DeterministicPipeline
@@ -106,6 +129,28 @@ def create_app(
         llm_provider=configured_llm,
     )
     app.state.workspace_service.research_service = app.state.research_service
+    app.state.dashboard_service = DashboardService(
+        app.state.workspace_service,
+        app.state.service,
+        build_dashboard_repository(app.state.settings),
+    )
+    app.state.agent_service = AgentService(
+        app.state.workspace_service,
+        build_agent_repository(app.state.settings),
+        app.state.research_service.registry,
+    )
+    app.state.agent_execution_manager = AgentExecutionManager(
+        app.state.workspace_service,
+        app.state.agent_service,
+        app.state.service,
+        build_agent_execution_repository(app.state.settings),
+        source_provider=configured_provider,
+        llm_provider=configured_llm,
+        registry=app.state.research_service.registry,
+    )
+    app.state.workspace_service.dashboard_service = app.state.dashboard_service
+    app.state.workspace_service.agent_service = app.state.agent_service
+    app.state.workspace_service.agent_execution_manager = app.state.agent_execution_manager
 
     @app.exception_handler(MissingRun)
     async def missing_run_handler(_request: Request, exc: MissingRun) -> JSONResponse:
@@ -152,6 +197,59 @@ def create_app(
             },
         )
 
+    @app.exception_handler(DashboardNotFound)
+    async def dashboard_not_found_handler(_request: Request, exc: DashboardNotFound) -> JSONResponse:
+        return JSONResponse(status_code=404, content={"error": {"code": "dashboard_not_found", "message": "This project does not have a dashboard yet.", "details": {"id": str(exc)}}})
+
+    @app.exception_handler(DashboardAlreadyExists)
+    async def dashboard_exists_handler(_request: Request, exc: DashboardAlreadyExists) -> JSONResponse:
+        return JSONResponse(status_code=409, content={"error": {"code": "dashboard_already_exists", "message": "A dashboard is already linked to this project.", "details": {}}})
+
+    @app.exception_handler(DashboardVersionConflict)
+    async def dashboard_version_conflict_handler(_request: Request, exc: DashboardVersionConflict) -> JSONResponse:
+        return JSONResponse(status_code=409, content={"error": {"code": "dashboard_version_conflict", "message": str(exc), "details": {}}})
+
+    @app.exception_handler(DashboardNoEvidenceRun)
+    async def dashboard_no_run_handler(_request: Request, exc: DashboardNoEvidenceRun) -> JSONResponse:
+        return JSONResponse(status_code=422, content={"error": {"code": "dashboard_no_evidence_run", "message": str(exc), "details": {}}})
+
+    @app.exception_handler(DashboardEditError)
+    async def dashboard_edit_error_handler(_request: Request, exc: DashboardEditError) -> JSONResponse:
+        return JSONResponse(status_code=422, content={"error": {"code": "dashboard_edit_invalid", "message": str(exc), "details": {}}})
+
+    @app.exception_handler(DashboardValidationError)
+    async def dashboard_binding_error_handler(_request: Request, exc: DashboardValidationError) -> JSONResponse:
+        return JSONResponse(status_code=422, content={"error": {"code": "dashboard_invalid_binding", "message": str(exc), "details": {}}})
+
+    @app.exception_handler(AgentNotFound)
+    async def agent_not_found_handler(_request: Request, exc: AgentNotFound) -> JSONResponse:
+        return JSONResponse(status_code=404, content={"error": {"code": "agent_not_found", "message": f"Agent '{exc.args[0]}' was not found.", "details": {}}})
+
+    @app.exception_handler(AgentAlreadyExists)
+    async def agent_exists_handler(_request: Request, exc: AgentAlreadyExists) -> JSONResponse:
+        return JSONResponse(status_code=409, content={"error": {"code": "agent_already_exists", "message": "An agent with that key already exists.", "details": {}}})
+
+    @app.exception_handler(AgentVersionConflict)
+    async def agent_version_conflict_handler(_request: Request, exc: AgentVersionConflict) -> JSONResponse:
+        return JSONResponse(status_code=409, content={"error": {"code": "agent_version_conflict", "message": str(exc), "details": {}}})
+
+    @app.exception_handler(AgentPolicyError)
+    async def agent_policy_error_handler(_request: Request, exc: AgentPolicyError) -> JSONResponse:
+        return JSONResponse(status_code=422, content={"error": {"code": "agent_policy_violation", "message": str(exc), "details": {}}})
+
+    @app.exception_handler(AgentExecutionInputError)
+    async def agent_execution_input_error_handler(_request: Request, exc: AgentExecutionInputError) -> JSONResponse:
+        return JSONResponse(
+            status_code=422,
+            content={
+                "error": {
+                    "code": "agent_execution_missing_inputs",
+                    "message": str(exc),
+                    "details": {"missingFields": exc.missing_fields or []},
+                }
+            },
+        )
+
     async def current_user_id(credentials: HTTPAuthorizationCredentials | None = Depends(_bearer_scheme)) -> str:
         token = credentials.credentials if credentials else None
         if not token:
@@ -160,6 +258,9 @@ def create_app(
 
     app.include_router(build_workspace_router(current_user_id))
     app.include_router(build_research_router(current_user_id))
+    app.include_router(build_dashboard_router(current_user_id))
+    app.include_router(build_agent_builder_router(current_user_id))
+    app.include_router(build_agent_execution_router(current_user_id))
 
     @app.get("/healthz")
     async def healthz() -> dict[str, str]:

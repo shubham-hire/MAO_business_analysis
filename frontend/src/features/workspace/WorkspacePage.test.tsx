@@ -115,6 +115,42 @@ function makeApi(overrides: Partial<WorkspaceApi> = {}): WorkspaceApi {
     }),
     getResearchEvents: vi.fn(async () => ({ events: [] })),
     streamResearchEvents: vi.fn(async () => {}),
+    getDashboard: vi.fn(async () => {
+      throw new Error("This project does not have a dashboard yet.");
+    }),
+    createDashboard: vi.fn(async () => {
+      throw new Error("Preview mode: dashboards require the FastAPI backend.");
+    }),
+    editDashboard: vi.fn(async () => {
+      throw new Error("Preview mode: dashboards require the FastAPI backend.");
+    }),
+    rollbackDashboard: vi.fn(async () => {
+      throw new Error("Preview mode: dashboards require the FastAPI backend.");
+    }),
+    listAgentTemplates: vi.fn(async () => []),
+    listAgents: vi.fn(async () => []),
+    createAgent: vi.fn(async () => {
+      throw new Error("Preview mode: persistent agents require the FastAPI backend.");
+    }),
+    getAgent: vi.fn(async () => {
+      throw new Error("Preview mode: persistent agents require the FastAPI backend.");
+    }),
+    createAgentVersion: vi.fn(async () => {
+      throw new Error("Preview mode: persistent agents require the FastAPI backend.");
+    }),
+    rollbackAgent: vi.fn(async () => {
+      throw new Error("Preview mode: persistent agents require the FastAPI backend.");
+    }),
+    executeAgent: vi.fn(async () => {
+      throw new Error("Preview mode: agent executions require the FastAPI backend.");
+    }),
+    listAgentExecutions: vi.fn(async () => []),
+    getAgentExecution: vi.fn(async () => {
+      throw new Error("Preview mode: agent executions require the FastAPI backend.");
+    }),
+    cancelAgentExecution: vi.fn(async () => {
+      throw new Error("Preview mode: agent executions require the FastAPI backend.");
+    }),
     ...overrides,
   };
 }

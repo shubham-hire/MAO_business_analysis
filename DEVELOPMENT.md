@@ -1,6 +1,6 @@
 # Development Status
 
-**Last updated:** Milestone 2 complete (Research Orchestration & Project-Linked Memory)
+**Last updated:** Milestone 3 complete (Dynamic Dashboards & Persistent Agent Builder)
 
 This document tracks what is built, what is not, the decisions behind the current
 implementation, and the next increments. It complements [`ARCHITECTURE.md`](./ARCHITECTURE.md),
@@ -275,14 +275,111 @@ tests. Final check: **209 backend tests, 68 frontend tests**; `make test`,
 [`MILESTONES.md`](./MILESTONES.md) for the complete milestone record and
 [`ARCHITECTURE.md`](./ARCHITECTURE.md) §19 for the M2 architecture.
 
-## Not yet implemented (Milestone 3+)
+## Milestone 3 — Dynamic Dashboards & Persistent Agent Builder
 
-- Persistent user-created agents, agent builder UI/API, versioned agent configs
-  and sandboxed custom tools.
-- Dynamic validated dashboard schema, reusable React renderers, conversational
-  partial edits, versioning and rollback.
-- Wiring `DASHBOARD_MODIFICATION` and `AGENT_*` intents to real executions
-  (currently honest capability notices).
+Confirmed scope: **one dashboard per project** with immutable versions; persistent
+agents are declarative, versioned configurations of the seven vetted templates
+with fail-closed permission proxies and no user-authored executable code.
+
+### Subgoal A — Dashboard contracts, builder and validation (complete)
+
+- `backend/app/dashboards/schemas.py`: strict camelCase Pydantic contracts for
+  `DashboardDocument`, ordered sections, a discriminated union of eight fixed
+  widget kinds (`rating_overview`, `metric_card`, `claim_list`,
+  `evidence_table`, `competitor_table`, `voice_themes`, `gap_list`, `note`),
+  partial edit ops, and frozen `DashboardView` presentation data. Unknown
+  fields, duplicate IDs, over-limit documents and payload/kind mismatches are
+  rejected.
+- `builder.py`: deterministic baseline generated from a terminal research run;
+  only verified numeric claims with real citations can become metric cards, and
+  an honest system note is shown when no verified claims exist.
+- `validator.py`: enforces project/owner run ownership, terminal run status,
+  verified claims and source citations; freezes resolved data per version so
+  later run retries cannot rewrite historical dashboards.
+- Tests: `test_dashboard_contracts.py` (6).
+
+### Subgoal B — Dashboard persistence, partial edits, rollback and API (complete)
+
+- `repository.py`: memory + SQLAlchemy `dashboards` / `dashboard_versions`
+  tables with backward-compatible additive `create_all`.
+- `service.py`: create baseline, transactional typed partial edits
+  (add/remove/reorder sections, add/remove/move/update/refresh widgets,
+  rename), optimistic `baseVersionNumber` conflict checks, exact rollback as a
+  new version, mutation lock and project/tenant scoping.
+- `routes.py` + `main.py`: `/projects/{project_id}/dashboard` CRUD/action routes
+  with `require_project` before body validation and structured error codes.
+- Tests: `test_dashboard_api.py` (2 HTTP/SQLite restart integration tests).
+
+### Subgoal C — Persistent agent contracts, versioning and registry API (complete)
+
+- `backend/app/agent_builder/schemas.py`, `repository.py`, `service.py`,
+  `routes.py`: workspace/organization-scoped user agents with immutable
+  versions, `baseVersionNumber` conflict checks, exact rollback, read-only
+  template-derived input/output fields, reserved built-in keys, mandatory
+  permission checks and budget ceilings enforced by `AgentRegistry`.
+- `GET /projects/{project_id}/agent-templates` publishes the vetted built-in
+  presets for the UI; all registry routes enforce tenant isolation.
+- Tests: `test_agent_builder_api.py` (3).
+
+### Subgoal D — Vetted tools, safe execution runtime and history (complete)
+
+- `tools.py`: fixed declarative `TOOL_REGISTRY`, `ToolAudit`, and fail-closed
+  `PermittedSourceProvider` / `PermittedLLMProvider` proxies. No dynamic
+  imports, eval, shell or user code; `CALL_LLM` removal forces deterministic
+  fallback and records a denial.
+- `research/execution.py`: extracted shared `StageExecutor` / `ExecutionState`
+  from the M2 orchestrator; M2 orchestration regression suite stays green.
+  `focus_terms` and `objective` genuinely influence search queries and prompts;
+  `memory_scope=project` adds bounded project profile focus.
+- `runtime.py`, `execution_repository.py`, `execution_schemas.py`,
+  `execution_routes.py`: queued/running/completed/partial/failed/cancelled
+  executions with bounded budgets/timeouts, typed artifacts, ordered events,
+  tool-audit trail, cancel/terminal guards and SQLite history.
+- Tests: `test_agent_execution.py` (4).
+
+### Subgoal E — Conversational M3 intents (complete)
+
+- `workspace/actions.py`, `action_schemas.py`, `schemas.py`, `service.py`,
+  `chat.py`, `routes.py`: `DASHBOARD_MODIFICATION` and all four `AGENT_*`
+  intents now perform real validated operations via deterministic command
+  rules and optional strict LLM proposals (`DashboardEditProposal`,
+  `AgentDraftProposal`, `AgentEditProposal`). Invalid or ambiguous requests
+  mutate nothing and say why. `ChatResponse` adds optional `dashboard`,
+  `agent` and `agentExecution` action fields; chat execution uses FastAPI
+  `BackgroundTasks`.
+- Updated intent priority so recall questions, modification focus phrases and
+  dashboard commands route correctly.
+- Tests: `test_m3_chat_actions.py` (3), plus updated
+  `test_workspace_api.py` structured-call expectation.
+
+### Subgoal F — Minimal UI, documentation and final checks (complete)
+
+- `frontend/src/features/workspace/api.ts`: M3 types, HTTP methods, template
+  preset listing and preview-only fixture rejections (no fabricated data).
+- `DashboardsPanel.tsx`: fixed React widget renderer with citations, plain-text
+  notes (no `dangerouslySetInnerHTML`), partial/gap warnings, version history
+  and exact restore.
+- `AgentsPanel.tsx`: template-backed create form, registry list, versions,
+  rollback, execution controls and tool-audit/history view.
+- `WorkspacePage.tsx`: four plain-CSS tabs (Overview / Research / Dashboard /
+  Agents), loaders, actions and chat action auto-navigation.
+- Tests: `DashboardsPanel.test.tsx` (3), `AgentsPanel.test.tsx` (3),
+  `M3Workspace.test.tsx` (2), `api.test.ts` (+2), updated
+  `WorkspacePage.test.tsx` mocks. Frontend suite: 78 passed; `typecheck`,
+  `lint`, `build` clean.
+
+## Completed: Milestone 3 — Dynamic Dashboards & Persistent Agent Builder
+
+Final verification: **227 backend tests, 78 frontend tests**; `make test`,
+`make typecheck`, `make lint`, `make build` pass. See
+[`MILESTONES.md`](./MILESTONES.md) for the full milestone record and
+[`ARCHITECTURE.md`](./ARCHITECTURE.md) §20 for the M3 architecture.
+
+## Not yet implemented (Milestone 4+)
+
+- User-authored executable custom tools in an isolated sandbox (M3 supports
+  declarative, vetted tools only; no user code runs in the backend process).
+- Multiple dashboards per project, richer manual dashboard editor widgets.
 - Run comparison (FR-16), Alembic migrations and PostgreSQL/pgvector
   verification.
 - Rate limiting, persistent audit logs, and additional RBAC roles beyond the
@@ -292,25 +389,23 @@ tests. Final check: **209 backend tests, 68 frontend tests**; `make test`,
 
 - The in-memory repositories do not survive restart; use a SQLAlchemy
   `DATABASE_URL` for persistence.
-- Live LLM replies and live search require `LLM_PROVIDER=nvidia`,
-  `NVIDIA_API_KEY`, `SOURCE_PROVIDER=tavily` and `TAVILY_API_KEY`.
-- Built-in agents execute their existing bounded prompts; task objectives and
-  focus phrases are validated, planned and traced in events, while per-task
-  custom prompt/tool configuration arrives with the persistent agent builder.
+- Live LLM replies, LLM-proposed edits and live search require
+  `LLM_PROVIDER=nvidia`, `NVIDIA_API_KEY`, `SOURCE_PROVIDER=tavily` and
+  `TAVILY_API_KEY`; offline deterministic commands and providers remain safe.
 - Financial modelling and regulatory review are surfaced as explicit gaps, not
-  dedicated agents, in this milestone.
+  dedicated agents.
 - SSE uses cursor-based polling over the persisted event table (no pub/sub yet);
   the frontend falls back to polling if streaming is unavailable.
+- Agent executions run in bounded FastAPI background tasks; durable workers
+  and crash recovery are Milestone 4.
 - The fixture frontend adapter is preview-only and clearly labelled.
 
 ## Next steps
 
-1. **Milestone 3**: dynamic dashboard schema and renderers with conversational
-   edits/versioning; persistent agent builder with versions, permissions and
-   sandboxed tools.
-2. **Milestone 4 (hardening)**: Alembic migrations, PostgreSQL/pgvector,
-   Redis-backed durable workers and SSE fan-out, rate limiting, audit logs,
-   richer RBAC, run comparison and labelled evaluation/pilot trials.
+1. **Milestone 4 (hardening)**: Alembic migrations, PostgreSQL/pgvector,
+   Redis-backed durable workers and SSE fan-out, rate limiting, persistent
+   audit logs, richer RBAC, run comparison, labelled evaluation set and pilot
+   trials.
 
 ## Commands
 
