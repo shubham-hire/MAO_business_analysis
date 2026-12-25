@@ -8,11 +8,16 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Protocol
 
-from sqlalchemy import Column, DateTime, Integer, MetaData, String, Table, Text, create_engine, delete, insert, select, update
+from sqlalchemy import delete, insert, select, update
 from sqlalchemy.engine import Engine
-from sqlalchemy.pool import StaticPool
 
 from app.agent_builder.schemas import UserAgentVersion, UserAgentVersionSummary
+from app.infrastructure.metadata import (
+    build_engine,
+    create_all,
+    user_agent_versions_table,
+    user_agents_table,
+)
 
 
 def _utc(value: datetime) -> datetime:
@@ -98,35 +103,16 @@ class MemoryAgentRepository:
         )
 
 
-_metadata = MetaData()
-_agents = Table(
-    "user_agents",
-    _metadata,
-    Column("id", String, primary_key=True),
-    Column("organization_id", String, nullable=False, index=True),
-    Column("key", String, nullable=False),
-    Column("created_at", DateTime(timezone=True), nullable=False),
-    Column("updated_at", DateTime(timezone=True), nullable=False),
-)
-_agent_versions = Table(
-    "user_agent_versions",
-    _metadata,
-    Column("agent_id", String, primary_key=True),
-    Column("version_number", Integer, primary_key=True),
-    Column("payload", Text, nullable=False),
-)
+_agents = user_agents_table
+_agent_versions = user_agent_versions_table
 
 
 class SqlAgentRepository:
     def __init__(self, database_url: str) -> None:
         if database_url == "memory":
             raise ValueError("SqlAgentRepository requires a database URL.")
-        kwargs: dict = {}
-        if database_url.startswith("sqlite"):
-            kwargs["poolclass"] = StaticPool
-            kwargs["connect_args"] = {"check_same_thread": False}
-        self._engine: Engine = create_engine(database_url, **kwargs)
-        _metadata.create_all(self._engine)
+        self._engine: Engine = build_engine(database_url)
+        create_all(self._engine)
         self._lock = asyncio.Lock()
 
     def _load(self, organization_id: str, key: str) -> AgentState | None:

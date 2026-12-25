@@ -1,11 +1,15 @@
 from __future__ import annotations
 
+import json
+import time
+
 from fastapi import BackgroundTasks, Depends, FastAPI, Query, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import Field
 
+from app.audit.service import AuditService
 from app.agent_builder.execution_routes import build_agent_execution_router
 from app.agent_builder.runtime import AgentExecutionInputError, AgentExecutionManager
 from app.agent_builder.routes import build_agent_builder_router
@@ -17,11 +21,21 @@ from app.agent_builder.service import (
     AgentVersionConflict,
 )
 from app.agents.contracts import AgentBudget
-from app.auth import AuthService, EmailAlreadyRegistered, InvalidCredentials, RegistrationInvalid
+from app.admin.routes import build_admin_router
+from app.auth import (
+    AccountNotApproved,
+    AdminRequired,
+    AuthPrincipal,
+    AuthService,
+    EmailAlreadyRegistered,
+    InvalidCredentials,
+    RegistrationInvalid,
+)
 from app.config import (
     Settings,
     build_agent_execution_repository,
     build_agent_repository,
+    build_audit_repository,
     build_auth_service,
     build_dashboard_repository,
     build_llm_provider,
@@ -44,6 +58,10 @@ from app.infrastructure.repository import RunRepository
 from app.orchestration.pipeline import DeterministicPipeline
 from app.orchestration.runner import RunRunner
 from app.providers.protocols import SourceProvider
+from app.observability.metrics import metrics
+from app.observability.routes import build_observability_router
+from app.observability.run_metrics import RunMetricRecorder
+from app.security.rate_limit import RateLimitExceeded, RateLimitService, build_rate_limiter
 from app.research.routes import build_research_router
 from app.research.service import ResearchProfileIncomplete, ResearchService
 from app.schemas import (
@@ -57,6 +75,8 @@ from app.schemas import (
     RunEvent,
     RunSummary,
 )
+from app.workers.dispatch import JobDispatcher
+from app.workers.queue import build_job_queue
 from app.workspace.routes import build_workspace_router
 from app.workspace.service import ConversationNotFound, ProjectNotFound, WorkspaceService
 
@@ -72,6 +92,8 @@ class AuthResponse(ApiModel):
     user_id: str
     email: str
     token: str
+    role: str = "user"
+    approval_status: str = "approved"
 
 
 def create_app(
@@ -96,8 +118,30 @@ def create_app(
     )
     app.state.settings = settings or Settings.from_env()
     app.state.repository = repository or build_repository(app.state.settings)
-    app.state.service = RunService(app.state.repository)
+    app.state.audit_service = AuditService(
+        build_audit_repository(app.state.settings),
+        hash_salt=app.state.settings.auth_secret,
+    )
+    app.state.rate_limit_service = RateLimitService(
+        build_rate_limiter(app.state.settings), app.state.settings
+    )
+    app.state.job_queue = build_job_queue(app.state.settings)
+    app.state.dispatcher = JobDispatcher(
+        app.state.settings, app.state.job_queue, app.state.audit_service
+    )
+    app.state.run_metrics = RunMetricRecorder(app.state.settings)
+    app.state.service = RunService(
+        app.state.repository,
+        on_finished=app.state.run_metrics.record,
+    )
+    app.state.service.audit_service = app.state.audit_service
+    if app.state.dispatcher.enabled:
+        async def _notify_run(run_id: str) -> None:
+            await app.state.job_queue.publish_event(run_id, json.dumps({"type": "changed"}))
+
+        app.state.service.event_notifier = _notify_run
     app.state.auth_service = auth_service or build_auth_service(app.state.settings)
+    app.state.auth_service.audit_service = app.state.audit_service
     configured_provider = source_provider or build_source_provider(app.state.settings)
     configured_llm = build_llm_provider(app.state.settings)
     app.state.workspace_service = workspace_service or build_workspace_service(
@@ -148,9 +192,16 @@ def create_app(
         llm_provider=configured_llm,
         registry=app.state.research_service.registry,
     )
+    for service in (
+        app.state.dashboard_service,
+        app.state.agent_service,
+        app.state.agent_execution_manager,
+    ):
+        service.audit_service = app.state.audit_service
     app.state.workspace_service.dashboard_service = app.state.dashboard_service
     app.state.workspace_service.agent_service = app.state.agent_service
     app.state.workspace_service.agent_execution_manager = app.state.agent_execution_manager
+    app.state.workspace_service.dispatcher = app.state.dispatcher
 
     @app.exception_handler(MissingRun)
     async def missing_run_handler(_request: Request, exc: MissingRun) -> JSONResponse:
@@ -175,6 +226,37 @@ def create_app(
     @app.exception_handler(RegistrationInvalid)
     async def registration_invalid_handler(_request: Request, exc: RegistrationInvalid) -> JSONResponse:
         return JSONResponse(status_code=422, content={"error": {"code": "registration_invalid", "message": str(exc), "details": {}}})
+
+    @app.exception_handler(AccountNotApproved)
+    async def account_not_approved_handler(_request: Request, exc: AccountNotApproved) -> JSONResponse:
+        return JSONResponse(status_code=403, content={"error": {"code": "account_not_approved", "message": str(exc), "details": {"status": exc.status}}})
+
+    @app.exception_handler(AdminRequired)
+    async def admin_required_handler(_request: Request, exc: AdminRequired) -> JSONResponse:
+        return JSONResponse(status_code=403, content={"error": {"code": "admin_required", "message": str(exc), "details": {}}})
+
+    @app.exception_handler(RateLimitExceeded)
+    async def rate_limit_handler(request: Request, exc: RateLimitExceeded) -> JSONResponse:
+        decision = exc.decision
+        metrics.inc("rate_limit_rejections_total", bucket=exc.bucket)
+        await app.state.audit_service.record(
+            "security.rate_limited",
+            actor_user_id=getattr(request.state, "user_id", None),
+            target_type="rate_limit",
+            outcome="denied",
+            details={"bucket": exc.bucket},
+            ip_address=request.client.host if request.client else None,
+        )
+        return JSONResponse(
+            status_code=429,
+            content={"error": {"code": "rate_limit_exceeded", "message": str(exc), "details": {"bucket": exc.bucket}}},
+            headers={
+                "Retry-After": str(max(1, int(decision.reset_at - time.time()))),
+                "X-RateLimit-Limit": str(decision.limit),
+                "X-RateLimit-Remaining": "0",
+                "X-RateLimit-Reset": str(int(decision.reset_at)),
+            },
+        )
 
     @app.exception_handler(ProjectNotFound)
     async def project_not_found_handler(_request: Request, exc: ProjectNotFound) -> JSONResponse:
@@ -250,31 +332,71 @@ def create_app(
             },
         )
 
-    async def current_user_id(credentials: HTTPAuthorizationCredentials | None = Depends(_bearer_scheme)) -> str:
+    async def current_principal(
+        request: Request,
+        response: Response,
+        credentials: HTTPAuthorizationCredentials | None = Depends(_bearer_scheme),
+    ) -> AuthPrincipal:
         token = credentials.credentials if credentials else None
         if not token:
             raise InvalidCredentials("A bearer token is required.")
-        return app.state.auth_service.verify_token(token)
+        principal = await app.state.auth_service.principal_for_token(token)
+        request.state.user_id = principal.user_id
+        if app.state.settings.rate_limit_enabled:
+            decision = await app.state.rate_limit_service.enforce(
+                request.url.path, request.method, user_id=principal.user_id
+            )
+            if decision is not None:
+                response.headers["X-RateLimit-Limit"] = str(decision.limit)
+                response.headers["X-RateLimit-Remaining"] = str(decision.remaining)
+                response.headers["X-RateLimit-Reset"] = str(int(decision.reset_at))
+        return principal
+
+    async def current_user_id(
+        principal: AuthPrincipal = Depends(current_principal),
+    ) -> str:
+        if principal.approval_status != "approved":
+            raise AccountNotApproved(principal.approval_status)
+        return principal.user_id
 
     app.include_router(build_workspace_router(current_user_id))
     app.include_router(build_research_router(current_user_id))
     app.include_router(build_dashboard_router(current_user_id))
     app.include_router(build_agent_builder_router(current_user_id))
     app.include_router(build_agent_execution_router(current_user_id))
+    app.include_router(build_admin_router(current_principal, current_user_id))
+    app.include_router(build_observability_router(current_principal))
 
     @app.get("/healthz")
     async def healthz() -> dict[str, str]:
         return {"status": "ok"}
 
+    def _client_ip(request: Request) -> str | None:
+        return request.client.host if request.client else None
+
     @app.post("/auth/register", response_model=AuthResponse, status_code=201)
-    async def register(request: AuthRequest) -> AuthResponse:
-        session = await app.state.auth_service.register(request.email, request.password)
-        return AuthResponse(user_id=session.user_id, email=session.email, token=session.token)
+    async def register(payload: AuthRequest, request: Request) -> AuthResponse:
+        if app.state.settings.rate_limit_enabled:
+            await app.state.rate_limit_service.enforce(
+                request.url.path, request.method, ip_address=_client_ip(request)
+            )
+        session = await app.state.auth_service.register(payload.email, payload.password)
+        return AuthResponse(
+            user_id=session.user_id, email=session.email, token=session.token,
+            role=session.role, approval_status=session.approval_status,
+        )
 
     @app.post("/auth/login", response_model=AuthResponse)
-    async def login(request: AuthRequest) -> AuthResponse:
-        session = await app.state.auth_service.login(request.email, request.password)
-        return AuthResponse(user_id=session.user_id, email=session.email, token=session.token)
+    async def login(payload: AuthRequest, request: Request) -> AuthResponse:
+        if app.state.settings.rate_limit_enabled:
+            await app.state.rate_limit_service.enforce(
+                request.url.path, request.method, ip_address=_client_ip(request)
+            )
+        session = await app.state.auth_service.login(payload.email, payload.password)
+        return AuthResponse(
+            user_id=session.user_id, email=session.email, token=session.token,
+            role=session.role, approval_status=session.approval_status,
+        )
 
     @app.get("/runs", response_model=list[RunSummary])
     async def list_runs(owner_id: str = Depends(current_user_id)) -> list[RunSummary]:

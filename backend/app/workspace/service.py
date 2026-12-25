@@ -68,6 +68,7 @@ class WorkspaceService:
         dashboard_service: object | None = None,
         agent_service: object | None = None,
         agent_execution_manager: object | None = None,
+        dispatcher: object | None = None,
     ) -> None:
         self.repository = repository
         self.llm_provider = llm_provider
@@ -76,6 +77,7 @@ class WorkspaceService:
         self.dashboard_service = dashboard_service
         self.agent_service = agent_service
         self.agent_execution_manager = agent_execution_manager
+        self.dispatcher = dispatcher
 
     # --- Projects -----------------------------------------------------------
 
@@ -244,6 +246,7 @@ class WorkspaceService:
                     agent_service=self.agent_service,
                     agent_execution_manager=self.agent_execution_manager,
                     background_tasks=background_tasks,
+                    dispatcher=self.dispatcher,
                 ),
                 self.llm_provider,
             )

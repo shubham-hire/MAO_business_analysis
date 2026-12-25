@@ -13,10 +13,19 @@ import json
 from datetime import datetime, timezone
 from typing import Protocol
 
-from sqlalchemy import Column, DateTime, Float, Integer, MetaData, String, Table, Text, create_engine, insert, select, update
+from sqlalchemy import insert, select, update
 from sqlalchemy.engine import Engine
-from sqlalchemy.pool import StaticPool
 
+from app.infrastructure.metadata import (
+    build_engine,
+    conversations_table,
+    create_all,
+    messages_table,
+    organization_members_table,
+    organizations_table,
+    product_profiles_table,
+    projects_table,
+)
 from app.workspace.schemas import Conversation, ConversationIntent, Message, ProductProfile, Project
 
 
@@ -164,69 +173,12 @@ class MemoryWorkspaceRepository:
             return [message.model_copy(deep=True) for message in self._messages.get(conversation_id, [])]
 
 
-_metadata = MetaData()
-_organizations = Table(
-    "organizations",
-    _metadata,
-    Column("id", String, primary_key=True),
-    Column("name", String, nullable=False),
-    Column("created_at", DateTime(timezone=True), nullable=False),
-)
-_organization_members = Table(
-    "organization_members",
-    _metadata,
-    Column("organization_id", String, primary_key=True),
-    Column("user_id", String, primary_key=True),
-    Column("role", String, nullable=False),
-    Column("created_at", DateTime(timezone=True), nullable=False),
-)
-_projects = Table(
-    "projects",
-    _metadata,
-    Column("id", String, primary_key=True),
-    Column("organization_id", String, nullable=False, index=True),
-    Column("created_by", String, nullable=False),
-    Column("name", String, nullable=False),
-    Column("created_at", DateTime(timezone=True), nullable=False),
-    Column("updated_at", DateTime(timezone=True), nullable=False),
-)
-_product_profiles = Table(
-    "product_profiles",
-    _metadata,
-    Column("project_id", String, primary_key=True),
-    Column("product_name", String, nullable=True),
-    Column("product_description", Text, nullable=False),
-    Column("target_customer", String, nullable=False),
-    Column("region", String, nullable=False),
-    Column("price_minimum", Float, nullable=True),
-    Column("price_maximum", Float, nullable=True),
-    Column("price_currency", String, nullable=True),
-    Column("competitors", Text, nullable=False),
-    Column("additional_context", Text, nullable=True),
-    Column("updated_at", DateTime(timezone=True), nullable=False),
-)
-_conversations = Table(
-    "conversations",
-    _metadata,
-    Column("id", String, primary_key=True),
-    Column("project_id", String, nullable=False, index=True),
-    Column("title", String, nullable=False),
-    Column("summary", Text, nullable=False),
-    Column("created_at", DateTime(timezone=True), nullable=False),
-    Column("updated_at", DateTime(timezone=True), nullable=False),
-)
-_messages = Table(
-    "messages",
-    _metadata,
-    Column("seq", Integer, primary_key=True, autoincrement=True),
-    Column("id", String, nullable=False, unique=True, index=True),
-    Column("conversation_id", String, nullable=False, index=True),
-    Column("role", String, nullable=False),
-    Column("content", Text, nullable=False),
-    Column("intent", String, nullable=True),
-    Column("provider", String, nullable=True),
-    Column("created_at", DateTime(timezone=True), nullable=False),
-)
+_organizations = organizations_table
+_organization_members = organization_members_table
+_projects = projects_table
+_product_profiles = product_profiles_table
+_conversations = conversations_table
+_messages = messages_table
 
 
 def _profile_values(project_id: str, profile: ProductProfile, updated_at: datetime) -> dict:
@@ -271,12 +223,8 @@ class SqlWorkspaceRepository:
     def __init__(self, database_url: str) -> None:
         if database_url == "memory":
             raise ValueError("SqlWorkspaceRepository requires a database URL.")
-        kwargs: dict = {}
-        if database_url.startswith("sqlite"):
-            kwargs["poolclass"] = StaticPool
-            kwargs["connect_args"] = {"check_same_thread": False}
-        self._engine: Engine = create_engine(database_url, **kwargs)
-        _metadata.create_all(self._engine)
+        self._engine: Engine = build_engine(database_url)
+        create_all(self._engine)
         self._lock = asyncio.Lock()
 
     async def ensure_personal_organization(self, user_id: str) -> str:

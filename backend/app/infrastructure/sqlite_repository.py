@@ -4,10 +4,10 @@ import asyncio
 import json
 from datetime import datetime
 
-from sqlalchemy import Column, Integer, MetaData, String, Table, create_engine, select
-from sqlalchemy.pool import StaticPool
+from sqlalchemy import select
 
 from app.domain.run_snapshot import RunSnapshot
+from app.infrastructure.metadata import build_engine, create_all, events_table, runs_table
 from app.research.schemas import ResearchPlan, ResearchRequest, ResearchTaskState
 from app.schemas import (
     AssessmentArtifact,
@@ -25,22 +25,8 @@ from app.schemas import (
     StageSnapshot,
 )
 
-_runs_table = Table(
-    "runs",
-    MetaData(),
-    Column("id", String, primary_key=True),
-    Column("owner_id", String, nullable=False, index=True),
-    Column("snapshot", String, nullable=False),
-)
-_events_table = Table(
-    "events",
-    _runs_table.metadata,
-    # seq is the surrogate primary key: SQLite only autoincrements an integer PK.
-    Column("seq", Integer, primary_key=True, autoincrement=True),
-    Column("id", String, nullable=False, index=True),
-    Column("run_id", String, nullable=False, index=True),
-    Column("payload", String, nullable=False),
-)
+_runs_table = runs_table
+_events_table = events_table
 
 
 def _dump_model(value) -> dict | None:
@@ -120,13 +106,9 @@ class SqliteRunRepository:
     """
 
     def __init__(self, database_url: str) -> None:
-        kwargs: dict = {}
-        if database_url.startswith("sqlite"):
-            # A shared single connection keeps :memory: databases alive across calls.
-            kwargs["poolclass"] = StaticPool
-            kwargs["connect_args"] = {"check_same_thread": False}
-        self._engine = create_engine(database_url, **kwargs)
-        _runs_table.metadata.create_all(self._engine)
+        # A shared single connection keeps :memory: databases alive across calls.
+        self._engine = build_engine(database_url)
+        create_all(self._engine)
         self._lock = asyncio.Lock()
 
     async def create(self, run: RunSnapshot) -> None:

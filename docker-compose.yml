@@ -1,40 +1,91 @@
+x-backend-env: &backend-env
+  SOURCE_PROVIDER: ${SOURCE_PROVIDER:-offline}
+  LLM_PROVIDER: ${LLM_PROVIDER:-offline}
+  TAVILY_API_KEY: ${TAVILY_API_KEY:-}
+  TAVILY_PROJECT_ID: ${TAVILY_PROJECT_ID:-}
+  TAVILY_SEARCH_DEPTH: ${TAVILY_SEARCH_DEPTH:-advanced}
+  TAVILY_MAX_RESULTS: ${TAVILY_MAX_RESULTS:-5}
+  TAVILY_MAX_QUERIES_PER_STAGE: ${TAVILY_MAX_QUERIES_PER_STAGE:-2}
+  TAVILY_TIMEOUT_SECONDS: ${TAVILY_TIMEOUT_SECONDS:-30}
+  TAVILY_INCLUDE_RAW_CONTENT: ${TAVILY_INCLUDE_RAW_CONTENT:-true}
+  MARKET_AGENT_MAX_ITERATIONS: ${MARKET_AGENT_MAX_ITERATIONS:-2}
+  MARKET_AGENT_MAX_QUERIES: ${MARKET_AGENT_MAX_QUERIES:-4}
+  MARKET_AGENT_MAX_MODEL_CALLS: ${MARKET_AGENT_MAX_MODEL_CALLS:-4}
+  MARKET_AGENT_MAX_SOURCES: ${MARKET_AGENT_MAX_SOURCES:-10}
+  MARKET_AGENT_TIMEOUT_SECONDS: ${MARKET_AGENT_TIMEOUT_SECONDS:-120}
+  CUSTOMER_AGENT_MAX_ITERATIONS: ${CUSTOMER_AGENT_MAX_ITERATIONS:-2}
+  CUSTOMER_AGENT_MAX_QUERIES: ${CUSTOMER_AGENT_MAX_QUERIES:-4}
+  CUSTOMER_AGENT_MAX_MODEL_CALLS: ${CUSTOMER_AGENT_MAX_MODEL_CALLS:-4}
+  CUSTOMER_AGENT_MAX_SOURCES: ${CUSTOMER_AGENT_MAX_SOURCES:-10}
+  CUSTOMER_AGENT_TIMEOUT_SECONDS: ${CUSTOMER_AGENT_TIMEOUT_SECONDS:-120}
+  NVIDIA_API_KEY: ${NVIDIA_API_KEY:-}
+  NVIDIA_MODEL: ${NVIDIA_MODEL:-nvidia/nemotron-3.5-bolt-e4b}
+  NVIDIA_BASE_URL: ${NVIDIA_BASE_URL:-https://integrate.api.nvidia.com/v1}
+  NVIDIA_TIMEOUT_SECONDS: ${NVIDIA_TIMEOUT_SECONDS:-60}
+  NVIDIA_MAX_RETRIES: ${NVIDIA_MAX_RETRIES:-2}
+  DATABASE_URL: postgresql+psycopg://tracer:tracer_local_only@postgres:5432/tracer
+  REDIS_URL: redis://redis:6379/0
+  WORKER_MODE: redis
+  WORKER_MAX_CONCURRENT: ${WORKER_MAX_CONCURRENT:-2}
+  WORKER_VISIBILITY_TIMEOUT_SECONDS: ${WORKER_VISIBILITY_TIMEOUT_SECONDS:-120}
+  AUTH_SECRET: ${AUTH_SECRET:-}
+  AUTH_TOKEN_HOURS: ${AUTH_TOKEN_HOURS:-24}
+  ADMIN_EMAILS: ${ADMIN_EMAILS:-}
+  REQUIRE_APPROVAL: ${REQUIRE_APPROVAL:-false}
+  RATE_LIMIT_ENABLED: ${RATE_LIMIT_ENABLED:-true}
+
 services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: tracer
+      POSTGRES_PASSWORD: tracer_local_only
+      POSTGRES_DB: tracer
+    volumes:
+      - pg-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U tracer -d tracer"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
   backend:
     build:
       context: .
       dockerfile: backend/Dockerfile
     ports:
       - "8000:8000"
-    environment:
-      SOURCE_PROVIDER: ${SOURCE_PROVIDER:-offline}
-      LLM_PROVIDER: ${LLM_PROVIDER:-offline}
-      TAVILY_API_KEY: ${TAVILY_API_KEY:-}
-      TAVILY_PROJECT_ID: ${TAVILY_PROJECT_ID:-}
-      TAVILY_SEARCH_DEPTH: ${TAVILY_SEARCH_DEPTH:-advanced}
-      TAVILY_MAX_RESULTS: ${TAVILY_MAX_RESULTS:-5}
-      TAVILY_MAX_QUERIES_PER_STAGE: ${TAVILY_MAX_QUERIES_PER_STAGE:-2}
-      TAVILY_TIMEOUT_SECONDS: ${TAVILY_TIMEOUT_SECONDS:-30}
-      TAVILY_INCLUDE_RAW_CONTENT: ${TAVILY_INCLUDE_RAW_CONTENT:-true}
-      MARKET_AGENT_MAX_ITERATIONS: ${MARKET_AGENT_MAX_ITERATIONS:-2}
-      MARKET_AGENT_MAX_QUERIES: ${MARKET_AGENT_MAX_QUERIES:-4}
-      MARKET_AGENT_MAX_MODEL_CALLS: ${MARKET_AGENT_MAX_MODEL_CALLS:-4}
-      MARKET_AGENT_MAX_SOURCES: ${MARKET_AGENT_MAX_SOURCES:-10}
-      MARKET_AGENT_TIMEOUT_SECONDS: ${MARKET_AGENT_TIMEOUT_SECONDS:-120}
-      CUSTOMER_AGENT_MAX_ITERATIONS: ${CUSTOMER_AGENT_MAX_ITERATIONS:-2}
-      CUSTOMER_AGENT_MAX_QUERIES: ${CUSTOMER_AGENT_MAX_QUERIES:-4}
-      CUSTOMER_AGENT_MAX_MODEL_CALLS: ${CUSTOMER_AGENT_MAX_MODEL_CALLS:-4}
-      CUSTOMER_AGENT_MAX_SOURCES: ${CUSTOMER_AGENT_MAX_SOURCES:-10}
-      CUSTOMER_AGENT_TIMEOUT_SECONDS: ${CUSTOMER_AGENT_TIMEOUT_SECONDS:-120}
-      NVIDIA_API_KEY: ${NVIDIA_API_KEY:-}
-      NVIDIA_MODEL: ${NVIDIA_MODEL:-nvidia/nemotron-3.5-bolt-e4b}
-      NVIDIA_BASE_URL: ${NVIDIA_BASE_URL:-https://integrate.api.nvidia.com/v1}
-      NVIDIA_TIMEOUT_SECONDS: ${NVIDIA_TIMEOUT_SECONDS:-60}
-      NVIDIA_MAX_RETRIES: ${NVIDIA_MAX_RETRIES:-2}
-      DATABASE_URL: ${DATABASE_URL:-sqlite:////data/runs.db}
-      AUTH_SECRET: ${AUTH_SECRET:-}
-      AUTH_TOKEN_HOURS: ${AUTH_TOKEN_HOURS:-24}
+    environment: *backend-env
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    command: >
+      sh -c "cd backend && alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000"
     volumes:
       - backend-data:/data
+
+  worker:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    environment: *backend-env
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    command: >
+      sh -c "cd backend && python -m app.worker"
 
   frontend:
     build:
@@ -46,3 +97,7 @@ services:
       - backend
     ports:
       - "4173:4173"
+
+volumes:
+  backend-data:
+  pg-data:

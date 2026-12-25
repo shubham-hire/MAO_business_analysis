@@ -28,6 +28,20 @@ def _service(request: Request) -> ResearchService:
     return request.app.state.research_service
 
 
+async def _queue_research_run(
+    request: Request,
+    background_tasks: BackgroundTasks,
+    project_id: str,
+    run_id: str,
+    user_id: str,
+) -> None:
+    dispatcher = getattr(request.app.state, "dispatcher", None)
+    if dispatcher is not None and getattr(dispatcher, "enabled", False):
+        await dispatcher.enqueue_research_run(run_id, user_id, project_id=project_id)
+        return
+    background_tasks.add_task(_service(request).execute, project_id, run_id, user_id)
+
+
 def build_research_router(
     get_current_user_id: Callable[..., Awaitable[str]],
 ) -> APIRouter:
@@ -96,7 +110,7 @@ def build_research_router(
     ) -> ResearchRunSummary:
         service = _service(request)
         result = await service.confirm_run(project_id, run_id, user_id, payload)
-        background_tasks.add_task(service.execute, project_id, run_id, user_id)
+        await _queue_research_run(request, background_tasks, project_id, run_id, user_id)
         return result
 
     @router.post(
@@ -127,7 +141,7 @@ def build_research_router(
     ) -> ResearchRunSummary:
         service = _service(request)
         result = await service.retry_run(project_id, run_id, user_id)
-        background_tasks.add_task(service.execute, project_id, run_id, user_id)
+        await _queue_research_run(request, background_tasks, project_id, run_id, user_id)
         return result
 
     @router.get(
@@ -173,6 +187,15 @@ def build_research_router(
         await service.get_run(project_id, run_id, user_id)
         cursor = after or request.headers.get("last-event-id")
 
+        dispatcher = getattr(request.app.state, "dispatcher", None)
+        queue = getattr(request.app.state, "job_queue", None)
+        notifications = (
+            queue.subscribe_events(run_id).__aiter__()
+            if dispatcher is not None and getattr(dispatcher, "enabled", False)
+            and queue is not None and hasattr(queue, "subscribe_events")
+            else None
+        )
+
         async def iterator() -> AsyncIterator[str]:
             started = asyncio.get_running_loop().time()
             idle_polls = 0
@@ -209,7 +232,16 @@ def build_research_router(
                 if idle_polls >= HEARTBEAT_EVERY_POLLS:
                     idle_polls = 0
                     yield ": heartbeat\n\n"
-                await asyncio.sleep(POLL_INTERVAL_SECONDS)
+                if notifications is not None:
+                    try:
+                        await asyncio.wait_for(
+                            anext(notifications),
+                            timeout=POLL_INTERVAL_SECONDS * HEARTBEAT_EVERY_POLLS,
+                        )
+                    except (StopAsyncIteration, asyncio.TimeoutError):
+                        pass
+                else:
+                    await asyncio.sleep(POLL_INTERVAL_SECONDS)
 
         return StreamingResponse(
             iterator(),

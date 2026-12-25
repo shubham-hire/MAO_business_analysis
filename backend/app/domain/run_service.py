@@ -1,9 +1,11 @@
 from __future__ import annotations
 
 import asyncio
+from collections.abc import Awaitable, Callable
 from datetime import datetime, timezone
 from uuid import uuid4
 
+from app.audit.emitter import AuditEmitter
 from app.domain.run_snapshot import STAGE_NAMES, RunSnapshot
 from app.domain.run_state import InvalidTransition, transition
 from app.infrastructure.repository import RunRepository
@@ -44,12 +46,24 @@ class MissingReport(Exception):
     pass
 
 
-class RunService:
-    def __init__(self, repository: RunRepository) -> None:
+class RunService(AuditEmitter):
+    def __init__(
+        self,
+        repository: RunRepository,
+        *,
+        event_notifier: Callable[[str], Awaitable[None]] | None = None,
+        on_finished: Callable[[object, str], Awaitable[None]] | None = None,
+    ) -> None:
         self.repository = repository
+        self.event_notifier = event_notifier
+        self.on_finished = on_finished
         # Guards read-modify-write mutations against interleaving when parallel
         # research tasks and a concurrent cancel request touch the same run.
         self._lock = asyncio.Lock()
+
+    async def _notify(self, run_id: str) -> None:
+        if self.event_notifier is not None:
+            await self.event_notifier(run_id)
 
     async def create_planned_run(
         self,
@@ -95,6 +109,10 @@ class RunService:
             owner_id,
             "Market definition proposed; research plan ready for confirmation.",
         )
+        await self._audit(
+            "run.created", actor_user_id=owner_id, target_type="run", target_id=run.id,
+            project_id=project_id, details={"origin": request.origin, "objective": request.objective},
+        )
         return self._summary(run)
 
     async def create_run(self, intake: ProductIntake, owner_id: str) -> RunSummary:
@@ -117,6 +135,10 @@ class RunService:
         )
         await self.repository.create(run)
         await self._change_status(run, RunStatus.AWAITING_MARKET_CONFIRMATION, owner_id, "Market definition proposed.")
+        await self._audit(
+            "run.created", actor_user_id=owner_id, target_type="run", target_id=run_id,
+            details={"origin": "briefs"},
+        )
         return self._summary(run)
 
     async def list_runs(self, owner_id: str, project_id: str | None = None) -> list[RunSummary]:
@@ -150,6 +172,10 @@ class RunService:
             run.proposed_market_definition = definition
             run.market_definition = definition.category
             await self._change_status(run, RunStatus.QUEUED, owner_id, "Market definition confirmed; run queued.")
+            await self._audit(
+                "run.confirmed", actor_user_id=owner_id, target_type="run", target_id=run_id,
+                project_id=project_id, details={"category": definition.category},
+            )
             return self._summary(run)
 
     async def append_warning(self, run_id: str, owner_id: str, warning: RunWarning) -> None:
@@ -219,6 +245,10 @@ class RunService:
                 task.model_call_count = 0
                 task.budget_exhausted = False
             await self._change_status(run, RunStatus.QUEUED, owner_id, "Run re-queued for a fresh research attempt.")
+            await self._audit(
+                "run.retried", actor_user_id=owner_id, target_type="run", target_id=run_id,
+                project_id=project_id,
+            )
             return self._summary(run)
 
     async def cancel_run(
@@ -257,6 +287,11 @@ class RunService:
             )
             run.updated_at = timestamp
             await self.repository.save(run)
+            await self._audit(
+                "run.cancelled", actor_user_id=actor if actor != "system" else None,
+                actor_role=actor, target_type="run", target_id=run_id,
+                project_id=project_id, details={"reason": reason},
+            )
             return self._summary(run)
 
     async def update_task_state(
@@ -325,6 +360,7 @@ class RunService:
             run.events.append(event)
             run.updated_at = timestamp
             await self.repository.save(run)
+            await self._notify(run.id)
             return task.model_copy()
 
     async def record_research_event(
@@ -360,6 +396,7 @@ class RunService:
             run.events.append(event)
             run.updated_at = timestamp
             await self.repository.save(run)
+            await self._notify(run.id)
             return event
 
     async def _change_status(self, run: RunSnapshot, target: RunStatus, actor: str, message: str) -> None:
@@ -378,6 +415,7 @@ class RunService:
             )
         )
         await self.repository.save(run)
+        await self._notify(run.id)
 
     async def start_running(
         self, run_id: str, owner_id: str, *, project_id: str | None = None
@@ -440,6 +478,12 @@ class RunService:
         if not any(warning.message == message for warning in run.warnings):
             run.warnings.append(RunWarning(stage=active_stage.name if active_stage else None, message=message))
         await self._change_status(run, RunStatus.FAILED, "system", message)
+        await self._audit(
+            "run.failed", target_type="run", target_id=run_id, project_id=project_id,
+            actor_role="system", details={"message": message, "error_code": error_code},
+        )
+        if self.on_finished is not None:
+            await self.on_finished(self._detail(run), run.owner_id)
         return self._summary(run)
 
     async def finish_pipeline(
@@ -564,6 +608,12 @@ class RunService:
                 if warning not in {item.message for item in run.warnings}:
                     run.warnings.append(RunWarning(message=warning))
         await self._change_status(run, target, "system", f"Research pipeline {target.value}.")
+        await self._audit(
+            "run.finished", target_type="run", target_id=run_id, project_id=project_id,
+            actor_role="system", details={"status": target.value},
+        )
+        if self.on_finished is not None:
+            await self.on_finished(self._detail(run), run.owner_id)
         return self._summary(run)
 
     @staticmethod

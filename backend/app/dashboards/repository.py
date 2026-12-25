@@ -8,11 +8,16 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Protocol
 
-from sqlalchemy import Column, DateTime, Integer, MetaData, String, Table, Text, create_engine, delete, insert, select, update
+from sqlalchemy import delete, insert, select, update
 from sqlalchemy.engine import Engine
-from sqlalchemy.pool import StaticPool
 
 from app.dashboards.schemas import DashboardVersion, DashboardVersionSummary
+from app.infrastructure.metadata import (
+    build_engine,
+    create_all,
+    dashboard_versions_table,
+    dashboards_table,
+)
 
 
 def _utc(value: datetime) -> datetime:
@@ -97,35 +102,16 @@ class MemoryDashboardRepository:
         )
 
 
-_metadata = MetaData()
-_dashboards = Table(
-    "dashboards",
-    _metadata,
-    Column("id", String, primary_key=True),
-    Column("project_id", String, nullable=False, unique=True, index=True),
-    Column("owner_id", String, nullable=False, index=True),
-    Column("created_at", DateTime(timezone=True), nullable=False),
-    Column("updated_at", DateTime(timezone=True), nullable=False),
-)
-_dashboard_versions = Table(
-    "dashboard_versions",
-    _metadata,
-    Column("dashboard_id", String, primary_key=True),
-    Column("version_number", Integer, primary_key=True),
-    Column("payload", Text, nullable=False),
-)
+_dashboards = dashboards_table
+_dashboard_versions = dashboard_versions_table
 
 
 class SqlDashboardRepository:
     def __init__(self, database_url: str) -> None:
         if database_url == "memory":
             raise ValueError("SqlDashboardRepository requires a database URL.")
-        kwargs: dict = {}
-        if database_url.startswith("sqlite"):
-            kwargs["poolclass"] = StaticPool
-            kwargs["connect_args"] = {"check_same_thread": False}
-        self._engine: Engine = create_engine(database_url, **kwargs)
-        _metadata.create_all(self._engine)
+        self._engine: Engine = build_engine(database_url)
+        create_all(self._engine)
         self._lock = asyncio.Lock()
 
     def _load(self, project_id: str, owner_id: str) -> DashboardState | None:

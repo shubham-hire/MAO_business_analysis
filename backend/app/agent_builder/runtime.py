@@ -24,6 +24,7 @@ from app.agent_builder.execution_schemas import (
 )
 from app.agent_builder.service import AgentService, builtin_for_template
 from app.agent_builder.tools import PermittedLLMProvider, PermittedSourceProvider, ToolAudit
+from app.audit.emitter import AuditEmitter
 from app.agents.contracts import AgentBudget
 from app.domain.run_service import MissingRun, RunService
 from app.domain.run_snapshot import RunSnapshot
@@ -65,7 +66,7 @@ def _now() -> datetime:
     return datetime.now(timezone.utc)
 
 
-class AgentExecutionManager:
+class AgentExecutionManager(AuditEmitter):
     def __init__(
         self,
         workspace_service: WorkspaceService,
@@ -209,6 +210,11 @@ class AgentExecutionManager:
         )
         self._emit(state, "execution.queued", f"Agent '{config.key}' queued for execution.")
         await self.repository.create(state)
+        await self._audit(
+            "agent.execution_queued", actor_user_id=user_id, target_type="agent_execution",
+            target_id=state.id, project_id=project_id,
+            details={"agent_key": config.key, "version": state.agent_version_number},
+        )
         return state.detail()
 
     async def cancel_execution(self, project_id: str, user_id: str, execution_id: str) -> AgentExecutionDetail:
@@ -223,6 +229,10 @@ class AgentExecutionManager:
             state.completed_at = _now()
             self._emit(state, "execution.cancelled", "Agent execution cancelled.")
             await self.repository.save(state)
+            await self._audit(
+                "agent.execution_cancelled", actor_user_id=user_id, target_type="agent_execution",
+                target_id=state.id, project_id=project_id,
+            )
             return state.detail()
 
     async def execute(self, execution_id: str, project_id: str, user_id: str) -> None:
@@ -331,6 +341,11 @@ class AgentExecutionManager:
                 )
             self._emit(current, f"execution.{status.value}", warning or f"Agent execution {status.value}.")
             await self.repository.save(current)
+            await self._audit(
+                "agent.execution_finished", actor_role="system",
+                target_type="agent_execution", target_id=current.id,
+                project_id=project_id, details={"status": status.value, "warning": warning},
+            )
 
     async def _prepare_inputs(
         self,

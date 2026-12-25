@@ -1,6 +1,6 @@
 # Development Status
 
-**Last updated:** Milestone 3 complete (Dynamic Dashboards & Persistent Agent Builder)
+**Last updated:** Milestone 4 — Subgoal E complete (Rate limiting & durable workers)
 
 This document tracks what is built, what is not, the decisions behind the current
 implementation, and the next increments. It complements [`ARCHITECTURE.md`](./ARCHITECTURE.md),
@@ -400,12 +400,89 @@ Final verification: **227 backend tests, 78 frontend tests**; `make test`,
   and crash recovery are Milestone 4.
 - The fixture frontend adapter is preview-only and clearly labelled.
 
+## Milestone 4 — Production Hardening & Evaluation (in progress)
+
+Confirmed scope: local PostgreSQL + Redis + worker services; self-registration
+approved by default with approval opt-in; live external evaluation calls off by
+default; **automatic isolated sandbox** for user-authored executable tools in
+addition to the vetted declarative tool registry.
+
+### Subgoal A — Shared metadata & additive Alembic migrations (complete)
+
+- `backend/app/infrastructure/metadata.py`: single SQLAlchemy `MetaData` owning
+  all M0–M3 baseline tables (exact legacy column definitions) plus additive M4
+  hardening tables (`audit_logs`, `rate_limit_overrides`, `worker_jobs`,
+  `run_metrics`, `analytics_events`, `evaluation_runs`, `evaluation_results`,
+  `sandbox_tools`, `sandbox_executions`). All repositories now import their
+  tables from this module; `DATABASE_URL=memory` behavior is unchanged.
+- `backend/alembic.ini`, `backend/migrations/`: `0001_baseline` adopts legacy
+  schemas (`alembic stamp 0001_baseline`), `0002_hardening` adds RBAC columns and
+  hardening tables, `0003_pgvector` provisions `evidence_embeddings` only on
+  PostgreSQL. All revisions are additive-only; no drop/delete operations.
+- Pinned `alembic==1.14.1`, `redis==5.2.1`, `psycopg[binary]==3.2.3` in
+  requirements; added M4 DB/worker config to `Settings` and `.env.example`.
+- Tests: `test_migrations.py` (4: fresh upgrade + idempotency, legacy stamp with
+  preserved rows, non-destructive assertion, SQLite pgvector no-op). Full
+  backend suite: 231 passed; frontend: 78 passed.
+
+### Subgoal B — Persistent audit logs (complete)
+
+- `backend/app/audit/`: `AuditRecord` + recursive `redact()` (passwords, tokens,
+  secrets, API keys, authorization headers, long strings/list caps), append-only
+  memory/SQL repositories, `AuditService` with salted IP hashing.
+- `AuditEmitter` mixin attached to `AuthService`, `RunService`,
+  `DashboardService`, `AgentService` and `AgentExecutionManager`; emits auth,
+  run, dashboard, agent and execution events with secret-free details.
+- Tests: `test_audit.py` (3: redaction, filters/SQL persistence/append-only,
+  HTTP action coverage). Backend: 234 passed.
+
+### Subgoal C — RBAC, approval status & JWT rotation (complete)
+
+- `AuthService`/`UserRepository` extended with `role`, `approval_status`,
+  `created_at`, `AuthPrincipal`, `ADMIN_EMAILS` bootstrap, `REQUIRE_APPROVAL`
+  opt-in (self-registration approved by default), `AUTH_PREVIOUS_SECRETS`
+  rotation grace, and fresh role/status checks on every request.
+- `backend/app/admin/routes.py`: `/admin/users`, `/admin/users/{id}/approval`,
+  `/admin/audit-logs`, `/admin/usage`, `/admin/health` plus owner-scoped
+  `/projects/{id}/audit-logs`; `403 account_not_approved` / `403 admin_required`
+  with `security.permission_denied` audit events. `backend/scripts/make_admin.py`
+  CLI for explicit admin bootstrap.
+- Tests: `test_rbac.py` (3: approval workflow/admin/audit, rotation & revocation,
+  default approved registration). Backend: 237 passed; frontend: 78 passed.
+
+### Subgoal D — Rate limiting (complete)
+
+- `backend/app/security/rate_limit.py`: sliding-window `MemoryRateLimiter` and
+  atomic Redis Lua `RedisRateLimiter`, `RateLimitService` with per-path buckets
+  (`api`, `chat`, `dashboard`, `runs`, `agent_exec`, `auth`) and env-tunable
+  limits. Bearer routes enforce per-user limits in `current_principal`; auth
+  routes use client IP. `429 rate_limit_exceeded` includes `Retry-After` and
+  `X-RateLimit-*` headers and emits `security.rate_limited` audit events.
+  Health endpoints are exempt.
+- Tests: `test_rate_limit.py` (5). Backend: 242 passed.
+
+### Subgoal E — Durable Redis workers, recovery & SSE fan-out (complete)
+
+- `backend/app/workers/`: `WorkerJobRecord` + memory/SQL `WorkerJobRepository`
+  with unique idempotency keys, lease/heartbeat/expiry tracking; `InMemoryJobQueue`
+  and `RedisStreamJobQueue` (Streams consumer groups, `XACK`, dead-letter
+  stream, event notification stream); `JobDispatcher` and `WorkerLoop`
+  (`python -m app.worker`) with stale-lease recovery and audit events.
+- `RunService.event_notifier` publishes change notifications in Redis mode;
+  `research/routes.py` SSE waits on Redis notifications (with heartbeats and
+  deterministic `event: done`) while the DB event table remains the ordered
+  source of truth; inline mode keeps existing DB polling and BackgroundTasks.
+- `docker-compose.yml` now runs local PostgreSQL 16, Redis 7, `backend`
+  (applies `alembic upgrade head` on start), `worker`, and `frontend`.
+- Tests: `test_worker_queue.py` (5: queue ack/idempotency/fail, stale lease
+  recovery, worker dispatch, Redis stream API + pub/sub, HTTP Redis-mode
+  enqueue + worker execution + SSE). Backend: 247 passed; frontend: 78 passed.
+
 ## Next steps
 
-1. **Milestone 4 (hardening)**: Alembic migrations, PostgreSQL/pgvector,
-   Redis-backed durable workers and SSE fan-out, rate limiting, persistent
-   audit logs, richer RBAC, run comparison, labelled evaluation set and pilot
-   trials.
+1. **M4-F/G**: telemetry/ops and prompt-injection defenses.
+2. **M4-H/I/J**: run comparison, labelled evaluation + blind baseline, pilot
+   trials, and automatic sandbox for user-authored tools.
 
 ## Commands
 

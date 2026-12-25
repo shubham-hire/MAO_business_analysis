@@ -7,6 +7,7 @@ import uuid
 from datetime import datetime, timezone
 
 from app.agent_builder.repository import AgentRepository, AgentState
+from app.audit.emitter import AuditEmitter
 from app.agent_builder.schemas import (
     UserAgentConfig,
     UserAgentCreate,
@@ -97,7 +98,7 @@ def validate_config(config: UserAgentConfig, registry: AgentRegistry | None = No
             raise AgentPolicyError(f"defaultBudget.{field_name} cannot exceed maxBudget.{field_name}.")
 
 
-class AgentService:
+class AgentService(AuditEmitter):
     def __init__(
         self,
         workspace_service: WorkspaceService,
@@ -192,6 +193,10 @@ class AgentService:
                 versions=[version],
             )
             await self.repository.create(state)
+            await self._audit(
+                "agent.created", actor_user_id=user_id, target_type="agent",
+                target_id=config.key, details={"template": config.template.value, "version": 1},
+            )
             return self._detail(state)
 
     async def create_version(
@@ -227,6 +232,10 @@ class AgentService:
             state.versions.append(version)
             state.updated_at = timestamp
             await self.repository.save(state)
+            await self._audit(
+                "agent.versioned", actor_user_id=user_id, target_type="agent",
+                target_id=key, details={"version": version.version_number, "summary": version.summary},
+            )
             return self._detail(state)
 
     async def rollback(
@@ -259,6 +268,10 @@ class AgentService:
             state.versions.append(version)
             state.updated_at = timestamp
             await self.repository.save(state)
+            await self._audit(
+                "agent.rolled_back", actor_user_id=user_id, target_type="agent",
+                target_id=key, details={"version": version.version_number, "restored_from": payload.version_number},
+            )
             return self._detail(state)
 
 

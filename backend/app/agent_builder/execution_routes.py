@@ -46,7 +46,11 @@ def build_agent_execution_router(
     ) -> AgentExecutionDetail:
         manager = _manager(request)
         execution = await manager.create_execution(project_id, user_id, agent_key, payload)
-        background_tasks.add_task(manager.execute, execution.id, project_id, user_id)
+        dispatcher = getattr(request.app.state, "dispatcher", None)
+        if dispatcher is not None and getattr(dispatcher, "enabled", False):
+            await dispatcher.enqueue_agent_execution(execution.id, user_id, project_id=project_id)
+        else:
+            background_tasks.add_task(manager.execute, execution.id, project_id, user_id)
         return execution
 
     @router.get("/projects/{project_id}/agent-executions", response_model=list[AgentExecutionSummary])

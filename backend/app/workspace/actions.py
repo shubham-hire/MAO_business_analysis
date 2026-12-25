@@ -84,6 +84,7 @@ class ActionServices:
     agent_service: AgentService | None = None
     agent_execution_manager: AgentExecutionManager | None = None
     background_tasks: object | None = None
+    dispatcher: object | None = None
 
 
 @dataclass
@@ -578,11 +579,15 @@ async def handle_agent_execution(
         execution = await manager.create_execution(project_id, user_id, target.key)
     except (AgentNotFound, AgentPolicyError, AgentExecutionInputError) as error:
         return _system(f"I could not execute agent '{target.key}': {error}")
-    background_tasks = getattr(services, "background_tasks", None)
-    if background_tasks is not None and hasattr(background_tasks, "add_task"):
-        background_tasks.add_task(manager.execute, execution.id, project_id, user_id)
+    dispatcher = getattr(services, "dispatcher", None)
+    if dispatcher is not None and getattr(dispatcher, "enabled", False):
+        await dispatcher.enqueue_agent_execution(execution.id, user_id, project_id=project_id)
     else:
-        manager.enqueue(execution.id, project_id, user_id)
+        background_tasks = getattr(services, "background_tasks", None)
+        if background_tasks is not None and hasattr(background_tasks, "add_task"):
+            background_tasks.add_task(manager.execute, execution.id, project_id, user_id)
+        else:
+            manager.enqueue(execution.id, project_id, user_id)
     return ActionResult(
         reply=ReplyResult(
             content=(

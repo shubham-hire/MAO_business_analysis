@@ -7,6 +7,7 @@ import re
 import uuid
 from datetime import datetime, timezone
 
+from app.audit.emitter import AuditEmitter
 from app.dashboards.builder import default_dashboard_document
 from app.dashboards.repository import DashboardRepository, DashboardState
 from app.dashboards.schemas import (
@@ -181,7 +182,7 @@ def _apply_edit(document: DashboardDocument, ops: list[DashboardEditOp]) -> Dash
     return DashboardDocument.model_validate(updated.model_dump())
 
 
-class DashboardService:
+class DashboardService(AuditEmitter):
     def __init__(
         self,
         workspace_service: WorkspaceService,
@@ -287,6 +288,10 @@ class DashboardService:
                 versions=[version],
             )
             await self.repository.create(state)
+            await self._audit(
+                "dashboard.created", actor_user_id=user_id, target_type="dashboard",
+                target_id=state.id, project_id=project_id, details={"source_run_id": run.id},
+            )
             return self.detail(state)
 
     async def apply_edits(
@@ -331,6 +336,11 @@ class DashboardService:
             state.versions.append(version)
             state.updated_at = timestamp
             await self.repository.save(state)
+            await self._audit(
+                "dashboard.edited", actor_user_id=actor, actor_role=actor,
+                target_type="dashboard", target_id=state.id, project_id=project_id,
+                details={"version_number": version.version_number, "summary": version.summary},
+            )
             return self.detail(state)
 
     async def rollback(
@@ -365,6 +375,11 @@ class DashboardService:
             state.versions.append(version)
             state.updated_at = timestamp
             await self.repository.save(state)
+            await self._audit(
+                "dashboard.rolled_back", actor_user_id=actor, actor_role=actor,
+                target_type="dashboard", target_id=state.id, project_id=project_id,
+                details={"version_number": version.version_number, "restored_from": version_number},
+            )
             return self.detail(state)
 
 

@@ -8,9 +8,8 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Protocol
 
-from sqlalchemy import Column, DateTime, MetaData, String, Table, Text, create_engine, select, update
+from sqlalchemy import select, update
 from sqlalchemy.engine import Engine
-from sqlalchemy.pool import StaticPool
 
 from app.agent_builder.execution_schemas import (
     AgentExecutionDetail,
@@ -19,6 +18,14 @@ from app.agent_builder.execution_schemas import (
     AgentExecutionResult,
     AgentExecutionStatus,
 )
+from app.infrastructure.metadata import (
+    agent_executions_table,
+    build_engine,
+    create_all,
+)
+
+
+# --- Query helpers -----------------------------------------------------------
 
 
 @dataclass
@@ -125,31 +132,15 @@ class MemoryAgentExecutionRepository:
         )
 
 
-_metadata = MetaData()
-_executions = Table(
-    "agent_executions",
-    _metadata,
-    Column("id", String, primary_key=True),
-    Column("project_id", String, nullable=False, index=True),
-    Column("owner_id", String, nullable=False, index=True),
-    Column("agent_key", String, nullable=False),
-    Column("status", String, nullable=False),
-    Column("created_at", DateTime(timezone=True), nullable=False),
-    Column("updated_at", DateTime(timezone=True), nullable=False),
-    Column("payload", Text, nullable=False),
-)
+_executions = agent_executions_table
 
 
 class SqlAgentExecutionRepository:
     def __init__(self, database_url: str) -> None:
         if database_url == "memory":
             raise ValueError("SqlAgentExecutionRepository requires a database URL.")
-        kwargs: dict = {}
-        if database_url.startswith("sqlite"):
-            kwargs["poolclass"] = StaticPool
-            kwargs["connect_args"] = {"check_same_thread": False}
-        self._engine: Engine = create_engine(database_url, **kwargs)
-        _metadata.create_all(self._engine)
+        self._engine: Engine = build_engine(database_url)
+        create_all(self._engine)
         self._lock = asyncio.Lock()
 
     @staticmethod

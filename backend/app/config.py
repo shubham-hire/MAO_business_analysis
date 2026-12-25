@@ -33,6 +33,14 @@ def _positive_float(value: str | None, default: float, maximum: float) -> float:
     return min(max(parsed, 0.1), maximum)
 
 
+def _nonnegative_float(value: str | None, default: float, maximum: float) -> float:
+    try:
+        parsed = float(value or "")
+    except ValueError:
+        return default
+    return min(max(parsed, 0.0), maximum)
+
+
 def _flag(value: str | None, default: bool = False) -> bool:
     if value is None:
         return default
@@ -71,8 +79,27 @@ class Settings:
     nvidia_max_retries: int = 2
     chat_max_tokens: int = 900
     database_url: str = "memory"
+    db_echo: bool = False
+    db_pool_size: int = 5
+    pgvector_enabled: bool = False
+    alembic_lock_timeout: int = 30
+    redis_url: str = "redis://localhost:6379/0"
+    worker_mode: str = "inline"
     auth_secret: str = field(default_factory=_ephemeral_auth_secret)
+    auth_previous_secrets: tuple[str, ...] = ()
     auth_token_hours: int = 24
+    require_approval: bool = False
+    admin_emails: tuple[str, ...] = ()
+    rate_limit_enabled: bool = True
+    rate_limit_api_per_minute: int = 600
+    rate_limit_chat_per_minute: int = 120
+    rate_limit_dashboard_edits_per_minute: int = 60
+    rate_limit_runs_per_hour: int = 30
+    rate_limit_agent_executions_per_hour: int = 40
+    rate_limit_login_per_minute: int = 30
+    metrics_enabled: bool = True
+    cost_estimate_enabled: bool = False
+    tavily_search_cost_inr: float = 0.0
 
     @classmethod
     def from_env(cls, environ: Mapping[str, str] | None = None) -> "Settings":
@@ -116,8 +143,33 @@ class Settings:
             nvidia_max_retries=_positive_int(env.get("NVIDIA_MAX_RETRIES"), 2, 5),
             chat_max_tokens=_positive_int(env.get("CHAT_MAX_TOKENS"), 900, 4096),
             database_url=(env.get("DATABASE_URL") or "memory").strip(),
+            db_echo=_flag(env.get("DB_ECHO")),
+            db_pool_size=_positive_int(env.get("DB_POOL_SIZE"), 5, 100),
+            pgvector_enabled=_flag(env.get("PGVECTOR_ENABLED")),
+            alembic_lock_timeout=_positive_int(env.get("ALEMBIC_LOCK_TIMEOUT"), 30, 600),
+            redis_url=(env.get("REDIS_URL") or "redis://localhost:6379/0").strip(),
+            worker_mode=(env.get("WORKER_MODE") or "inline").strip().lower(),
             auth_secret=auth_secret,
+            auth_previous_secrets=tuple(
+                item.strip() for item in (env.get("AUTH_PREVIOUS_SECRETS") or "").split(",") if item.strip()
+            ),
             auth_token_hours=_positive_int(env.get("AUTH_TOKEN_HOURS"), 24, 720),
+            require_approval=_flag(env.get("REQUIRE_APPROVAL")),
+            admin_emails=tuple(
+                item.strip().lower()
+                for item in (env.get("ADMIN_EMAILS") or "").split(",")
+                if item.strip()
+            ),
+            rate_limit_enabled=_flag(env.get("RATE_LIMIT_ENABLED"), True),
+            rate_limit_api_per_minute=_positive_int(env.get("RATE_LIMIT_API_PER_MINUTE"), 600, 100000),
+            rate_limit_chat_per_minute=_positive_int(env.get("RATE_LIMIT_CHAT_PER_MINUTE"), 120, 100000),
+            rate_limit_dashboard_edits_per_minute=_positive_int(env.get("RATE_LIMIT_DASHBOARD_EDITS_PER_MINUTE"), 60, 100000),
+            rate_limit_runs_per_hour=_positive_int(env.get("RATE_LIMIT_RUNS_PER_HOUR"), 30, 100000),
+            rate_limit_agent_executions_per_hour=_positive_int(env.get("RATE_LIMIT_AGENT_EXECUTIONS_PER_HOUR"), 40, 100000),
+            rate_limit_login_per_minute=_positive_int(env.get("RATE_LIMIT_LOGIN_PER_MINUTE"), 30, 100000),
+            metrics_enabled=_flag(env.get("METRICS_ENABLED"), True),
+            cost_estimate_enabled=_flag(env.get("COST_ESTIMATE_ENABLED")),
+            tavily_search_cost_inr=_nonnegative_float(env.get("TAVILY_SEARCH_COST_INR"), 0.0, 10000.0),
         )
 
 
@@ -145,7 +197,14 @@ def build_auth_service(settings: Settings):
         repository = MemoryUserRepository()
     else:
         repository = SqliteUserRepository(settings.database_url)
-    return AuthService(repository, settings.auth_secret, settings.auth_token_hours)
+    return AuthService(
+        repository,
+        settings.auth_secret,
+        settings.auth_token_hours,
+        previous_secrets=settings.auth_previous_secrets,
+        require_approval=settings.require_approval,
+        admin_emails=settings.admin_emails,
+    )
 
 
 def build_source_provider(settings: Settings) -> SourceProvider:
@@ -217,6 +276,18 @@ def build_agent_repository(settings: Settings):
     from app.agent_builder.repository import SqlAgentRepository
 
     return SqlAgentRepository(settings.database_url)
+
+
+def build_audit_repository(settings: Settings):
+    """Pick the append-only audit store: memory for dev/tests, SQL otherwise."""
+    if not settings.database_url or settings.database_url == "memory":
+        from app.audit.repository import MemoryAuditRepository
+
+        return MemoryAuditRepository()
+
+    from app.audit.repository import SqlAuditRepository
+
+    return SqlAuditRepository(settings.database_url)
 
 
 def build_agent_execution_repository(settings: Settings):
