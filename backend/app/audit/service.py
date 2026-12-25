@@ -55,5 +55,8 @@ class AuditService:
     async def list(self, query: AuditQuery | None = None) -> list[AuditRecord]:
         return await self.repository.list(query or AuditQuery())
 
+    async def count(self, query: AuditQuery | None = None) -> int:
+        return await self.repository.count(query or AuditQuery())
+
 
 __all__ = ["AuditService"]

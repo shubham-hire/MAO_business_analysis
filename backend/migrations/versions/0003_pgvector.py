@@ -8,6 +8,7 @@ by an approved local model. SQLite is an explicit no-op.
 from __future__ import annotations
 
 import logging
+import os
 
 from alembic import op
 
@@ -23,6 +24,9 @@ def upgrade() -> None:
     bind = op.get_bind()
     if bind.dialect.name != "postgresql":
         logger.info("Skipping pgvector revision on non-PostgreSQL dialect %s", bind.dialect.name)
+        return
+    if os.environ.get("PGVECTOR_ENABLED", "").strip().lower() not in {"1", "true", "yes", "on"}:
+        logger.info("Skipping pgvector revision because PGVECTOR_ENABLED is not true")
         return
     op.execute("CREATE EXTENSION IF NOT EXISTS vector")
     op.execute(

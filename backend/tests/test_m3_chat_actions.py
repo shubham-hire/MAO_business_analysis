@@ -253,3 +253,42 @@ async def test_invalid_llm_agent_proposal_is_rejected_without_mutation() -> None
     assert response.intent.value == "agent_creation"
     assert "No agent was created" in response.assistant_message.content
     assert await agent_service.list_agents(project.id, "user-1") == []
+
+
+def test_chat_pin_comparison_to_dashboard(tmp_path) -> None:
+    client = make_client(f"sqlite:///{tmp_path}/chat_pin_cmp.db")
+    headers = register(client)
+    project_id = client.post("/projects", json=project_payload(), headers=headers).json()["id"]
+    conversation_id = client.post(
+        f"/projects/{project_id}/conversations", json={}, headers=headers
+    ).json()["id"]
+    path = f"/projects/{project_id}/conversations/{conversation_id}/messages"
+
+    complete_research(client, project_id, headers)
+    client.post(path, json={"message": "Create a dashboard"}, headers=headers)
+
+    only_one = client.post(
+        path,
+        json={"message": "Pin a comparison of the last two runs to the dashboard"},
+        headers=headers,
+    ).json()
+    assert only_one["intent"] == "dashboard_modification"
+    assert only_one["dashboard"] is None
+    assert "At least two completed or partial research runs" in only_one["assistantMessage"]["content"]
+
+    complete_research(client, project_id, headers)
+    pinned = client.post(
+        path,
+        json={"message": "Pin a comparison of the last two runs to the dashboard"},
+        headers=headers,
+    ).json()
+    assert pinned["intent"] == "dashboard_modification"
+    assert pinned["dashboard"]["action"] == "edited"
+    assert pinned["dashboard"]["versionNumber"] == 2
+    dashboard = client.get(f"/projects/{project_id}/dashboard", headers=headers).json()
+    assert any(
+        widget["kind"] == "run_comparison" and widget.get("comparison") is not None
+        for section in dashboard["currentVersion"]["view"]["sections"]
+        for widget in section["widgets"]
+    )
+    client.close()

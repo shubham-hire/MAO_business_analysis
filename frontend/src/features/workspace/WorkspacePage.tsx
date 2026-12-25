@@ -1,4 +1,6 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { adminApi, type AdminApi, type AuditRecord } from "../admin/api";
+import type { UserRole } from "../auth/auth";
 import {
   workspaceApi,
   type AgentExecutionDetail,
@@ -13,6 +15,7 @@ import {
   type ResearchEvent,
   type ResearchRunDetail,
   type ResearchRunSummary,
+  type RunComparison,
   type UserAgentCreate,
   type UserAgentDetail,
   type UserAgentSummary,
@@ -21,7 +24,9 @@ import {
 import { AgentsPanel } from "./AgentsPanel";
 import { ChatPanel } from "./ChatPanel";
 import { DashboardsPanel } from "./DashboardsPanel";
+import { ProjectAuditPanel } from "./ProjectAuditPanel";
 import { ResearchPanel } from "./ResearchPanel";
+import { RunComparisonPanel } from "./RunComparisonPanel";
 import { ProductProfileForm } from "./ProductProfileForm";
 import { profileFormValues, type ProfileFormSubmission } from "./profileForm";
 import { ProjectOverview } from "./ProjectOverview";
@@ -31,10 +36,13 @@ import "./workspace.css";
 type WorkspacePageProps = {
   projectId?: string;
   userEmail?: string;
+  userRole?: UserRole;
   onNavigateProject: (projectId: string | undefined, options?: { replace?: boolean }) => void;
   onLogout?: () => void;
   onOpenBriefs: () => void;
+  onOpenAdmin?: () => void;
   apiProp?: WorkspaceApi;
+  adminApiProp?: AdminApi;
 };
 
 type NavigateOptions = { replace?: boolean };
@@ -50,10 +58,13 @@ function sortByUpdated<T extends { updatedAt: string }>(items: T[]): T[] {
 export function WorkspacePage({
   projectId,
   userEmail,
+  userRole = "user",
   onNavigateProject,
   onLogout,
   onOpenBriefs,
+  onOpenAdmin,
   apiProp = workspaceApi,
+  adminApiProp = adminApi,
 }: WorkspacePageProps) {
   const [projects, setProjects] = useState<Project[]>([]);
   const [projectsLoading, setProjectsLoading] = useState(true);
@@ -73,7 +84,7 @@ export function WorkspacePage({
   const [chatError, setChatError] = useState("");
   const [draft, setDraft] = useState("");
 
-  const [mainTab, setMainTab] = useState<"overview" | "research" | "dashboard" | "agents">("overview");
+  const [mainTab, setMainTab] = useState<"overview" | "research" | "compare" | "dashboard" | "agents" | "audit">("overview");
   const [researchRuns, setResearchRuns] = useState<ResearchRunSummary[]>([]);
   const [selectedResearchRunId, setSelectedResearchRunId] = useState<string | undefined>();
   const [researchDetail, setResearchDetail] = useState<ResearchRunDetail | null>(null);
@@ -81,6 +92,16 @@ export function WorkspacePage({
   const [researchLoading, setResearchLoading] = useState(false);
   const [researchBusy, setResearchBusy] = useState(false);
   const [researchError, setResearchError] = useState("");
+  const streamAbortRef = useRef<AbortController | null>(null);
+
+  const [comparison, setComparison] = useState<RunComparison | null>(null);
+  const [comparisonLoading, setComparisonLoading] = useState(false);
+  const [comparisonPinning, setComparisonPinning] = useState(false);
+  const [comparisonError, setComparisonError] = useState("");
+
+  const [auditRecords, setAuditRecords] = useState<AuditRecord[]>([]);
+  const [auditLoading, setAuditLoading] = useState(false);
+  const [auditError, setAuditError] = useState("");
 
   const [dashboard, setDashboard] = useState<DashboardDetail | null>(null);
   const [dashboardLoading, setDashboardLoading] = useState(false);
@@ -143,6 +164,12 @@ export function WorkspacePage({
     setResearchDetail(null);
     setResearchEvents([]);
     setResearchError("");
+    streamAbortRef.current?.abort();
+    streamAbortRef.current = null;
+    setComparison(null);
+    setComparisonError("");
+    setAuditRecords([]);
+    setAuditError("");
     setDashboard(null);
     setDashboardError("");
     setAgentTemplates([]);
@@ -247,7 +274,9 @@ export function WorkspacePage({
       ]);
       setResearchDetail(detail);
       setResearchEvents(page.events);
+      streamAbortRef.current?.abort();
       const controller = new AbortController();
+      streamAbortRef.current = controller;
       const seen = new Set(page.events.map((event) => event.id));
       void apiProp
         .streamResearchEvents(
@@ -304,6 +333,101 @@ export function WorkspacePage({
     setMainTab("research");
     void loadResearch(projectId, selectedResearchRunId);
   }, [projectId, selectedResearchRunId, loadResearch]);
+
+  const handleOpenCompare = useCallback(() => {
+    if (!projectId) return;
+    setMainTab("compare");
+    setComparisonError("");
+    void apiProp
+      .listResearchRuns(projectId)
+      .then((runs) => setResearchRuns(runs))
+      .catch((caught: unknown) => {
+        setComparisonError(errorMessage(caught, "We could not load research runs to compare."));
+      });
+  }, [projectId, apiProp]);
+
+  const handleCompareRuns = useCallback(
+    async (baseRunId: string, targetRunId: string) => {
+      if (!projectId) return;
+      setComparisonLoading(true);
+      setComparisonError("");
+      try {
+        setComparison(await apiProp.compareResearchRuns(projectId, baseRunId, targetRunId));
+      } catch (caught) {
+        setComparisonError(errorMessage(caught, "Could not compare those research runs."));
+      } finally {
+        setComparisonLoading(false);
+      }
+    },
+    [projectId, apiProp],
+  );
+
+  const handlePinComparison = useCallback(
+    async (baseRunId: string, targetRunId: string) => {
+      if (!projectId) return;
+      setComparisonPinning(true);
+      setComparisonError("");
+      try {
+        let current: DashboardDetail;
+        try {
+          current = await apiProp.getDashboard(projectId);
+        } catch (caught) {
+          if (errorMessage(caught, "").includes("does not have a dashboard yet")) {
+            current = await apiProp.createDashboard(projectId, { runId: targetRunId });
+          } else {
+            throw caught;
+          }
+        }
+        const firstSection = current.currentVersion.document.sections[0];
+        if (!firstSection) throw new Error("No dashboard section is available.");
+        const usedIds = new Set(
+          current.currentVersion.document.sections.flatMap((section) =>
+            section.widgets.map((widget) => widget.id),
+          ),
+        );
+        let idx = 1;
+        while (usedIds.has(`comparison_${idx}`)) idx += 1;
+        const updated = await apiProp.editDashboard(projectId, {
+          baseVersionNumber: current.currentVersionNumber,
+          summary: `Pinned comparison (${baseRunId} vs ${targetRunId})`,
+          ops: [
+            {
+              op: "add_widget",
+              sectionId: firstSection.id,
+              widget: {
+                id: `comparison_${idx}`,
+                kind: "run_comparison",
+                title: "Run comparison",
+                baseRunId,
+                runId: targetRunId,
+              },
+            },
+          ],
+        });
+        setDashboard(updated);
+        setMainTab("dashboard");
+      } catch (caught) {
+        setComparisonError(errorMessage(caught, "Could not pin comparison to the dashboard."));
+      } finally {
+        setComparisonPinning(false);
+      }
+    },
+    [projectId, apiProp],
+  );
+
+  const handleOpenAudit = useCallback(() => {
+    if (!projectId) return;
+    setMainTab("audit");
+    setAuditLoading(true);
+    setAuditError("");
+    void adminApiProp
+      .listProjectAuditLogs(projectId, 100)
+      .then((records) => setAuditRecords(records))
+      .catch((caught: unknown) => {
+        setAuditError(errorMessage(caught, "Could not load project audit history."));
+      })
+      .finally(() => setAuditLoading(false));
+  }, [projectId, adminApiProp]);
 
   const handleSelectResearchRun = useCallback(
     (runId: string) => {
@@ -640,6 +764,14 @@ export function WorkspacePage({
           </button>
           <button
             type="button"
+            className={`ws-tab ${mainTab === "compare" ? "ws-tab-active" : ""}`}
+            aria-current={mainTab === "compare" ? "page" : undefined}
+            onClick={handleOpenCompare}
+          >
+            Compare
+          </button>
+          <button
+            type="button"
             className={`ws-tab ${mainTab === "dashboard" ? "ws-tab-active" : ""}`}
             aria-current={mainTab === "dashboard" ? "page" : undefined}
             onClick={handleOpenDashboard}
@@ -653,6 +785,14 @@ export function WorkspacePage({
             onClick={handleOpenAgents}
           >
             Agents{agents.length > 0 ? ` (${agents.length})` : ""}
+          </button>
+          <button
+            type="button"
+            className={`ws-tab ${mainTab === "audit" ? "ws-tab-active" : ""}`}
+            aria-current={mainTab === "audit" ? "page" : undefined}
+            onClick={handleOpenAudit}
+          >
+            Audit
           </button>
         </nav>
         {mainTab === "research" ? (
@@ -678,6 +818,20 @@ export function WorkspacePage({
               void handleResearchAction("retry", runId);
             }}
             onRefresh={handleOpenResearch}
+          />
+        ) : mainTab === "compare" ? (
+          <RunComparisonPanel
+            runs={researchRuns}
+            comparison={comparison}
+            loading={comparisonLoading}
+            pinning={comparisonPinning}
+            error={comparisonError}
+            onCompare={(baseRunId, targetRunId) => {
+              void handleCompareRuns(baseRunId, targetRunId);
+            }}
+            onPin={(baseRunId, targetRunId) => {
+              void handlePinComparison(baseRunId, targetRunId);
+            }}
           />
         ) : mainTab === "dashboard" ? (
           <DashboardsPanel
@@ -719,6 +873,13 @@ export function WorkspacePage({
             }}
             onRefresh={handleOpenAgents}
           />
+        ) : mainTab === "audit" ? (
+          <ProjectAuditPanel
+            records={auditRecords}
+            loading={auditLoading}
+            error={auditError}
+            onRefresh={handleOpenAudit}
+          />
         ) : (
           <ProjectOverview project={selectedProject} onSaveProject={handleSaveProject} onOpenBriefs={onOpenBriefs} />
         )}
@@ -736,9 +897,11 @@ export function WorkspacePage({
         loading={projectsLoading}
         navigationDisabled={sending}
         userEmail={userEmail}
+        userRole={userRole}
         onSelectProject={(id) => handleSelectProject(id)}
         onNewProject={handleOpenCreate}
         onOpenBriefs={onOpenBriefs}
+        onOpenAdmin={onOpenAdmin}
         onLogout={onLogout}
       />
       <main className="ws-main">{renderMain()}</main>

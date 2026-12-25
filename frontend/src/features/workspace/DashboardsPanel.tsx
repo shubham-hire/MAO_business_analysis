@@ -151,6 +151,36 @@ function WidgetBody({ widget }: { widget: DashboardViewWidget }) {
           ) : null}
         </div>
       );
+    case "run_comparison": {
+      const comparison = widget.comparison;
+      if (!comparison) return <p className="ws-research-meta">No comparison snapshot is bound to this widget.</p>;
+      return (
+        <div className="ws-dashboard-comparison">
+          <p>{comparison.summary}</p>
+          <p className="ws-research-meta">
+            {comparison.baseRunId} ({comparison.baseOverallRating ?? "none"}) →{" "}
+            {comparison.targetRunId} ({comparison.targetOverallRating ?? "none"})
+          </p>
+          {comparison.dimensionDiffs.filter((item) => item.changed).length > 0 ? (
+            <ul className="ws-research-list-plain">
+              {comparison.dimensionDiffs.filter((item) => item.changed).map((item) => (
+                <li key={item.dimension}>
+                  <strong>{item.dimension.replaceAll("_", " ")}</strong>:{" "}
+                  {item.baseRating ?? "—"} → {item.targetRating ?? "—"}
+                </li>
+              ))}
+            </ul>
+          ) : null}
+          {comparison.warnings.length > 0 ? (
+            <ul className="ws-research-list-plain">
+              {comparison.warnings.map((warning, index) => (
+                <li key={`cmp-warn-${index}`}>Warning: {warning}</li>
+              ))}
+            </ul>
+          ) : null}
+        </div>
+      );
+    }
     default:
       return <p className="ws-research-meta">Unsupported widget kind.</p>;
   }

@@ -1,6 +1,6 @@
 # Development Status
 
-**Last updated:** Milestone 4 — Subgoal E complete (Rate limiting & durable workers)
+**Last updated:** Milestone 4 Subgoals A–H + Milestone 5 Subgoals A, B (comparison UI) & D complete
 
 This document tracks what is built, what is not, the decisions behind the current
 implementation, and the next increments. It complements [`ARCHITECTURE.md`](./ARCHITECTURE.md),
@@ -478,11 +478,107 @@ addition to the vetted declarative tool registry.
   recovery, worker dispatch, Redis stream API + pub/sub, HTTP Redis-mode
   enqueue + worker execution + SSE). Backend: 247 passed; frontend: 78 passed.
 
+### Subgoal F — Observability, telemetry, ops runbooks & hardening fixes (complete)
+
+- `backend/app/observability/`: `/readyz` database/Redis readiness check
+  (`503` when degraded; `checks["queue_depth"]` informational and no longer
+  breaks readiness when Redis is healthy), admin-gated Prometheus `/metrics`,
+  `RunMetricRecorder` persisting per-stage `run_metrics` with honest
+  `cost_basis="not_measured"` unless `COST_ESTIMATE_ENABLED=true`, and
+  `RedactingJSONFormatter` wired via `JSON_LOGS=true`.
+- Secret redaction in `audit/schemas.py` now masks inline `key=value` /
+  `key: value` secrets and `Bearer <token>` values inside string messages as
+  well as dictionary keys.
+- `Settings` adds `JSON_LOGS` and `CORS_ORIGINS` (replacing hardcoded CORS
+  origins in `main.py`).
+- `admin/routes.py` `/admin/usage` now uses repository `count()` queries
+  (SQL `COUNT(*)`) instead of capping at `limit=500`.
+- `worker.py` reuses `app.state.job_queue`, and `WorkerLoop.run_forever`
+  tracks and drains in-flight tasks on shutdown.
+- `0003_pgvector.py` gates `CREATE EXTENSION IF NOT EXISTS vector` on
+  `PGVECTOR_ENABLED=true` so stock `postgres:16-alpine` migrates cleanly.
+- Ops documentation: `docs/operations.md` and five runbooks under
+  `docs/runbooks/` (`deployment.md`, `worker-down.md`, `database-restore.md`,
+  `secret-rotation.md`, `rate-limit-tuning.md`).
+- Tests: `test_observability.py` (7: Prometheus rendering, JSON log redaction,
+  inline bearer/secret redaction, `/metrics` admin gate + stage telemetry,
+  `/readyz` degraded Redis, `/readyz` healthy Redis with `queue_depth`,
+  `JSON_LOGS`/`CORS_ORIGINS` parsing). Final: **254 backend tests, 78 frontend
+  tests**; frontend `typecheck`, `lint` and `build` pass.
+
 ## Next steps
 
-1. **M4-F/G**: telemetry/ops and prompt-injection defenses.
-2. **M4-H/I/J**: run comparison, labelled evaluation + blind baseline, pilot
-   trials, and automatic sandbox for user-authored tools.
+1. **Docker Compose live smoke test** (run locally outside sandbox): boot
+   `postgres:16-alpine` + `redis:7-alpine` + `backend` + `worker` + `frontend`
+   and verify `alembic upgrade head`, Redis Streams execution, SSE, `/readyz`,
+   `/metrics`, and `/admin`.
+2. **Live-run team evaluation**: execute 5–10 real product ideas, export via
+   `scripts/eval_export.py`, label manually (`supported | partial | unsupported`),
+   and compute metrics with `scripts/eval_score.py`.
+3. **Deferred by choice**: single dashboard per project is locked (no
+   multi-dashboard migration); diagram regeneration, `pgvector` embeddings,
+   multi-member org RBAC, and arbitrary-code sandboxes are deferred.
+
+## Completed in this increment (eval scripts + `run_comparison` widget + docs sync)
+
+- **Live-run evaluation harness (`backend/scripts/eval_export.py`,
+  `backend/scripts/eval_score.py`):** exports deterministically sampled
+  verified claims from real completed/partial runs into a blank human grading
+  CSV (`supported | partial | unsupported`), then scores graded rows honestly
+  (never assuming blank labels) alongside partial-run rate and optional
+  `run_metrics` stage durations. Tests: `test_eval_scripts.py` (1).
+- **`run_comparison` widget, pinning, export & chat action:** added
+  `WidgetKind.RUN_COMPARISON` / `RunComparisonWidget` (`base_run_id` +
+  `run_id`, validated same-project, terminal, distinct runs, frozen diff),
+  rendered in `DashboardsPanel.tsx`; added **"Pin to dashboard"** and
+  **"Export Markdown"** in `RunComparisonPanel.tsx`; added chat command support
+  (*"pin a comparison of the last two runs to the dashboard"*) in
+  `workspace/chat.py` and `workspace/actions.py`. Locked to **one dashboard per
+  project**.
+- **Owner-scoped Project Audit tab:** added `listProjectAuditLogs` to
+  `admin/api.ts` and `ProjectAuditPanel.tsx` as the `Audit` tab in
+  `WorkspacePage.tsx`.
+- **Live Compose smoke script (`backend/scripts/smoke_compose.py`):**
+  end-to-end verifier against a live stack (`/healthz`, `/readyz`, register,
+  project, 2 runs + SSE `event: done`, `/compare`, dashboard pin + rollback,
+  project audit logs, optional admin health/usage/`/metrics`). Tested via
+  `test_smoke_script.py` (1).
+- **PRD & DESIGN status notes:** added historical-baseline implementation notes
+  to `PRD.md` and `DESIGN.md` (no diagram regeneration).
+
+## Completed in this increment (M4-G/H + M5-A/B-compare/D)
+
+- **M4-G — Prompt-injection defenses (`backend/app/security/prompt_injection.py`):**
+  deterministic zero-width stripping, delimiter/fence neutralization, and
+  pattern flagging applied at prompt/memory assembly time (without altering
+  stored verbatim source/evidence text) in `ClaimExtractionAgent` and
+  `research/memory.py`. Flags emit `RunWarning` entries. Tests:
+  `test_prompt_injection.py` (5).
+- **M4-H — FR-16 run comparison (`backend/app/research/comparison.py`):**
+  deterministic verified-claim diff engine with semantic fallback matching
+  (for LLM claims whose `stable_key` embeds `source_id`), numeric conflict
+  flags, 7-dimension rating transitions, partial/non-terminal warnings, and
+  `GET /projects/{project_id}/research/compare?base=...&target=...`
+  (tenant-scoped, `404` foreign, `422 same_run_comparison`). Tests:
+  `test_run_comparison.py` (3).
+- **M5-D — Unified dispatch, heartbeat metric & CI:** legacy `/runs`
+  confirm/retry routes now dispatch through `JobDispatcher` when
+  `WORKER_MODE=redis` (with `RunService.ensure_plan` attaching a deterministic
+  plan + pending task rows for legacy snapshots so Redis workers finish cleanly
+  instead of cancelling). `/metrics` emits `worker_heartbeat_age_seconds` from
+  Redis `worker:*` keys. Added `.github/workflows/ci.yml` (offline pytest,
+  Alembic idempotency check, frontend typecheck/lint/test/build).
+- **M5-A — Admin, approval & rate-limit UI (`frontend/src/features/admin/`):**
+  role-gated `/admin` console (Users & Approvals, Audit Log Explorer, Usage &
+  Health + `/readyz`), `role`/`approvalStatus` session persistence in
+  `auth.ts`, pending/rejected approval gate in `App.tsx`, `ApiError` with
+  `Retry-After` messages for `429` responses in `workspace/api.ts`, and
+  admin-only sidebar link. Tests: `AdminPage.test.tsx` (2).
+- **M5-B (comparison UI) — `RunComparisonPanel.tsx`:** new `Compare` tab in
+  `WorkspacePage` with base/target run selectors, overall & per-dimension
+  rating table, filterable claim diffs (`all`/`changed`/`added`/`removed`)
+  with numeric delta badges and source links, plus `streamAbortRef` cleanup for
+  SSE streams. Tests: `RunComparisonPanel.test.tsx` (2).
 
 ## Commands
 

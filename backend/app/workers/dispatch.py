@@ -19,7 +19,7 @@ class JobDispatcher:
         return self.settings.worker_mode == "redis"
 
     async def enqueue_research_run(
-        self, run_id: str, owner_id: str, *, project_id: str | None = None, attempt: int = 1
+        self, run_id: str, owner_id: str, *, project_id: str | None = None, attempt: int | str = 1
     ) -> str | None:
         if not self.enabled:
             return None

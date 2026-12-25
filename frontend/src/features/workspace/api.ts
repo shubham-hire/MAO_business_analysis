@@ -185,7 +185,8 @@ export type DashboardViewWidget = {
     | "competitor_table"
     | "voice_themes"
     | "gap_list"
-    | "note";
+    | "note"
+    | "run_comparison";
   title: string;
   runId: string | null;
   noteText?: string | null;
@@ -232,6 +233,7 @@ export type DashboardViewWidget = {
   gaps?: string[];
   warnings?: string[];
   isPartial?: boolean | null;
+  comparison?: RunComparison | null;
 };
 
 export type DashboardViewSection = {
@@ -378,6 +380,72 @@ export type AgentExecutionDetail = AgentExecutionSummary & {
   } | null;
 };
 
+export type ClaimDiffItem = {
+  status: "added" | "removed" | "changed" | "unchanged";
+  matchKey: string;
+  subject: string;
+  attribute: string;
+  baseText: string | null;
+  targetText: string | null;
+  baseValue: number | null;
+  targetValue: number | null;
+  baseUnit: string | null;
+  targetUnit: string | null;
+  baseCurrency: string | null;
+  targetCurrency: string | null;
+  baseYear: number | null;
+  targetYear: number | null;
+  baseRegion: string | null;
+  targetRegion: string | null;
+  baseGrade: string | null;
+  targetGrade: string | null;
+  baseSourceUrl: string | null;
+  targetSourceUrl: string | null;
+  numericConflict: boolean;
+};
+
+export type DimensionDiffItem = {
+  dimension: string;
+  baseRating: string | null;
+  targetRating: string | null;
+  changed: boolean;
+  baseExplanation: string | null;
+  targetExplanation: string | null;
+};
+
+export type RunComparison = {
+  projectId: string;
+  baseRunId: string;
+  targetRunId: string;
+  baseStatus: string;
+  targetStatus: string;
+  baseCreatedAt: string;
+  targetCreatedAt: string;
+  baseOverallRating: string | null;
+  targetOverallRating: string | null;
+  addedClaims: ClaimDiffItem[];
+  removedClaims: ClaimDiffItem[];
+  changedClaims: ClaimDiffItem[];
+  unchangedClaimCount: number;
+  dimensionDiffs: DimensionDiffItem[];
+  warnings: string[];
+  summary: string;
+};
+
+export class ApiError extends Error {
+  status: number;
+  code?: string;
+  retryAfterSeconds?: number;
+
+  constructor(message: string, status: number, code?: string, retryAfterSeconds?: number) {
+    super(message);
+    this.name = "ApiError";
+    this.status = status;
+    this.code = code;
+    this.retryAfterSeconds = retryAfterSeconds;
+  }
+}
+
 export type ChatResponse = {
   conversation: Conversation;
   userMessage: Message;
@@ -399,6 +467,7 @@ export interface WorkspaceApi {
   sendMessage(projectId: string, conversationId: string, message: string): Promise<ChatResponse>;
   listResearchRuns(projectId: string): Promise<ResearchRunSummary[]>;
   getResearchRun(projectId: string, runId: string): Promise<ResearchRunDetail>;
+  compareResearchRuns(projectId: string, baseRunId: string, targetRunId: string): Promise<RunComparison>;
   createResearchDraft(
     projectId: string,
     input?: { objective?: string; conversationId?: string },
@@ -476,16 +545,27 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   }
   if (!response.ok) {
     if (response.status === 401) {
-      throw new Error("Your session expired. Sign in again to continue.");
+      throw new ApiError("Your session expired. Sign in again to continue.", 401, "unauthorized");
     }
     let message = `API request failed (${response.status})`;
+    let code: string | undefined;
     try {
-      const body = (await response.json()) as { error?: { message?: string } };
+      const body = (await response.json()) as { error?: { code?: string; message?: string } };
       if (body?.error?.message) message = body.error.message;
+      if (body?.error?.code) code = body.error.code;
     } catch {
       // Keep the status-based fallback when the error body is not JSON.
     }
-    throw new Error(message);
+    let retryAfterSeconds: number | undefined;
+    if (response.status === 429) {
+      const header = response.headers.get("Retry-After");
+      const parsed = header ? Number.parseInt(header, 10) : Number.NaN;
+      if (Number.isFinite(parsed) && parsed > 0) {
+        retryAfterSeconds = parsed;
+        message = `${message} Retry in ${parsed}s.`;
+      }
+    }
+    throw new ApiError(message, response.status, code, retryAfterSeconds);
   }
   return response.json() as Promise<T>;
 }
@@ -613,6 +693,10 @@ export const httpWorkspaceApi: WorkspaceApi = {
   listResearchRuns: (projectId) => request<ResearchRunSummary[]>(researchPath(projectId)),
   getResearchRun: (projectId, runId) =>
     request<ResearchRunDetail>(researchPath(projectId, runId)),
+  compareResearchRuns: (projectId, baseRunId, targetRunId) =>
+    request<RunComparison>(
+      `${researchPath(projectId)}/compare?base=${encodeURIComponent(baseRunId)}&target=${encodeURIComponent(targetRunId)}`,
+    ),
   createResearchDraft: (projectId, input) =>
     request<ResearchRunSummary>(researchPath(projectId), {
       method: "POST",
@@ -834,6 +918,11 @@ export function createFixtureWorkspaceApi(): WorkspaceApi {
       await wait();
       requireProject(projectId);
       throw new Error("Preview mode: research runs require the FastAPI backend.");
+    },
+    async compareResearchRuns(projectId) {
+      await wait();
+      requireProject(projectId);
+      throw new Error("Preview mode: run comparison requires the FastAPI backend.");
     },
     async createResearchDraft(projectId) {
       await wait();

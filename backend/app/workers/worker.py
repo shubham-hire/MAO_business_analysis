@@ -36,6 +36,7 @@ class WorkerLoop:
         self.max_concurrent = max(1, max_concurrent)
         self.poll_seconds = poll_seconds
         self._semaphore = asyncio.Semaphore(self.max_concurrent)
+        self._tasks: set[asyncio.Task[None]] = set()
         self._stop = asyncio.Event()
 
     @staticmethod
@@ -118,6 +119,8 @@ class WorkerLoop:
                         worked = True
                         await self._semaphore.acquire()
                         task = asyncio.create_task(self._run_with_semaphore(lease))
+                        self._tasks.add(task)
+                        task.add_done_callback(self._tasks.discard)
                         break
                 if not worked:
                     await asyncio.sleep(self.poll_seconds)
@@ -128,6 +131,8 @@ class WorkerLoop:
                 await heartbeat_task
             except asyncio.CancelledError:
                 pass
+            if self._tasks:
+                await asyncio.gather(*list(self._tasks), return_exceptions=True)
 
     async def _run_with_semaphore(self, lease: JobLease) -> None:
         try:

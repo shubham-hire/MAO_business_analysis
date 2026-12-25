@@ -12,6 +12,11 @@ from pydantic import Field
 from app.schemas import ApiModel
 
 _SENSITIVE_KEY = re.compile(r"password|token|secret|api_?key|authorization|credential|cookie", re.IGNORECASE)
+_INLINE_SECRET = re.compile(
+    r"(?i)\b(password|passwd|token|secret|api_?key|authorization|credential|cookie)"
+    r"(\s*[=:]\s*)(Bearer\s+[^\s,;]+|\"[^\"]*\"|'[^']*'|[^\s,;]+)"
+)
+_INLINE_BEARER = re.compile(r"(?i)\b(Bearer\s+)[A-Za-z0-9._\-~+/]+=*")
 _MAX_STRING = 400
 _MAX_DEPTH = 5
 _MAX_ITEMS = 25
@@ -55,9 +60,11 @@ def redact(value: Any, *, depth: int = 0) -> Any:
     if isinstance(value, (list, tuple)):
         return [redact(item, depth=depth + 1) for item in list(value)[:_MAX_ITEMS]]
     if isinstance(value, str):
-        if len(value) > _MAX_STRING:
-            return value[: _MAX_STRING - 1].rstrip() + "…"
-        return value
+        cleaned = _INLINE_SECRET.sub(lambda m: f"{m.group(1)}{m.group(2)}[REDACTED]", value)
+        cleaned = _INLINE_BEARER.sub(lambda m: f"{m.group(1)}[REDACTED]", cleaned)
+        if len(cleaned) > _MAX_STRING:
+            return cleaned[: _MAX_STRING - 1].rstrip() + "…"
+        return cleaned
     if isinstance(value, (int, float, bool)) or value is None:
         return value
     return str(value)[:_MAX_STRING]

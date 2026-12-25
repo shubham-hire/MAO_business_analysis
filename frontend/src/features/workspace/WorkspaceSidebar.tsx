@@ -1,4 +1,4 @@
-import { getUserInitials } from "../auth/auth";
+import { getUserInitials, type UserRole } from "../auth/auth";
 import { Icon } from "../../components/Icon";
 import type { Project } from "./api";
 
@@ -8,9 +8,11 @@ type WorkspaceSidebarProps = {
   loading: boolean;
   navigationDisabled?: boolean;
   userEmail?: string;
+  userRole?: UserRole;
   onSelectProject: (projectId: string) => void;
   onNewProject: () => void;
   onOpenBriefs: () => void;
+  onOpenAdmin?: () => void;
   onLogout?: () => void;
 };
 
@@ -20,9 +22,11 @@ export function WorkspaceSidebar({
   loading,
   navigationDisabled = false,
   userEmail,
+  userRole = "user",
   onSelectProject,
   onNewProject,
   onOpenBriefs,
+  onOpenAdmin,
   onLogout,
 }: WorkspaceSidebarProps) {
   const initials = getUserInitials(userEmail);
@@ -88,6 +92,12 @@ export function WorkspaceSidebar({
         <p className="ws-sidebar-note">
           The existing evidence-first research run flow stays available in Briefs.
         </p>
+        {userRole === "admin" && onOpenAdmin ? (
+          <button type="button" className="ws-sidebar-link" onClick={onOpenAdmin}>
+            <span>Admin console</span>
+            <Icon name="arrowUpRight" size={14} />
+          </button>
+        ) : null}
       </section>
 
       <footer className="ws-sidebar-footer">

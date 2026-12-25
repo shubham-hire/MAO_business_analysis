@@ -10,8 +10,9 @@
    `alembic stamp 0001_baseline && alembic upgrade head`.
 4. Verify `GET /healthz` returns `{"status":"ok"}` and `GET /readyz` returns
    `{"status":"ok"}` with `database: ok` and `redis: ok`.
-5. Verify `docker compose ps` shows `worker` healthy; check `/metrics`
-   `queue_depth` and `worker_heartbeat_age_seconds`.
+5. Verify `docker compose ps` shows `worker` running; check `/metrics`
+   `queue_depth` and `worker_heartbeat_age_seconds`, plus `/admin/health`
+   `workerMode`.
 6. Run one offline research run end-to-end (create project, confirm market,
    watch SSE to `event: done`, download report) before allowing users in.
 

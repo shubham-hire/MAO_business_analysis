@@ -2,7 +2,9 @@
 
 **Product:** AI-Powered Multi-Agent System for Cross-Market Competitor Intelligence  
 **Working name:** Product Market-Feasibility Platform  
-**Document status:** Draft for implementation  
+**Document status:** Historical design baseline — see [`DEVELOPMENT.md`](./DEVELOPMENT.md) for current `/workspace`, `/briefs`, and `/admin` views
+
+> **Implementation note (Dec 2026):** Since this draft was written, the app has added a conversational `/workspace` shell (Overview, Research, Compare, Dashboard, Agents tabs) and an `/admin` console alongside `/briefs`, while preserving the core principles here: evidence first, honest uncertainty, fixed React widget renderers (never LLM-generated frontend code), and one versioned dashboard per project.  
 **Reference:** [Turion Space](https://www.turionspace.com)  
 **Product requirements:** [`PRD.md`](./PRD.md)
 

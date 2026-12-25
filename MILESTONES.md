@@ -1,7 +1,7 @@
 # Project Milestones — Comprehensive Documentation
 
 **Project:** Tracer — Evidence-First Multi-Agent Product Feasibility & Market Intelligence Platform
-**Last updated:** Milestone 3 complete (Milestone 2 at commit `771fdcd`)
+**Last updated:** Milestone 4 A–H & Milestone 5 A/D/compare-UI complete
 **Companion documents:** [`DEVELOPMENT.md`](./DEVELOPMENT.md), [`ARCHITECTURE.md`](./ARCHITECTURE.md), [`REQUIREMENT_ANALYSIS.md`](./REQUIREMENT_ANALYSIS.md), [`PRD.md`](./PRD.md), [`DESIGN.md`](./DESIGN.md), [`CHANGELOG.md`](./CHANGELOG.md)
 
 ---
@@ -14,7 +14,8 @@
 | **M1** | Conversational Workspace Foundation | **Completed** | Users manage projects, product profiles and persisted conversations with bounded memory, intent routing and honest capability notices; `/briefs` preserved | `a016628`, `e925b3f` |
 | **M2** | Research Orchestration & Project-Linked Memory | **Completed** | Conversational research requests create project-linked draft runs; validated plans, registered/temporary task agents, parallel dependency-aware execution, SSE progress, cancel/retry, and research-memory-grounded chat answers | `backend/app/research/`, `frontend/src/features/workspace/ResearchPanel.tsx` |
 | **M3** | Dynamic Dashboards & Persistent Agent Builder | **Completed** | One validated, versioned dashboard per project rendered by reusable React components with conversational partial edits and exact rollback; persistent versioned user agents with vetted tool permissions and sandboxed execution | `backend/app/dashboards/`, `backend/app/agent_builder/`, `frontend/src/features/workspace/{DashboardsPanel,AgentsPanel}.tsx` |
-| **M4** | Production Hardening & Evaluation | **Planned** | PostgreSQL/Alembic/pgvector, durable worker queue, rate limiting, audit logs, RBAC, run comparison, labelled evaluation set and pilot trials | Not started |
+| **M4** | Production Hardening & Evaluation | **In progress (A–H complete)** | Migrations, audit logs, RBAC, rate limits, Redis workers, observability, prompt-injection screening & FR-16 run comparison (A–H done); evaluation/pilot trials and isolated tool sandbox (I–J remaining) | Working tree on top of `94d7035` |
+| **M5** | Production Experience & Release Readiness | **In progress (A, B, D + eval tooling complete)** | Admin/approval UI, FR-16 comparison UI & single-dashboard `run_comparison` widget, unified worker dispatch, `worker_heartbeat_age_seconds`, GitHub Actions CI, live-run eval exporter/scorer and PRD/DESIGN status notes done; local Docker Compose smoke test & human grading pass remaining (single dashboard locked; diagrams/pgvector/org-RBAC deferred) | Working tree on top of `94d7035` |
 
 **Standing policy across every milestone:** after each milestone, run a thorough unit + integration test pass (schema contracts, edge cases, provider failures/fallbacks, tenant isolation, service flows, real FastAPI HTTP routes against SQLite including restart persistence, and frontend journeys), then `make test`, `make typecheck`, `make lint`, `make build`. Bugs found must receive regression tests that fail without the fix.
 
@@ -211,17 +212,26 @@ actions or report honestly why no change occurred.
 
 ---
 
-## 6. Milestone 4 — Production Hardening & Evaluation (Planned)
+## 6. Milestone 4 — Production Hardening & Evaluation (In progress)
 
 ### 6.1 Goal
 Move from single-instance MVP to a reliable, secure, observable deployment and validate quality with real users.
 
-### 6.2 Scope
-- **Data layer:** Alembic migrations, PostgreSQL/Supabase, `pgvector` for semantic retrieval of evidence/research memory, backups and retention policies.
-- **Runtime:** Redis-backed durable worker queue for long-running research; horizontal scaling; SSE fan-out; graceful recovery of interrupted runs.
-- **Security & governance:** rate limiting, persistent audit logs, richer RBAC/admin roles (PRD admin requirements), prompt-injection defenses on retrieved sources, key rotation and secret hygiene.
-- **Features (PRD Phases 5–6):** run comparison (FR-16), labelled evaluation dataset, baseline/blind comparison against generic assistants, pilot user trials, success metrics (citation accuracy, evidence coverage, task success, time/cost per run).
-- **Operations:** monitoring/alerting, dashboards, runbooks, support/onboarding, billing/commercial readiness if taken to market.
+### 6.2 Status
+
+- **Completed (Subgoals A–F):**
+  - **A — Shared metadata & Alembic migrations:** `infrastructure/metadata.py` (23 tables), additive revisions `0001_baseline`, `0002_hardening`, and `PGVECTOR_ENABLED`-gated `0003_pgvector`.
+  - **B — Append-only audit logs:** `backend/app/audit/` with recursive key + inline secret redaction and salted IP hashing.
+  - **C — RBAC, approvals & JWT rotation:** `role`/`approval_status`, opt-in `REQUIRE_APPROVAL`, `AUTH_PREVIOUS_SECRETS`, `/admin/*` routes and `scripts/make_admin.py`.
+  - **D — Rate limiting:** sliding-window memory/Redis Lua limiter with `429 Retry-After` and audit events.
+  - **E — Durable Redis workers:** `backend/app/workers/` Redis Streams consumer group queue, stale-lease recovery, graceful task draining, SSE notifications and `docker-compose.yml` (`postgres`, `redis`, `backend`, `worker`, `frontend`).
+  - **F — Observability & ops:** `/readyz`, admin-gated `/metrics`, `run_metrics` stage telemetry (honest `cost_basis`), `JSON_LOGS` redacted JSON logging, `CORS_ORIGINS`, SQL `COUNT(*)` in `/admin/usage`, `docs/operations.md` and 5 runbooks.
+  - Verification: **254 backend tests, 78 frontend tests**; `typecheck`, `lint`, `build` pass.
+- **Remaining (Subgoals G–J):**
+  - **G:** prompt-injection defenses on retrieved sources.
+  - **H:** run comparison (`FR-16`).
+  - **I:** labelled evaluation dataset, blind baseline vs generic assistants, and pilot user trials.
+  - **J:** isolated sandbox for user-authored executable tools.
 
 ### 6.3 Acceptance criteria
 Clean PostgreSQL migration path; no lost in-flight jobs on restart; rate limits and audit events verified under load; evaluation metrics reported with honest partial/no-evidence rates; pilot feedback incorporated with regression tests.
@@ -239,13 +249,14 @@ Clean PostgreSQL migration path; no lost in-flight jobs on restart; rate limits 
 | Phase 4 — Assessment, report, PDF, accounts, `/briefs` UI | M0 | Completed |
 | FR-01–FR-15, FR-17–FR-22; NFR-01–NFR-15 | M0 | Completed |
 | Conversational workspace, bounded memory, intent routing | M1 | Completed (`e925b3f`) |
-| FR-16 — Run comparison | M4 | Planned |
+| FR-16 — Run comparison | M4-H / M5-B | Completed |
 | Phase 5 — History & run comparison | M4 | Planned |
 | Phase 6 — Labelled evaluation & pilot trials | M4 | Planned |
 | Structured research plans, orchestration, SSE, research memory | M2 | Completed (`771fdcd`) |
 | Dynamic dashboards, persistent agent builder, vetted/sandboxed tools | M3 | Completed |
-| User-authored executable tools in an isolated sandbox | M4 | Planned |
-| Alembic/Postgres/pgvector, Redis workers, rate limiting, audit logs, RBAC | M4 | Planned |
+| Alembic/Postgres/pgvector, Redis workers, rate limiting, audit logs, RBAC, observability | M4-A–F | Completed |
+| Prompt-injection screening & FR-16 run comparison | M4-G–H | Completed |
+| Evaluation/pilot trials & isolated user-tool sandbox | M4-I–J | Planned |
 
 ---
 
@@ -260,7 +271,7 @@ Clean PostgreSQL migration path; no lost in-flight jobs on restart; rate limits 
 | • **90%+ Claims Source-Linked & Verified**<br>• **Early detection of regulatory and evidence gaps** avoids ₹25 Lakh–₹2 Cr in post-launch compliance and rework losses. | • **100% Indigenous Research Platform**<br>• **60–80% Forex savings** versus foreign market-intelligence subscriptions and overseas research consultants. |
 
 **National mission alignment:** Startup India · Digital India · MSME · Aatmanirbhar Bharat.
-*Figures are projected pilot targets, to be validated through user studies and before/after workflow benchmarks.*
+*Figures are illustrative commercial projections only — not measured results. Per `PRD.md`, this is currently an academic project with no claimed market-size, revenue, or cost-savings outcomes until validated through pilot user studies and before/after benchmarks.*
 
 ---
 

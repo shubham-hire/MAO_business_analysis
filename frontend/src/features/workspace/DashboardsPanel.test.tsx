@@ -53,6 +53,36 @@ const widgets: DashboardViewWidget[] = [
     id: "note", kind: "note", title: "Note", runId: null,
     noteText: "<script>alert(1)</script> Focus on pricing", attribution: "system",
   },
+  {
+    id: "cmp", kind: "run_comparison", title: "Run delta", runId: "run-2",
+    comparison: {
+      projectId: "proj-1",
+      baseRunId: "run-1",
+      targetRunId: "run-2",
+      baseStatus: "completed",
+      targetStatus: "completed",
+      baseCreatedAt: "2026-01-01T00:00:00Z",
+      targetCreatedAt: "2026-01-02T00:00:00Z",
+      baseOverallRating: "mixed",
+      targetOverallRating: "favourable",
+      addedClaims: [],
+      removedClaims: [],
+      changedClaims: [],
+      unchangedClaimCount: 1,
+      dimensionDiffs: [
+        {
+          dimension: "market_size_and_growth",
+          baseRating: "mixed",
+          targetRating: "favourable",
+          changed: true,
+          baseExplanation: "Old",
+          targetExplanation: "New",
+        },
+      ],
+      warnings: [],
+      summary: "0 added, 0 removed, 0 changed verified claim(s), 1 unchanged; 1 feasibility dimension rating(s) changed.",
+    },
+  },
 ];
 
 const detail: DashboardDetail = {
@@ -117,6 +147,8 @@ describe("DashboardsPanel", () => {
     expect(links.every((link) => link.getAttribute("href") === "https://example.org/report")).toBe(true);
     expect(container.querySelector("script")).toBeNull();
     expect(screen.getByText(/<script>alert\(1\)<\/script> Focus on pricing/)).toBeInTheDocument();
+    expect(screen.getByText(/run-1 \(mixed\) → run-2 \(favourable\)/)).toBeInTheDocument();
+    expect(screen.getByText(/1 feasibility dimension rating\(s\) changed/)).toBeInTheDocument();
   });
 
   it("offers rollback to exact prior versions", async () => {

@@ -29,8 +29,10 @@ from app.dashboards.schemas import (
     ResolvedEvidenceRow,
     ResolvedMetric,
     ResolvedRatingItem,
+    RunComparisonWidget,
     VoiceThemesWidget,
 )
+from app.research.comparison import compare_runs
 from app.research.schemas import ResearchRunDetail
 from app.schemas import Claim, EvidenceGrade, EvidenceRecord, ReportArtifact, RunStatus, SourceSnapshot
 
@@ -296,6 +298,21 @@ def _resolve_widget(
     if isinstance(widget, VoiceThemesWidget):
         return DashboardViewWidget(**common, themes=list(run.voice_themes[: widget.max_rows]))
 
+    if isinstance(widget, RunComparisonWidget):
+        base_run = runs.get(widget.base_run_id)
+        if base_run is None:
+            raise DashboardBindingError(
+                f"Widget '{widget.id}' references an unavailable base run '{widget.base_run_id}'."
+            )
+        if project_id is not None and base_run.project_id != project_id:
+            raise DashboardBindingError(f"Widget '{widget.id}' references a base run outside this project.")
+        if base_run.status not in TERMINAL_DASHBOARD_STATUSES:
+            raise DashboardBindingError(
+                f"Widget '{widget.id}' references base run '{widget.base_run_id}' which has not finished."
+            )
+        diff = compare_runs(project_id or run.project_id, base_run, run)
+        return DashboardViewWidget(**common, comparison=diff)
+
     if isinstance(widget, GapListWidget):
         report: ReportArtifact | None = run.report
         gaps = list(report.data_gaps) if report is not None else []
@@ -342,10 +359,14 @@ def resolve_dashboard(
         for section in document.sections
     ]
     source_run_ids = sorted({
-        widget.run_id
+        run_id
         for section in sections
         for widget in section.widgets
-        if widget.run_id is not None
+        for run_id in (
+            [widget.run_id] if widget.run_id is not None else []
+        ) + (
+            [widget.comparison.base_run_id] if widget.comparison is not None else []
+        )
     })
     return DashboardView(
         title=document.title,

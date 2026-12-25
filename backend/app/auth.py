@@ -19,7 +19,7 @@ from typing import Protocol
 
 import bcrypt
 import jwt
-from sqlalchemy import select, update
+from sqlalchemy import func, select, update
 
 from app.audit.emitter import AuditEmitter
 from app.infrastructure.metadata import build_engine, create_all, users_table
@@ -95,6 +95,8 @@ class UserRepository(Protocol):
         self, *, status: str | None = None, limit: int = 100
     ) -> list[UserRecord]: ...
 
+    async def count(self, *, status: str | None = None) -> int: ...
+
     async def update_status(self, user_id: str, status: str) -> UserRecord | None: ...
 
     async def update_role(self, user_id: str, role: str) -> UserRecord | None: ...
@@ -157,6 +159,13 @@ class MemoryUserRepository:
                 if status is None or record.approval_status == status
             ]
         return sorted(records, key=lambda item: item.created_at or datetime.min.replace(tzinfo=timezone.utc))[:limit]
+
+    async def count(self, *, status: str | None = None) -> int:
+        async with self._lock:
+            return sum(
+                1 for record in self._users.values()
+                if status is None or record.approval_status == status
+            )
 
     async def update_status(self, user_id: str, status: str) -> UserRecord | None:
         async with self._lock:
@@ -230,6 +239,14 @@ class SqliteUserRepository:
             with self._engine.connect() as connection:
                 rows = connection.execute(statement).all()
             return [_record_from_row(row) for row in rows[: max(1, min(limit, 500))]]
+
+    async def count(self, *, status: str | None = None) -> int:
+        async with self._lock:
+            statement = select(func.count()).select_from(self._users_table)
+            if status is not None:
+                statement = statement.where(self._users_table.c.approval_status == status)
+            with self._engine.connect() as connection:
+                return int(connection.execute(statement).scalar_one())
 
     async def update_status(self, user_id: str, status: str) -> UserRecord | None:
         async with self._lock:

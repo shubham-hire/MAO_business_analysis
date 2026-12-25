@@ -81,9 +81,19 @@ vetted research templates with permissions, budget ceilings, memory scope and
 capability tags; execution uses a fixed vetted tool registry with fail-closed
 permission proxies and bounded timeouts, never user-authored code. All
 `DASHBOARD_MODIFICATION` and `AGENT_*` chat intents perform real validated
-operations or honest no-change notices. Alembic/PostgreSQL, Redis workers, rate
-limiting, audit logs, richer RBAC, labelled evaluation and user-authored
-executable-tool sandboxes remain planned for M4.
+operations or honest no-change notices.
+
+### Milestone 4 additions (Subgoals A–F complete; G–J remaining)
+
+Shared SQLAlchemy metadata with additive Alembic migrations (`0001_baseline`,
+`0002_hardening`, `PGVECTOR_ENABLED`-gated `0003_pgvector`), append-only
+secret-redacted audit logs, RBAC with opt-in approval (`REQUIRE_APPROVAL`) and
+JWT rotation, sliding-window rate limiting (memory/Redis Lua), durable Redis
+Streams workers with stale-lease recovery and SSE fan-out, and observability
+(`/readyz`, admin-gated `/metrics`, `run_metrics`, redacted JSON logs via
+`JSON_LOGS`, runbooks) are implemented. Prompt-injection defenses (M4-G), run
+comparison / FR-16 (M4-H), labelled evaluation and pilot trials (M4-I), and
+isolated sandboxes for user-authored tools (M4-J) remain planned.
 
 ## 3. Non-functional requirements
 
@@ -144,6 +154,12 @@ Current endpoints include:
 | GET | `/runs/{id}/report` | Retrieve the report artifact for the run |
 | GET | `/runs/{id}/export` | Download the report as a PDF |
 | POST | `/runs/{id}/retry` | Re-queue a partial or failed run for a fresh attempt |
+| GET/POST/PATCH | `/projects/...` | Workspace projects, profiles, conversations, chat |
+| GET/POST | `/projects/{id}/research/...` | Project-linked research runs, confirm/cancel/retry, events & SSE |
+| GET/POST | `/projects/{id}/dashboard/...` | Versioned evidence-bound dashboard, partial edits, rollback |
+| GET/POST | `/projects/{id}/agents/...` | Persistent declarative agents, versions, execution & audit |
+| GET/POST | `/admin/...` | Admin user approvals, audit logs, usage & health |
+| GET | `/readyz`, `/metrics` | Readiness probe and admin-gated Prometheus metrics |
 
 The API uses JSON request and response bodies. Pydantic models validate the data, and field aliases support camelCase responses for the frontend.
 

@@ -13,6 +13,7 @@ from typing import Annotated, Any, Literal, Union
 
 from pydantic import Field, field_validator, model_validator
 
+from app.research.comparison import RunComparison
 from app.schemas import ApiModel, CompetitorObservation, CustomerVoiceTheme
 from app.schemas import DimensionRating, EvidenceGrade, FeasibilityDimension
 from app.schemas import ClaimType
@@ -27,6 +28,7 @@ class WidgetKind(StrEnum):
     VOICE_THEMES = "voice_themes"
     GAP_LIST = "gap_list"
     NOTE = "note"
+    RUN_COMPARISON = "run_comparison"
 
 
 class DashboardWidgetBase(ApiModel):
@@ -117,6 +119,17 @@ class GapListWidget(RunBoundWidget):
     kind: Literal[WidgetKind.GAP_LIST] = WidgetKind.GAP_LIST
 
 
+class RunComparisonWidget(RunBoundWidget):
+    kind: Literal[WidgetKind.RUN_COMPARISON] = WidgetKind.RUN_COMPARISON
+    base_run_id: str = Field(min_length=2, max_length=120)
+
+    @model_validator(mode="after")
+    def _distinct_runs(self) -> "RunComparisonWidget":
+        if self.base_run_id == self.run_id:
+            raise ValueError("base_run_id and run_id must be different runs")
+        return self
+
+
 class NoteWidget(DashboardWidgetBase):
     kind: Literal[WidgetKind.NOTE] = WidgetKind.NOTE
     text: str = Field(min_length=1, max_length=1000)
@@ -138,6 +151,7 @@ DashboardWidget = Annotated[
         VoiceThemesWidget,
         GapListWidget,
         NoteWidget,
+        RunComparisonWidget,
     ],
     Field(discriminator="kind"),
 ]
@@ -341,6 +355,7 @@ class DashboardViewWidget(ApiModel):
     gaps: list[str] = Field(default_factory=list)
     warnings: list[str] = Field(default_factory=list)
     is_partial: bool | None = None
+    comparison: RunComparison | None = None
 
     @model_validator(mode="after")
     def _validate_kind_payload(self) -> "DashboardViewWidget":
@@ -353,6 +368,7 @@ class DashboardViewWidget(ApiModel):
             WidgetKind.VOICE_THEMES: ("themes",),
             WidgetKind.GAP_LIST: ("gaps", "warnings", "is_partial"),
             WidgetKind.NOTE: ("note_text", "attribution"),
+            WidgetKind.RUN_COMPARISON: ("comparison",),
         }
         for field_name, value in self.model_dump(exclude={"id", "kind", "title", "run_id"}).items():
             if field_name not in expected[self.kind] and value not in (None, [], False):
@@ -427,6 +443,7 @@ __all__ = [
     "ResolvedEvidenceRow",
     "ResolvedMetric",
     "ResolvedRatingItem",
+    "RunComparisonWidget",
     "VoiceThemesWidget",
     "WidgetKind",
 ]

@@ -9,6 +9,7 @@ from collections.abc import AsyncIterator, Awaitable, Callable
 from fastapi import APIRouter, BackgroundTasks, Depends, Query, Request
 from fastapi.responses import StreamingResponse
 
+from app.research.comparison import RunComparison
 from app.research.schemas import ResearchDraftCreate, ResearchRunDetail, ResearchRunSummary
 from app.research.service import ResearchService
 from app.schemas import EventPage, MarketDefinitionProposal, ReportArtifact, RunStatus
@@ -34,10 +35,12 @@ async def _queue_research_run(
     project_id: str,
     run_id: str,
     user_id: str,
+    *,
+    attempt: int | str = 1,
 ) -> None:
     dispatcher = getattr(request.app.state, "dispatcher", None)
     if dispatcher is not None and getattr(dispatcher, "enabled", False):
-        await dispatcher.enqueue_research_run(run_id, user_id, project_id=project_id)
+        await dispatcher.enqueue_research_run(run_id, user_id, project_id=project_id, attempt=attempt)
         return
     background_tasks.add_task(_service(request).execute, project_id, run_id, user_id)
 
@@ -80,6 +83,20 @@ def build_research_router(
         user_id: str = Depends(get_current_user_id),
     ) -> list[ResearchRunSummary]:
         return await _service(request).list_runs(project_id, user_id)
+
+    @router.get(
+        "/projects/{project_id}/research/compare",
+        response_model=RunComparison,
+    )
+    async def compare_runs(
+        project_id: str,
+        request: Request,
+        base: str = Query(min_length=1),
+        target: str = Query(min_length=1),
+        _project: None = Depends(require_project),
+        user_id: str = Depends(get_current_user_id),
+    ) -> RunComparison:
+        return await _service(request).compare_runs(project_id, base, target, user_id)
 
     @router.get(
         "/projects/{project_id}/research/{run_id}",
@@ -141,7 +158,10 @@ def build_research_router(
     ) -> ResearchRunSummary:
         service = _service(request)
         result = await service.retry_run(project_id, run_id, user_id)
-        await _queue_research_run(request, background_tasks, project_id, run_id, user_id)
+        await _queue_research_run(
+            request, background_tasks, project_id, run_id, user_id,
+            attempt=result.updated_at.isoformat(),
+        )
         return result
 
     @router.get(

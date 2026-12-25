@@ -98,6 +98,8 @@ class Settings:
     rate_limit_agent_executions_per_hour: int = 40
     rate_limit_login_per_minute: int = 30
     metrics_enabled: bool = True
+    json_logs: bool = False
+    cors_origins: tuple[str, ...] = ("http://localhost:5173", "http://localhost:4173")
     cost_estimate_enabled: bool = False
     tavily_search_cost_inr: float = 0.0
 
@@ -168,6 +170,12 @@ class Settings:
             rate_limit_agent_executions_per_hour=_positive_int(env.get("RATE_LIMIT_AGENT_EXECUTIONS_PER_HOUR"), 40, 100000),
             rate_limit_login_per_minute=_positive_int(env.get("RATE_LIMIT_LOGIN_PER_MINUTE"), 30, 100000),
             metrics_enabled=_flag(env.get("METRICS_ENABLED"), True),
+            json_logs=_flag(env.get("JSON_LOGS"), False),
+            cors_origins=tuple(
+                item.strip()
+                for item in (env.get("CORS_ORIGINS") or "http://localhost:5173,http://localhost:4173").split(",")
+                if item.strip()
+            ) or ("http://localhost:5173", "http://localhost:4173"),
             cost_estimate_enabled=_flag(env.get("COST_ESTIMATE_ENABLED")),
             tavily_search_cost_inr=_nonnegative_float(env.get("TAVILY_SEARCH_COST_INR"), 0.0, 10000.0),
         )

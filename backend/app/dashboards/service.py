@@ -80,12 +80,16 @@ def _all_widget_ids(document: DashboardDocument) -> set[str]:
 
 
 def _bound_run_ids(document: DashboardDocument) -> set[str]:
-    return {
-        widget.run_id
-        for section in document.sections
-        for widget in section.widgets
-        if getattr(widget, "run_id", None) is not None
-    }
+    ids: set[str] = set()
+    for section in document.sections:
+        for widget in section.widgets:
+            run_id = getattr(widget, "run_id", None)
+            if run_id is not None:
+                ids.add(run_id)
+            base_run_id = getattr(widget, "base_run_id", None)
+            if base_run_id is not None:
+                ids.add(base_run_id)
+    return ids
 
 
 def _apply_edit(document: DashboardDocument, ops: list[DashboardEditOp]) -> DashboardDocument:

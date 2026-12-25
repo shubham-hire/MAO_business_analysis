@@ -2,7 +2,9 @@
 
 **Product:** AI-Powered Multi-Agent System for Cross-Market Competitor Intelligence (working name: Product Market-Feasibility Platform)
 
-**Version:** 0.2 (draft) · **Date:** October 15, 2026 · **Status:** Draft for team review
+**Version:** 0.2 (draft) · **Date:** October 15, 2026 · **Status:** Historical baseline — see [`MILESTONES.md`](./MILESTONES.md) and [`DEVELOPMENT.md`](./DEVELOPMENT.md) for current M0–M5 implementation status
+
+> **Implementation note (Dec 2026):** The core product built in M0–M5 now includes a conversational project workspace (`/workspace`), dependency-aware research orchestration with SSE, one versioned evidence-backed dashboard per project, declarative persistent agents, FR-16 run comparison, RBAC/audit/rate-limiting/admin UI, Redis worker queue, and live-run human evaluation scripts (`backend/scripts/eval_export.py`, `eval_score.py`). This document remains the original v0.2 academic requirements baseline.
 
 **Owner:** Project team, Dept. of Computer Engineering, MVPS's Karmaveer Adv. Baburao Ganpatrao Thakare College of Engineering, Nashik
 

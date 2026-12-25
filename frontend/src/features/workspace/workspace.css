@@ -1156,3 +1156,135 @@
     transition-duration: 0.01ms !important;
   }
 }
+
+/* ---------- Run Comparison (FR-16) ---------- */
+
+.ws-compare,
+.ws-compare-results {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.ws-compare-controls {
+  align-items: flex-end;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.ws-compare-controls .ws-field-label {
+  flex: 1 1 220px;
+}
+
+.ws-compare-hint {
+  color: var(--ws-warning);
+  font-size: 13px;
+  margin: 0;
+  width: 100%;
+}
+
+.ws-table-scroll {
+  overflow-x: auto;
+}
+
+.ws-diff-table {
+  border-collapse: collapse;
+  font-size: 13px;
+  width: 100%;
+}
+
+.ws-diff-table th,
+.ws-diff-table td {
+  border-bottom: 1px solid var(--ws-line-soft);
+  padding: 8px;
+  text-align: left;
+  text-transform: capitalize;
+}
+
+.ws-diff-table th {
+  color: var(--ws-muted);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.ws-diff-row-changed {
+  background: var(--ws-accent-soft);
+}
+
+.ws-diff-filter-bar {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+
+.ws-diff-filters {
+  display: flex;
+  gap: 6px;
+}
+
+.ws-diff-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.ws-diff-item {
+  background: var(--ws-card-2);
+  border: 1px solid var(--ws-line);
+  border-left: 3px solid var(--ws-line);
+  border-radius: 8px;
+  padding: 12px;
+}
+
+.ws-diff-added {
+  border-left-color: var(--ws-success);
+}
+
+.ws-diff-removed {
+  border-left-color: var(--ws-danger);
+}
+
+.ws-diff-changed {
+  border-left-color: var(--ws-warning);
+}
+
+.ws-diff-item-head {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.ws-badge-warn {
+  background: rgba(224, 189, 125, 0.16);
+  color: var(--ws-warning);
+}
+
+.ws-diff-text {
+  color: var(--ws-text);
+  font-size: 13px;
+  line-height: 1.45;
+  margin: 4px 0 0;
+}
+
+.ws-diff-text a {
+  color: var(--ws-accent);
+}
+
+.ws-diff-label {
+  color: var(--ws-muted);
+  font-weight: 600;
+}
+
+.ws-diff-warnings {
+  color: var(--ws-warning);
+  font-size: 13px;
+  margin: 8px 0 0;
+  padding-left: 18px;
+}

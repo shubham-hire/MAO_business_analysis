@@ -70,5 +70,6 @@ metrics.help("run_duration_seconds", "Observed research run duration in seconds"
 metrics.help("stage_failures_total", "Failed or partial pipeline stages")
 metrics.help("rate_limit_rejections_total", "Rate limit rejections by bucket")
 metrics.help("audit_events_total", "Audit events emitted")
+metrics.help("worker_heartbeat_age_seconds", "Seconds since last heartbeat from each Redis worker")
 
 __all__ = ["MetricsRegistry", "metrics"]

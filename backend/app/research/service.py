@@ -10,6 +10,7 @@ from pydantic import ValidationError
 from app.domain.run_service import MissingRun, RunService
 from app.domain.run_snapshot import RunSnapshot
 from app.providers.protocols import LLMProvider, SourceProvider
+from app.research.comparison import RunComparison, compare_runs
 from app.research.memory import build_research_memory, format_research_memory
 from app.research.orchestrator import ResearchOrchestrator
 from app.research.planner import propose_plan
@@ -145,6 +146,14 @@ class ResearchService:
     async def get_report(self, project_id: str, run_id: str, user_id: str):
         await self.workspace_service.get_project(project_id, user_id)
         return await self.run_service.get_report(run_id, user_id, project_id)
+
+    async def compare_runs(
+        self, project_id: str, base_run_id: str, target_run_id: str, user_id: str
+    ) -> RunComparison:
+        await self.workspace_service.get_project(project_id, user_id)
+        base = await self.run_service.get_run(base_run_id, user_id, project_id)
+        target = await self.run_service.get_run(target_run_id, user_id, project_id)
+        return compare_runs(project_id, base, target)
 
     async def confirm_run(
         self,

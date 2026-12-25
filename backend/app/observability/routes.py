@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import datetime, timezone
 from typing import Awaitable, Callable
 
 from fastapi import APIRouter, Depends, Request, Response
@@ -36,7 +37,7 @@ def build_observability_router(
                     checks["queue_depth"] = str(await queue.depth("research"))
             except Exception:
                 checks["redis"] = "unavailable"
-        healthy = all(value == "ok" for value in checks.values())
+        healthy = all(checks[name] == "ok" for name in ("database", "redis") if name in checks)
         return JSONResponse(status_code=200 if healthy else 503, content={"status": "ok" if healthy else "degraded", "checks": checks})
 
     @router.get("/metrics")
@@ -53,6 +54,26 @@ def build_observability_router(
                     metrics.gauge("queue_depth", float(await queue.depth(name)), queue=name)
                 except Exception:
                     continue
+            redis = getattr(queue, "redis", None)
+            if redis is not None and hasattr(redis, "scan_iter"):
+                now = datetime.now(timezone.utc)
+                try:
+                    async for key in redis.scan_iter(match="worker:*"):
+                        raw = await redis.get(key)
+                        if not raw:
+                            continue
+                        text = raw.decode() if isinstance(raw, bytes) else str(raw)
+                        seen = datetime.fromisoformat(text)
+                        if seen.tzinfo is None:
+                            seen = seen.replace(tzinfo=timezone.utc)
+                        worker_name = (key.decode() if isinstance(key, bytes) else str(key)).removeprefix("worker:")
+                        metrics.gauge(
+                            "worker_heartbeat_age_seconds",
+                            max(0.0, (now - seen).total_seconds()),
+                            worker=worker_name,
+                        )
+                except Exception:
+                    pass
         return PlainTextResponse(metrics.render(), media_type="text/plain; version=0.0.4")
 
     return router

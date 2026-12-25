@@ -101,6 +101,9 @@ function makeApi(overrides: Partial<WorkspaceApi> = {}): WorkspaceApi {
     getResearchRun: vi.fn(async () => {
       throw new Error("Preview mode: research runs require the FastAPI backend.");
     }),
+    compareResearchRuns: vi.fn(async () => {
+      throw new Error("Preview mode: run comparison requires the FastAPI backend.");
+    }),
     createResearchDraft: vi.fn(async () => {
       throw new Error("Preview mode: research runs require the FastAPI backend.");
     }),

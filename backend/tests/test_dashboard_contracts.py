@@ -18,6 +18,7 @@ from app.dashboards.schemas import (
     MetricCardWidget,
     NoteWidget,
     RatingOverviewWidget,
+    RunComparisonWidget,
     WidgetKind,
 )
 from app.dashboards.validator import (
@@ -365,3 +366,32 @@ def test_validator_rejects_unknown_dimension_and_missing_evidence() -> None:
             {run.id: run},
             project_id="proj-1",
         )
+
+
+def test_run_comparison_widget_resolves_and_validates_bindings() -> None:
+    with pytest.raises(ValidationError, match="different runs"):
+        RunComparisonWidget(id="cmp-same", title="Delta", run_id="run-1", base_run_id="run-1")
+
+    base = make_run(project_id="proj-1")
+    target = make_run(project_id="proj-1").model_copy(update={"id": "run-2"})
+    widget = RunComparisonWidget(id="cmp-1", title="Snapshot delta", run_id="run-2", base_run_id="run-1")
+    doc = DashboardDocument(
+        title="Single Dashboard",
+        sections=[DashboardSection(id="delta", title="Delta", widgets=[widget])],
+    )
+
+    view = resolve_dashboard(doc, {"run-1": base, "run-2": target}, project_id="proj-1")
+    assert view.source_run_ids == ["run-1", "run-2"]
+    resolved = view.sections[0].widgets[0]
+    assert resolved.kind is WidgetKind.RUN_COMPARISON
+    assert resolved.comparison is not None
+    assert resolved.comparison.base_run_id == "run-1"
+    assert resolved.comparison.target_run_id == "run-2"
+
+    foreign_base = make_run(project_id="proj-other")
+    with pytest.raises(DashboardBindingError, match="outside this project"):
+        validate_document(doc, {"run-1": foreign_base, "run-2": target}, project_id="proj-1")
+
+    running_base = make_run(project_id="proj-1", status=RunStatus.RUNNING)
+    with pytest.raises(DashboardBindingError, match="has not finished"):
+        validate_document(doc, {"run-1": running_base, "run-2": target}, project_id="proj-1")

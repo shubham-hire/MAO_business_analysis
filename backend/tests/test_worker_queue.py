@@ -222,3 +222,48 @@ def test_http_redis_mode_enqueues_worker_and_sse_notifications(tmp_path, monkeyp
         frames = "".join(stream.iter_text())
     assert "event: done" in frames
     client.close()
+
+
+def test_legacy_runs_routes_use_dispatcher_in_redis_mode(tmp_path, monkeypatch) -> None:
+    shared_queue = InMemoryJobQueue()
+    monkeypatch.setattr(main_module, "build_job_queue", lambda _settings: shared_queue)
+    from app.security.rate_limit import MemoryRateLimiter
+    monkeypatch.setattr(main_module, "build_rate_limiter", lambda _settings: MemoryRateLimiter())
+    settings = Settings.from_env({
+        "DATABASE_URL": f"sqlite:///{tmp_path}/legacy_worker.db",
+        "AUTH_SECRET": "integration-test-secret-integration-test-secret",
+        "WORKER_MODE": "redis",
+    })
+    source = fixture_source("Legacy brief", "India retail grew 14% in 2025.", "Agency")
+    client = TestClient(create_app(settings=settings, source_provider=StaticFixtureSourceProvider([source])))
+    token = client.post(
+        "/auth/register", json={"email": "legacy@example.com", "password": "password123"}
+    ).json()["token"]
+    headers = {"Authorization": f"Bearer {token}"}
+    created = client.post("/runs", json={
+        "productName": "Legacy",
+        "productDescription": "A product confirming legacy route dispatches via worker queue.",
+        "targetCustomer": "Retailers",
+        "region": "India",
+        "priceRange": {"minimum": 100, "maximum": 500, "currency": "INR"},
+    }, headers=headers).json()
+    confirm = client.post(
+        f"/runs/{created['id']}/market-definition",
+        json={"category": "Retail", "includedBoundaries": "India retail"},
+        headers=headers,
+    )
+    assert confirm.status_code == 202
+    assert client.get(f"/runs/{created['id']}", headers=headers).json()["status"] == "queued"
+
+    async def process_job():
+        loop = WorkerLoop(
+            shared_queue,
+            research_orchestrator=client.app.state.research_service.orchestrator,
+            agent_execution_manager=client.app.state.agent_execution_manager,
+        )
+        return await loop.process_once()
+
+    assert asyncio.run(process_job()) is True
+    done = client.get(f"/runs/{created['id']}", headers=headers).json()
+    assert done["status"] in {"completed", "partial"}
+    client.close()

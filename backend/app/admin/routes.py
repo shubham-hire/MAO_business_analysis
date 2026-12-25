@@ -107,13 +107,13 @@ def build_admin_router(
         request: Request,
         _admin: AuthPrincipal = Depends(require_admin),
     ) -> UsageSummary:
-        users = await request.app.state.auth_service.repository.list(limit=500)
-        events = await request.app.state.audit_service.list(AuditQuery(limit=500))
+        users_repo = request.app.state.auth_service.repository
+        audit_service = request.app.state.audit_service
         return UsageSummary(
-            registered_users=len(users),
-            pending_users=sum(1 for item in users if item.approval_status == "pending"),
-            runs_created=sum(1 for item in events if item.action == "run.created"),
-            audit_events=len(events),
+            registered_users=await users_repo.count(),
+            pending_users=await users_repo.count(status="pending"),
+            runs_created=await audit_service.count(AuditQuery(action="run.created")),
+            audit_events=await audit_service.count(),
         )
 
     @router.get("/admin/health", response_model=AdminHealth)

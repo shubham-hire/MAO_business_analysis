@@ -70,6 +70,8 @@ class ResearchOrchestrator:
                 snapshot.research_request.objective if snapshot.research_request else "Research this product idea",
             )
             self.registry.validate_plan(plan)
+            if snapshot.research_plan is None or not snapshot.research_tasks:
+                snapshot = await self.service.ensure_plan(run_id, owner_id, plan, project_id=project_id)
             batches = task_batches(plan)
             state = _ExecutionState()
 

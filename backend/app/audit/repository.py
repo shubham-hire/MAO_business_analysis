@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Protocol
 
-from sqlalchemy import asc, select
+from sqlalchemy import asc, func, select
 
 from app.audit.schemas import AuditOutcome, AuditRecord
 from app.infrastructure.metadata import audit_logs_table, build_engine, create_all
@@ -36,6 +36,8 @@ class AuditRepository(Protocol):
 
     async def list(self, query: AuditQuery) -> list[AuditRecord]: ...
 
+    async def count(self, query: AuditQuery | None = None) -> int: ...
+
 
 class MemoryAuditRepository:
     def __init__(self) -> None:
@@ -49,6 +51,11 @@ class MemoryAuditRepository:
     async def list(self, query: AuditQuery) -> list[AuditRecord]:
         async with self._lock:
             return _filter(self._records, query)
+
+    async def count(self, query: AuditQuery | None = None) -> int:
+        async with self._lock:
+            active = query or AuditQuery()
+            return sum(1 for record in self._records if _matches(record, active))
 
 
 class SqlAuditRepository:
@@ -116,27 +123,53 @@ class SqlAuditRepository:
                 for row in rows
             ]
 
+    async def count(self, query: AuditQuery | None = None) -> int:
+        async with self._lock:
+            active = query or AuditQuery()
+            statement = select(func.count()).select_from(audit_logs_table)
+            column = audit_logs_table.c
+            if active.actor_user_id:
+                statement = statement.where(column.actor_user_id == active.actor_user_id)
+            if active.action:
+                statement = statement.where(column.action == active.action)
+            if active.target_type:
+                statement = statement.where(column.target_type == active.target_type)
+            if active.target_id:
+                statement = statement.where(column.target_id == active.target_id)
+            if active.project_id:
+                statement = statement.where(column.project_id == active.project_id)
+            if active.outcome:
+                statement = statement.where(column.outcome == active.outcome)
+            if active.since:
+                statement = statement.where(column.timestamp >= active.since)
+            if active.until:
+                statement = statement.where(column.timestamp <= active.until)
+            with self._engine.connect() as connection:
+                return int(connection.execute(statement).scalar_one())
+
+
+def _matches(record: AuditRecord, query: AuditQuery) -> bool:
+    if query.actor_user_id and record.actor_user_id != query.actor_user_id:
+        return False
+    if query.action and record.action != query.action:
+        return False
+    if query.target_type and record.target_type != query.target_type:
+        return False
+    if query.target_id and record.target_id != query.target_id:
+        return False
+    if query.project_id and record.project_id != query.project_id:
+        return False
+    if query.outcome and record.outcome.value != query.outcome:
+        return False
+    if query.since and record.timestamp < query.since:
+        return False
+    if query.until and record.timestamp > query.until:
+        return False
+    return True
+
 
 def _filter(records: list[AuditRecord], query: AuditQuery) -> list[AuditRecord]:
-    matches = []
-    for record in records:
-        if query.actor_user_id and record.actor_user_id != query.actor_user_id:
-            continue
-        if query.action and record.action != query.action:
-            continue
-        if query.target_type and record.target_type != query.target_type:
-            continue
-        if query.target_id and record.target_id != query.target_id:
-            continue
-        if query.project_id and record.project_id != query.project_id:
-            continue
-        if query.outcome and record.outcome.value != query.outcome:
-            continue
-        if query.since and record.timestamp < query.since:
-            continue
-        if query.until and record.timestamp > query.until:
-            continue
-        matches.append(record)
+    matches = [record for record in records if _matches(record, query)]
     return matches[: max(1, min(query.limit, 500))]
 
 

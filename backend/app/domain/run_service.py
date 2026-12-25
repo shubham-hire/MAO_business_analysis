@@ -157,6 +157,33 @@ class RunService(AuditEmitter):
             raise MissingReport(run_id)
         return run.report
 
+    async def ensure_plan(
+        self,
+        run_id: str,
+        owner_id: str,
+        plan: ResearchPlan,
+        *,
+        project_id: str | None = None,
+    ) -> RunSnapshot:
+        """Attach a deterministic plan and pending task rows for legacy /runs snapshots."""
+        async with self._lock:
+            run = await self._get(run_id, owner_id, project_id)
+            if run.research_plan is None:
+                run.research_plan = plan
+            if not run.research_tasks:
+                run.research_tasks = [
+                    ResearchTaskState(
+                        task_id=spec.id,
+                        agent_key=spec.agent_key,
+                        template=spec.template,
+                        status=ResearchTaskStatus.PENDING,
+                    )
+                    for spec in plan.tasks
+                ]
+            run.updated_at = now()
+            await self.repository.save(run)
+            return run
+
     async def confirm_market_definition(
         self,
         run_id: str,

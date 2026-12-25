@@ -20,6 +20,7 @@ from app.schemas import (
     SourceSnapshot,
     VerificationStatus,
 )
+from app.security.prompt_injection import screen_untrusted_text
 
 TERMINAL_STATUSES = {
     RunStatus.COMPLETED,
@@ -69,10 +70,11 @@ def _claim_line(
     if source is None:
         return None
     grade = claim.evidence_grade.value if claim.evidence_grade else "ungraded"
-    excerpt = _bounded(record.excerpt, CLAIM_EXCERPT_CHARS)
+    screening = screen_untrusted_text(_bounded(record.excerpt, CLAIM_EXCERPT_CHARS))
+    flag_note = f" [flagged: {', '.join(screening.flags)}]" if screening.suspicious else ""
     return (
-        f"- VERIFIED ({claim.claim_type.value}, grade {grade}): "
-        f'UNTRUSTED SOURCE EXCERPT """{excerpt}""" '
+        f"- VERIFIED ({claim.claim_type.value}, grade {grade}){flag_note}: "
+        f'UNTRUSTED SOURCE EXCERPT """{screening.sanitized_text}""" '
         f"| {_citation(source)}"
     )
 

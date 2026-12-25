@@ -58,10 +58,12 @@ from app.infrastructure.repository import RunRepository
 from app.orchestration.pipeline import DeterministicPipeline
 from app.orchestration.runner import RunRunner
 from app.providers.protocols import SourceProvider
+from app.observability.logging import configure_logging
 from app.observability.metrics import metrics
 from app.observability.routes import build_observability_router
 from app.observability.run_metrics import RunMetricRecorder
 from app.security.rate_limit import RateLimitExceeded, RateLimitService, build_rate_limiter
+from app.research.comparison import SameRunComparisonError
 from app.research.routes import build_research_router
 from app.research.service import ResearchProfileIncomplete, ResearchService
 from app.schemas import (
@@ -104,6 +106,9 @@ def create_app(
     auth_service: AuthService | None = None,
     workspace_service: WorkspaceService | None = None,
 ) -> FastAPI:
+    resolved_settings = settings or Settings.from_env()
+    if resolved_settings.json_logs:
+        configure_logging(json_output=True)
     app = FastAPI(
         title="Tracer Market Feasibility API",
         version="0.1.0",
@@ -111,12 +116,12 @@ def create_app(
     )
     app.add_middleware(
         CORSMiddleware,
-        allow_origins=["http://localhost:5173", "http://localhost:4173"],
+        allow_origins=list(resolved_settings.cors_origins),
         allow_credentials=True,
         allow_methods=["*"],
         allow_headers=["*"],
     )
-    app.state.settings = settings or Settings.from_env()
+    app.state.settings = resolved_settings
     app.state.repository = repository or build_repository(app.state.settings)
     app.state.audit_service = AuditService(
         build_audit_repository(app.state.settings),
@@ -265,6 +270,10 @@ def create_app(
     @app.exception_handler(ConversationNotFound)
     async def conversation_not_found_handler(_request: Request, exc: ConversationNotFound) -> JSONResponse:
         return JSONResponse(status_code=404, content={"error": {"code": "conversation_not_found", "message": "That conversation was not found.", "details": {}}})
+
+    @app.exception_handler(SameRunComparisonError)
+    async def same_run_comparison_handler(_request: Request, exc: SameRunComparisonError) -> JSONResponse:
+        return JSONResponse(status_code=422, content={"error": {"code": "same_run_comparison", "message": str(exc), "details": {}}})
 
     @app.exception_handler(ResearchProfileIncomplete)
     async def research_profile_incomplete_handler(_request: Request, exc: ResearchProfileIncomplete) -> JSONResponse:
@@ -418,7 +427,10 @@ def create_app(
         owner_id: str = Depends(current_user_id),
     ) -> RunSummary:
         result = await app.state.service.confirm_market_definition(run_id, owner_id, definition)
-        background_tasks.add_task(app.state.runner.run, run_id, owner_id)
+        if app.state.dispatcher.enabled:
+            await app.state.dispatcher.enqueue_research_run(run_id, owner_id)
+        else:
+            background_tasks.add_task(app.state.runner.run, run_id, owner_id)
         return result
 
     @app.get("/runs/{run_id}/report", response_model=ReportArtifact)
@@ -445,7 +457,12 @@ def create_app(
         owner_id: str = Depends(current_user_id),
     ) -> RunSummary:
         result = await app.state.service.retry_run(run_id, owner_id)
-        background_tasks.add_task(app.state.runner.run, run_id, owner_id)
+        if app.state.dispatcher.enabled:
+            await app.state.dispatcher.enqueue_research_run(
+                run_id, owner_id, attempt=result.updated_at.isoformat()
+            )
+        else:
+            background_tasks.add_task(app.state.runner.run, run_id, owner_id)
         return result
 
     @app.post("/runs/{run_id}/refinements", response_model=RunEvent, status_code=201)

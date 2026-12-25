@@ -39,7 +39,7 @@ _DASHBOARD_MODIFICATION = re.compile(
     r"\bdashboard\b|\b(?:add|remove|delete|hide|show|move|reorder|replace|swap|update|change|edit|modify)\b[^.?!]{0,24}\bsection\b"
 )
 _DASHBOARD_CHANGE_VERB = re.compile(
-    r"\b(?:add|remove|delete|hide|show|move|reorder|update|change|edit|modify|replace|swap"
+    r"\b(?:add|pin|remove|delete|hide|show|move|reorder|update|change|edit|modify|replace|swap"
     r"|create|build|make|generate|restore|rollback|refresh|rename|retitle)\b"
 )
 _RESEARCH_REQUEST_PATTERNS = (

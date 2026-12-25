@@ -2,6 +2,56 @@
 
 All notable changes to the Market Feasibility Intelligence project are documented here. The format is inspired by [Keep a Changelog](https://keepachangelog.com/); versions refer to development milestones, not published releases.
 
+## [0.11.0] — Unreleased (M4-G/H + M5-A, B, D + eval tooling)
+
+### Added
+
+- **Live-run evaluation scripts** (`backend/scripts/eval_export.py`, `backend/scripts/eval_score.py`): deterministic claim-sampling CSV exporter from persisted completed/partial runs and honest scorer (counts blank/invalid labels explicitly, optional `run_metrics` stage averages).
+- **`run_comparison` dashboard widget, pinning, export & chat action** (`backend/app/dashboards/`, `backend/app/workspace/actions.py`, `DashboardsPanel.tsx`, `RunComparisonPanel.tsx`): 9th fixed widget kind inside the single project dashboard, "Pin to dashboard" & "Export Markdown" buttons, and chat command to pin the latest two terminal runs.
+- **Project audit tab** (`frontend/src/features/workspace/ProjectAuditPanel.tsx`): owner-scoped `Audit` tab in `/workspace` backed by `GET /projects/{id}/audit-logs`.
+- **Compose smoke script** (`backend/scripts/smoke_compose.py`): repeatable end-to-end live-stack verifier covering health, readiness, auth, research + SSE, comparison, dashboard pin + rollback, audit logs, and optional admin/metrics checks.
+- **PRD/DESIGN status sync**: added implementation notes aligning `PRD.md` and `DESIGN.md` with M0–M5 reality (diagrams deferred, single dashboard per project locked).
+
+- **Prompt-injection defenses** (`backend/app/security/prompt_injection.py`): deterministic screening, zero-width stripping, delimiter/fence neutralization and warning flags wired into `ClaimExtractionAgent` and `research/memory.py` without altering stored source/evidence text.
+- **FR-16 run comparison** (`backend/app/research/comparison.py`, `GET /projects/{id}/research/compare`): deterministic verified-claim diff with semantic fallback matching, numeric conflict flags, 7-dimension rating transitions, tenant isolation and `422 same_run_comparison`.
+- **Admin & governance UI** (`frontend/src/features/admin/`): role-gated `/admin` console (Users & Approvals, Audit Logs, Usage & Health + `/readyz`), pending/rejected approval gate, `ApiError` with `Retry-After` messages for `429` responses, and admin-only sidebar link.
+- **Run comparison UI** (`frontend/src/features/workspace/RunComparisonPanel.tsx`): `Compare` tab with base/target selectors, dimension diff table, filterable claim diffs, numeric delta badges and source links.
+- **Ops & CI**: `worker_heartbeat_age_seconds` metric emitted from Redis `worker:*` keys, and `.github/workflows/ci.yml` running offline backend tests, Alembic idempotency checks, and frontend typecheck/lint/test/build.
+
+### Fixed
+
+- Legacy `/runs/{id}/market-definition` and `/runs/{id}/retry` now dispatch through `JobDispatcher` in Redis mode, and `RunService.ensure_plan` attaches a deterministic plan/task rows so workers execute legacy snapshots cleanly instead of treating missing tasks as cancellation.
+- Retry dispatch passes `attempt=result.updated_at.isoformat()` so retries are not swallowed by the initial run idempotency key.
+- `WorkspacePage` now aborts prior research SSE streams when switching runs or projects.
+
+### Tests
+
+Added `test_prompt_injection.py` (5), `test_run_comparison.py` (3), heartbeat & legacy Redis dispatch tests, `AdminPage.test.tsx` (2), and `RunComparisonPanel.test.tsx` (2).
+
+## [0.10.0] — Unreleased (Milestone 4, Subgoals A–F)
+
+### Added
+
+- **Shared metadata & Alembic migrations** (`backend/app/infrastructure/metadata.py`, `backend/migrations/`): 23-table shared SQLAlchemy `MetaData` and additive revisions `0001_baseline`, `0002_hardening`, and `0003_pgvector` (PostgreSQL + `PGVECTOR_ENABLED=true` only).
+- **Append-only audit logs** (`backend/app/audit/`): secret-redacted audit events across auth, runs, dashboards, agents, executions, rate limits, workers and admin denials with salted IP hashing.
+- **RBAC, approvals & JWT rotation** (`backend/app/auth.py`, `backend/app/admin/`, `backend/scripts/make_admin.py`): `role`/`approval_status`, opt-in `REQUIRE_APPROVAL`, `ADMIN_EMAILS` bootstrap, `AUTH_PREVIOUS_SECRETS` grace window, `/admin/users`, `/admin/users/{id}/approval`, `/admin/audit-logs`, `/admin/usage`, `/admin/health` and `/projects/{id}/audit-logs`.
+- **Rate limiting** (`backend/app/security/rate_limit.py`): sliding-window memory and Redis Lua limiters across `api`, `chat`, `dashboard`, `runs`, `agent_exec` and `auth` buckets returning `429 rate_limit_exceeded` with `Retry-After` and `X-RateLimit-*` headers.
+- **Durable Redis workers & SSE fan-out** (`backend/app/workers/`, `backend/app/worker.py`, `docker-compose.yml`): Redis Streams queue, consumer groups, idempotency keys, stale-lease recovery, dead-letter stream, Redis event notifications, and full local Compose stack (`postgres`, `redis`, `backend`, `worker`, `frontend`).
+- **Observability & runbooks** (`backend/app/observability/`, `docs/operations.md`, `docs/runbooks/`): `/readyz`, admin-gated Prometheus `/metrics`, `run_metrics` stage telemetry with honest `cost_basis`, `RedactingJSONFormatter` (`JSON_LOGS`), and configurable `CORS_ORIGINS`.
+
+### Fixed
+
+- Inline `key=value` / `key: value` secrets and `Bearer` tokens are now redacted inside string values in `audit/schemas.py` (`test_json_formatter_redacts_secrets`).
+- `/readyz` no longer fails with `503 degraded` when Redis is healthy and returns a numeric `checks["queue_depth"]`.
+- `/admin/usage` now uses repository `count()` queries (SQL `COUNT(*)`) instead of capping counts at 500.
+- `worker.py` reuses `app.state.job_queue`, and `WorkerLoop.run_forever` tracks and drains in-flight tasks on shutdown.
+- `0003_pgvector.py` skips `CREATE EXTENSION IF NOT EXISTS vector` unless `PGVECTOR_ENABLED=true`, preventing startup failures on stock `postgres:16-alpine`.
+- Updated `docs/runbooks/deployment.md` to reference implemented `queue_depth` and `/admin/health` `workerMode`.
+
+### Tests
+
+Added `test_migrations.py` (4), `test_audit.py` (3), `test_rbac.py` (3), `test_rate_limit.py` (5), `test_worker_queue.py` (5) and `test_observability.py` (7). Verified: **254 backend tests, 78 frontend tests**; frontend `typecheck`, `lint` and `build` pass.
+
 ## [0.9.0] — 2026-12-24
 
 ### Added — Milestone 3: Dynamic Dashboards & Persistent Agent Builder

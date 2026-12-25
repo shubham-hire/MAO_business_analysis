@@ -837,3 +837,39 @@ WorkspaceService -> workspace/actions.py
   evidence tables, competitor/voice/gap widgets), with version restore,
   template-backed agent creation, execute/cancel and tool-audit history. The
   fixture adapter remains preview-only and never fabricates data.
+
+## 21. Milestone 4 hardening, workers & observability (Subgoals A–F implemented)
+
+```text
+React client  --->  FastAPI API (CORS_ORIGINS, JSON_LOGS)
+                      |-> AuthService (JWT rotation, RBAC, approval status)
+                      |-> RateLimitService (memory or Redis Lua sliding window)
+                      |-> AuditService (append-only, key + inline secret redaction)
+                      |-> Observability (/healthz, /readyz, admin /metrics, run_metrics)
+                      |-> JobDispatcher (WORKER_MODE=redis) ---> Redis Streams
+                      |                                              |
+                      v                                              v
+              PostgreSQL / SQLite                           WorkerLoop (leases,
+        (shared MetaData + Alembic 0001-0003)              recovery, DLQ, drain)
+```
+
+- **Shared metadata & migrations:** `infrastructure/metadata.py` defines all 23
+  baseline and hardening tables. Revisions `0001_baseline` and `0002_hardening`
+  are additive-only; `0003_pgvector` creates `evidence_embeddings` only on
+  PostgreSQL when `PGVECTOR_ENABLED=true`.
+- **RBAC, audit & rate limiting:** roles/approval statuses are re-read from the
+  user store on every authenticated request; `AUTH_PREVIOUS_SECRETS` enables
+  zero-downtime key rotation. Audit records and `RedactingJSONFormatter` logs
+  redact both sensitive dict keys and inline `key=value`/`Bearer` secrets.
+  Sliding-window rate limits enforce per-user/IP buckets and return `429` with
+  `Retry-After`.
+- **Durable workers & SSE:** in Redis mode, research runs and agent executions
+  enqueue into Redis Streams with idempotency keys, lease heartbeats,
+  stale-lease recovery, dead-letter streams and clean in-flight shutdown
+  draining. Legacy `/runs` routes still use FastAPI `BackgroundTasks` (planned
+  for unification in Milestone 5).
+- **Telemetry:** `run_metrics` records per-stage duration, queries and model
+  calls with `cost_basis="not_measured"` unless explicit unit prices are
+  configured. `/admin/usage` uses SQL `COUNT(*)`. `/readyz` checks `database`
+  and (in Redis mode) `redis` without treating informational `queue_depth` as
+  a failure.

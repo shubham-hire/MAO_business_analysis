@@ -107,6 +107,23 @@ POST   /projects/{project_id}/agent-executions/{id}/cancel      cancel a queued/
 
 All routes require a bearer token and `404` on foreign projects, dashboards, agents or executions; stale versions return `409 ..._version_conflict`, invalid bindings/edits return `422`, and policy/permission violations return `422 agent_policy_violation`.
 
+### Production hardening & operations (Milestone 4, Subgoals A–F)
+
+The backend now includes shared SQLAlchemy metadata with additive Alembic migrations (`backend/migrations/`), append-only secret-redacted audit logs (`backend/app/audit/`), RBAC with opt-in approval (`REQUIRE_APPROVAL`) and JWT rotation (`AUTH_PREVIOUS_SECRETS`), sliding-window rate limiting (`backend/app/security/rate_limit.py`), optional durable Redis Streams workers (`WORKER_MODE=redis`, `python -m app.worker`), and observability endpoints (`/readyz`, admin-gated `/metrics`, per-stage `run_metrics`). See [`docs/operations.md`](./docs/operations.md) and [`docs/runbooks/`](./docs/runbooks/) for deployment, backup, secret rotation and tuning guides.
+
+```text
+GET   /readyz                         database + Redis readiness probe
+GET   /metrics                        Prometheus metrics (admin)
+GET   /admin/users                    list accounts (admin)
+POST  /admin/users/{id}/approval      approve/reject user (admin)
+GET   /admin/audit-logs               filtered audit log query (admin)
+GET   /admin/usage                    account, run and audit counts (admin)
+GET   /admin/health                   dependency and worker-mode summary (admin)
+GET   /projects/{id}/audit-logs       project-scoped audit events (owner)
+```
+
+`docker compose up --build` now runs PostgreSQL 16, Redis 7, `backend` (running `alembic upgrade head` on startup), `worker`, and `frontend`. `PGVECTOR_ENABLED=true` opts into creating the `evidence_embeddings` table on PostgreSQL; stock `postgres:16-alpine` skips it safely.
+
 Every run route requires a bearer token from `/auth/register` or `/auth/login` (JWT, signed with `AUTH_SECRET`, 24-hour default expiry via `AUTH_TOKEN_HOURS`). Set `AUTH_SECRET` to a long random value outside local development; if it is unset, the backend generates an ephemeral per-process secret and sessions reset on restart. Runs are owned by the authenticated user id; there is no header fallback. When the frontend has `VITE_API_BASE_URL` set, the workspace gates on sign-in and attaches the token automatically.
 
 Creating a brief proposes a market definition and stops at `awaiting_market_confirmation`; research is queued only after the definition is confirmed from the brief canvas. Refinements submitted from the trace panel are stored as `run.refinement` events on the run and replayed by `GET /runs/{id}/events`.

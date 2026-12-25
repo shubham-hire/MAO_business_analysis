@@ -25,6 +25,7 @@ from app.dashboards.schemas import (
     NoteWidget,
     RefreshWidgetOp,
     RemoveWidgetOp,
+    RunComparisonWidget,
     SetTitleOp,
 )
 from app.dashboards.service import (
@@ -34,7 +35,7 @@ from app.dashboards.service import (
     DashboardService,
     DashboardVersionConflict,
 )
-from app.dashboards.validator import DashboardValidationError
+from app.dashboards.validator import DashboardValidationError, TERMINAL_DASHBOARD_STATUSES
 from app.research.registry import AgentRegistry
 from app.research.schemas import AgentTemplate
 from app.workspace.action_schemas import AgentDraftProposal, AgentEditProposal
@@ -50,6 +51,7 @@ _DASHBOARD_RENAME = re.compile(r"\b(?:rename|retitle)\b[^.?!]{0,20}\bdashboard\b
 _DASHBOARD_ADD_NOTE = re.compile(r"\badd\b[^.?!]{0,20}\bnote\b[^.?!]{0,20}\b(?:saying|that says|:)\s*['\"]?(.+?)['\"]?\s*$", re.IGNORECASE)
 _DASHBOARD_REFRESH = re.compile(r"\brefresh\b[^.?!]{0,20}\bdashboard\b|\bdashboard\b[^.?!]{0,20}\brefresh\b", re.IGNORECASE)
 _DASHBOARD_REMOVE_WIDGET = re.compile(r"\bremove\b[^.?!]{0,20}\bwidget\s+['\"]?([a-z0-9_-]+)", re.IGNORECASE)
+_DASHBOARD_PIN_COMPARISON = re.compile(r"\b(?:add|pin|show|include)\b[^.?!]{0,30}\b(?:comparison|compare|diff|delta)\b", re.IGNORECASE)
 
 _AGENT_CREATE_NAMED = re.compile(r"\b(?:named|called)\s+['\"]?([a-z0-9][a-z0-9 _-]{1,59})['\"]?", re.IGNORECASE)
 _AGENT_DISABLE = re.compile(r"\bdisable\s+(?:the\s+)?agent\s+['\"]?([a-z0-9][a-z0-9 _-]{1,59})['\"]?", re.IGNORECASE)
@@ -215,6 +217,49 @@ def _dashboard_rules(message: str, detail) -> tuple[DashboardEditRequest | None,
     ), None
 
 
+async def _pin_comparison_request(
+    service: DashboardService,
+    project_id: str,
+    user_id: str,
+    detail,
+) -> tuple[DashboardEditRequest | None, str | None]:
+    document = detail.current_version.document
+    if not document.sections:
+        return None, "No dashboard section is available to hold the comparison widget."
+    runs = [
+        run for run in await service.run_service.list_runs(user_id, project_id)
+        if run.status in TERMINAL_DASHBOARD_STATUSES
+    ]
+    if len(runs) < 2:
+        return None, (
+            "At least two completed or partial research runs are required to pin a comparison "
+            "to the dashboard."
+        )
+    target, base = runs[0], runs[1]
+    used = {widget.id for section in document.sections for widget in section.widgets}
+    index = 1
+    while f"comparison_{index}" in used:
+        index += 1
+    return (
+        DashboardEditRequest(
+            summary=f"Pinned comparison ({base.id} vs {target.id}).",
+            ops=[
+                AddWidgetOp(
+                    section_id=document.sections[0].id,
+                    widget=RunComparisonWidget(
+                        id=f"comparison_{index}",
+                        title="Run comparison",
+                        base_run_id=base.id,
+                        run_id=target.id,
+                    ),
+                )
+            ],
+            base_version_number=detail.current_version_number,
+        ),
+        None,
+    )
+
+
 async def handle_dashboard_modification(
     message: str,
     project_id: str,
@@ -278,6 +323,10 @@ async def handle_dashboard_modification(
             **proposal.model_dump(),
             base_version_number=current.current_version_number,
         )
+    elif _DASHBOARD_PIN_COMPARISON.search(text):
+        edit_request, pin_error = await _pin_comparison_request(service, project_id, user_id, current)
+        if pin_error is not None:
+            return _system(pin_error)
     else:
         edit_request, rollback_version = _dashboard_rules(message, current)
 
