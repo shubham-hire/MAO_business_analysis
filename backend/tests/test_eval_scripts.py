@@ -101,3 +101,18 @@ def test_export_and_score_eval_sheet_honestly(tmp_path: Path) -> None:
     assert scored["graded_rows"] == 2
     assert scored["citation_accuracy"] == 0.5
     assert scored["unsupported_rate"] == 0.5
+
+
+def test_export_errors_cleanly_on_missing_db_or_empty_schema(tmp_path: Path) -> None:
+    import pytest
+
+    missing = tmp_path / "does_not_exist.db"
+    with pytest.raises(FileNotFoundError, match="does not exist yet"):
+        export_eval_rows(f"sqlite:///{missing}")
+    # Must not create an empty stray SQLite file.
+    assert not missing.exists()
+
+    empty = tmp_path / "empty.db"
+    empty.touch()
+    with pytest.raises(LookupError, match="no 'runs' table"):
+        export_eval_rows(f"sqlite:///{empty}")

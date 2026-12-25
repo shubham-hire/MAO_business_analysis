@@ -13,7 +13,7 @@ import random
 import sys
 from pathlib import Path
 
-from sqlalchemy import select
+from sqlalchemy import inspect, select
 
 BACKEND_DIR = Path(__file__).resolve().parents[1]
 if str(BACKEND_DIR) not in sys.path:
@@ -41,6 +41,16 @@ CSV_COLUMNS = [
 ]
 
 
+def _sqlite_file_path(database_url: str) -> Path | None:
+    prefix = "sqlite:///"
+    if not database_url.startswith(prefix):
+        return None
+    raw = database_url[len(prefix) :]
+    if not raw or raw == ":memory:":
+        return None
+    return Path(raw)
+
+
 def export_eval_rows(
     database_url: str,
     *,
@@ -49,8 +59,19 @@ def export_eval_rows(
     seed: int = 42,
 ) -> list[dict[str, str]]:
     """Deterministically sample verified claims from completed/partial runs."""
+    sqlite_path = _sqlite_file_path(database_url)
+    if sqlite_path is not None and not sqlite_path.exists():
+        raise FileNotFoundError(
+            f"SQLite database '{sqlite_path}' does not exist yet. "
+            "Run the backend with DATABASE_URL=sqlite:///./runs.db (or pass your PostgreSQL DATABASE_URL) first."
+        )
     engine = build_engine(database_url)
     try:
+        if not inspect(engine).has_table(runs_table.name):
+            raise LookupError(
+                f"Database '{database_url}' has no 'runs' table yet. "
+                "Start the backend against this database (or run 'alembic upgrade head') and complete at least one run."
+            )
         with engine.connect() as connection:
             raw_rows = connection.execute(select(runs_table.c.snapshot)).all()
     finally:
@@ -121,12 +142,15 @@ def main() -> None:
 
     if args.database_url == "memory":
         raise SystemExit("Pass a persistent DATABASE_URL (SQLite or PostgreSQL); 'memory' holds no saved runs.")
-    rows = export_eval_rows(
-        args.database_url,
-        max_runs=args.max_runs,
-        claims_per_run=args.claims_per_run,
-        seed=args.seed,
-    )
+    try:
+        rows = export_eval_rows(
+            args.database_url,
+            max_runs=args.max_runs,
+            claims_per_run=args.claims_per_run,
+            seed=args.seed,
+        )
+    except (FileNotFoundError, LookupError) as error:
+        raise SystemExit(str(error)) from None
     output_path = Path(args.output)
     write_eval_csv(rows, output_path)
     print(f"Exported {len(rows)} claim row(s) to {output_path}. Fill human_label with: supported | partial | unsupported.")
