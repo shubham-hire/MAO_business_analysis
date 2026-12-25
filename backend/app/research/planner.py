@@ -8,6 +8,7 @@ otherwise the deterministic plan is used with an explicit warning.
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from datetime import datetime, timezone
 
@@ -20,6 +21,7 @@ from app.research.schemas import (
     ResearchTaskSpec,
 )
 _logger = logging.getLogger(__name__)
+PLAN_TIMEOUT_SECONDS = 15.0
 
 _PLAN_SYSTEM_PROMPT = """Propose a bounded research plan for product feasibility.
 Return JSON matching the provided schema with 7 tasks, one for each template:
@@ -173,11 +175,14 @@ async def propose_plan(
         f"Research objective: {objective.strip()[:2000]}"
     )
     try:
-        response = await generator(
-            _PLAN_SYSTEM_PROMPT,
-            user_content,
-            ResearchPlanDraft,
-            max_attempts=1,
+        response = await asyncio.wait_for(
+            generator(
+                _PLAN_SYSTEM_PROMPT,
+                user_content,
+                ResearchPlanDraft,
+                max_attempts=1,
+            ),
+            timeout=PLAN_TIMEOUT_SECONDS,
         )
         value = getattr(response, "value", None)
         if getattr(response, "status", None) != "available" or not isinstance(value, ResearchPlanDraft):

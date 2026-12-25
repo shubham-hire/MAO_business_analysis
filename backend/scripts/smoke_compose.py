@@ -206,11 +206,12 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Smoke-test a live Tracer API / Compose stack.")
     parser.add_argument("--api-url", default="http://localhost:8000")
     parser.add_argument("--timeout", type=float, default=60.0)
+    parser.add_argument("--request-timeout", type=float, default=45.0)
     parser.add_argument("--admin-email", default="")
     parser.add_argument("--admin-password", default="")
     args = parser.parse_args()
 
-    with httpx.Client(base_url=args.api_url.rstrip("/"), timeout=30.0) as client:
+    with httpx.Client(base_url=args.api_url.rstrip("/"), timeout=args.request_timeout) as client:
         summary = run_smoke(
             client,
             timeout_seconds=args.timeout,

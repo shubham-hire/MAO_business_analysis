@@ -244,3 +244,18 @@ async def test_invalid_or_failed_llm_plan_falls_back_deterministically() -> None
     unavailable = ScriptedPlanProvider(None, status="failed")
     third = await propose_plan(run, "Research pricing in India", unavailable, registry)
     assert third.planner == "deterministic"
+
+
+@pytest.mark.asyncio
+async def test_slow_llm_plan_times_out_and_falls_back(monkeypatch) -> None:
+    import asyncio
+    import app.research.planner as planner_module
+
+    class HangingProvider:
+        async def generate_structured(self, *_args, **_kwargs):
+            await asyncio.sleep(2.0)
+
+    monkeypatch.setattr(planner_module, "PLAN_TIMEOUT_SECONDS", 0.05)
+    result = await propose_plan(run_snapshot(), "Research pricing in India", HangingProvider(), AgentRegistry())
+    assert result.planner == "deterministic"
+    assert any("deterministic research plan" in warning for warning in result.warnings)

@@ -7,6 +7,9 @@ backend/.venv/
 backend/__pycache__/
 backend/.pytest_cache/
 backend/**/*.pyc
+*.db
+*.db-wal
+*.db-shm
 *.tsbuildinfo
 .env
 .env.*
